@@ -1,0 +1,31 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local Data & Storage (Proteção de Dados Bancários Offline)
+data/
+*.sqlite
+*.sqlite3
+*.json
+vector_index.json
+archived_versions/
+
+# Heavy Model Weights
+models/*.gguf
+models/*.onnx
+models/bge-m3/
+
+# Environment & IDE
+.venv/
+env/
+venv/
+ENV/
+.vscode/
+.idea/
+.DS_Store
+
+# Temporary & Log files
+*.log
+scratch/
+tmp/

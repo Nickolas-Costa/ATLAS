@@ -1,0 +1,16 @@
+# TABELA OPERACIONAL DE TARIFAS E ALÇADAS - TAB_TARIFAS_2026_03
+# Título: Tabela Unificada de Alçadas de Decisão e Limites Operacionais de Agência
+# Versão: v1 - Março/2026 | Vigência: 2026-03-01
+# Código: TAB_TARIFAS
+
+## 1. ALÇADAS DE APROVAÇÃO DE CRÉDITO POR NÍVEL HIERÁRQUICO
+| Nível / Cargo | Limite de Alçada Automática | Alçada com Comitê de Agência | Alçada Superintendência |
+| --- | --- | --- | --- |
+| Assistente de Negócios (CCA) | Até R$ 50.000,00 | Não Aplicável | Não Aplicável |
+| Gerente de Relacionamento (PF/PJ) | Até R$ 250.000,00 | Até R$ 500.000,00 | Acima de R$ 500.000,00 |
+| Gerente Geral de Agência | Até R$ 1.000.000,00 | Até R$ 2.500.000,00 | Acima de R$ 2.500.000,00 |
+| Comitê Regional de Crédito | Até R$ 10.000.000,00 | Até R$ 25.000.000,00 | Acima de R$ 25.000.000,00 |
+
+## 2. PRAZOS DE ANÁLISE E VALIDADE DO LAUDO DE AVALIAÇÃO
+2.1 O laudo de engenharia para avaliação de imóvel individual tem validade de 180 dias contados da data de emissão.
+2.2 A análise cadastral e de risco de crédito (rating CAIXA) possui validade de 90 dias após a homologação no SIACI.

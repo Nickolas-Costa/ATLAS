@@ -1,0 +1,111 @@
+"""
+Orquestrador Principal do Assistente RAG CAIXA com Suporte a Histórico e Busca Google dos Normativos
+"""
+
+import uuid
+from typing import Dict, Any, List, Optional
+from pathlib import Path
+from core.database import DatabaseManager
+from core.vector_store import LocalVectorStore
+from core.models import AssistantResponse
+from rag.versioning import VersioningManager
+from rag.retriever import HybridRetriever
+from rag.llm_engine import LocalLLMEngine
+
+class CaixaRAGAssistant:
+    def __init__(self):
+        self.db = DatabaseManager()
+        self.vector_store = LocalVectorStore()
+        self.versioning = VersioningManager(self.db, self.vector_store)
+        self.retriever = HybridRetriever(self.db, self.vector_store)
+        self.llm_engine = LocalLLMEngine()
+
+    def ask(
+        self,
+        question: str,
+        session_id: Optional[str] = None,
+        save_history: bool = True,
+        friendly_filter: Optional[str] = None,
+        use_llm: bool = False
+    ) -> AssistantResponse:
+        """Processa a consulta com busca híbrida, gera parecer com dupla perspectiva e gerencia histórico."""
+        retrieved_chunks = self.retriever.retrieve(
+            query=question,
+            top_k=5,
+            only_active=True,
+            friendly_filter=friendly_filter
+        )
+
+        response = self.llm_engine.generate_response(question, retrieved_chunks, use_llm=use_llm)
+
+        if save_history and session_id:
+            self.db.save_chat_message(
+                session_id=session_id,
+                sender="user",
+                text=question
+            )
+            self.db.save_chat_message(
+                session_id=session_id,
+                sender="bot",
+                text=response.answer,
+                final_decision=response.final_decision,
+                citations=[c.to_dict() for c in response.citations]
+            )
+
+        self.db.log_query(
+            query=question,
+            answer=response.answer,
+            confidence=response.confidence,
+            is_grounded=response.is_grounded,
+            citations=[c.to_dict() for c in response.citations],
+            elapsed_ms=response.processing_time_ms
+        )
+
+        return response
+
+    def ingest_by_category(
+        self,
+        file_path: Path,
+        friendly_name: str,
+        custom_code: Optional[str] = None,
+        custom_title: Optional[str] = None,
+        custom_version_label: Optional[str] = None,
+        custom_effective_date: Optional[str] = None
+    ) -> Dict[str, Any]:
+        return self.versioning.ingest_document_by_category(
+            file_path=file_path,
+            friendly_name=friendly_name,
+            custom_code=custom_code,
+            custom_title=custom_title,
+            custom_version_label=custom_version_label,
+            custom_effective_date=custom_effective_date
+        )
+
+    def instant_search(self, term: str) -> Dict[str, Any]:
+        return self.retriever.instant_search(term)
+
+    # --- Gestão de Sessões de Chat ---
+
+    def create_new_chat_session(self, title: str = "Nova Consulta") -> str:
+        s_id = f"chat_{uuid.uuid4().hex[:8]}"
+        self.db.create_chat_session(s_id, title)
+        return s_id
+
+    def list_chat_sessions(self) -> List[Dict[str, Any]]:
+        return self.db.list_chat_sessions()
+
+    def get_chat_session_messages(self, session_id: str) -> List[Dict[str, Any]]:
+        return self.db.get_session_messages(session_id)
+
+    def delete_chat_session(self, session_id: str):
+        self.db.delete_chat_session(session_id)
+
+    def get_catalog(self, include_superseded: bool = False) -> List[Dict[str, Any]]:
+        return self.db.list_documents(include_superseded=include_superseded)
+
+    def get_audit_trail(self, limit: int = 50) -> List[Dict[str, Any]]:
+        return self.db.get_audit_logs(limit=limit)
+
+    def get_glossary_terms(self) -> Dict[str, str]:
+        import config
+        return config.CAIXA_GLOSSARY

@@ -1,0 +1,21 @@
+# MANUAL NORMATIVO CAIXA - MN_HAB_001
+# Título: Diretrizes Operacionais de Crédito Imobiliário e Habitação SBPE
+# Versão: v1 - Fevereiro/2026 | Vigência: 2026-02-01
+# Código: MN_HAB_001
+
+## 1. OBJETIVO E ABRANGÊNCIA
+Este Manual Normativo estabelece as regras, limites operacionais e condições de concessão de financiamento habitacional no âmbito do Sistema Brasileiro de Poupança e Empréstimo (SBPE) e Sistema Financeiro da Habitação (SFH).
+
+## 2. TAXAS DE JUROS E ENCARGOS
+2.1 A taxa nominal de juros para operações no SFH indexadas pela TR é fixada em 8,50% ao ano + TR para clientes sem relacionamento prévio.
+2.2 Para clientes com conta salário e pacote de serviços CAIXA, aplica-se a taxa bonificada de 8,10% ao ano + TR.
+2.3 O prazo máximo de amortização para imóveis residenciais novos ou usados é de 420 meses (35 anos).
+
+## 3. LIMITES DE FINANCIAMENTO (LTV) E AVALIAÇÃO
+3.1 O percentual máximo de financiamento (Loan-to-Value - LTV) permitido pelo sistema SAC é de até 80% do valor de avaliação do imóvel.
+3.2 Pelo sistema Price, o limite máximo de LTV é de 70% do valor de avaliação do imóvel.
+3.3 O valor máximo de avaliação do imóvel para enquadramento no SFH é de R$ 1.500.000,00.
+
+## 4. COMPROMETIMENTO DE RENDA (DTI) E IDADE MÁXIMA
+4.1 A soma da idade do proponente mais velho com o prazo de financiamento não pode ultrapassar 80 anos e 5 meses na data de término do contrato.
+4.2 O comprometimento máximo de renda líquida apurada (DTI) é de 30% para a soma dos participantes do contrato.
