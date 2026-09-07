@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Atlas — ferramenta local-first para encontrar, entender e relacionar informação de trabalho.">
   <title>Atlas</title>
@@ -70,8 +71,9 @@
       </div>
 
       <div class="sidebar-footer">
-        <button class="btn btn-ghost btn-sm theme-row" id="btn-toggle-theme" type="button">
-          <span id="theme-icon" aria-hidden="true">○</span>
+        <button class="btn btn-ghost btn-sm theme-row" id="btn-toggle-theme" type="button" aria-pressed="false" title="Alternar tema">
+          <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          <svg id="theme-icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
           <span id="theme-text">Tema claro</span>
         </button>
         <div class="meta-row">
@@ -95,6 +97,7 @@
           <div class="search-dropdown hidden" id="instant-results-box" role="listbox" aria-label="Resultados da busca"></div>
         </div>
         <div class="topbar-actions">
+          <span class="pill" id="model-status-pill" title="Modo de resposta atual">Modo extrativo</span>
           <button class="btn btn-secondary btn-sm" id="btn-load-samples" type="button" title="Carrega documentos de demonstração">
             Carregar amostras
           </button>
@@ -109,10 +112,10 @@
 
             <div class="chat-column">
               <div class="chat-suggestions" aria-label="Sugestões">
-                <button class="suggestion-tag" type="button" onclick="useSuggestion('Quais as regras do MO 43000 para enquadramento e subsídio habitacional?')">MO 43000 · enquadramento</button>
-                <button class="suggestion-tag" type="button" onclick="useSuggestion('Qual o limite de comprometimento de renda para quem ganha até R$ 4.400 pelo Normativo Rendas?')">Rendas · faixa até R$ 4.400</button>
-                <button class="suggestion-tag" type="button" onclick="useSuggestion('Qual a taxa de juros e prazo máximo para consignado federal SIAPE?')">Consignado · SIAPE</button>
-                <button class="suggestion-tag" type="button" onclick="useSuggestion('Qual a taxa do SFH e limite de LTV pelo SAC no Financiamento Habitacional?')">Habitação · SFH</button>
+                <button class="suggestion-tag" type="button" data-suggestion="Quais as regras do MO 43000 para enquadramento e subsídio habitacional?">MO 43000 · enquadramento</button>
+                <button class="suggestion-tag" type="button" data-suggestion="Qual o limite de comprometimento de renda para quem ganha até R$ 4.400 pelo Normativo Rendas?">Rendas · faixa até R$ 4.400</button>
+                <button class="suggestion-tag" type="button" data-suggestion="Qual a taxa de juros e prazo máximo para consignado federal SIAPE?">Consignado · SIAPE</button>
+                <button class="suggestion-tag" type="button" data-suggestion="Qual a taxa do SFH e limite de LTV pelo SAC no Financiamento Habitacional?">Habitação · SFH</button>
               </div>
 
               <div class="messages-container" id="messages-list" aria-live="polite">
@@ -130,7 +133,7 @@
               <div class="final-decision-panel" id="decision-panel">
                 <div class="decision-panel-header">
                   <span class="decision-title">Quadro de decisão final (pronto para colar)</span>
-                  <button class="btn btn-sm btn-secondary" id="btn-copy-decision" type="button" onclick="copyFinalDecision()" title="Copiar decisão">
+                  <button class="btn btn-sm btn-secondary" id="btn-copy-decision" type="button" title="Copiar decisão">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                     <span>Copiar</span>
                   </button>
@@ -139,15 +142,22 @@
               </div>
 
               <div class="chat-input-wrapper">
-                <div class="input-controls">
-                  <label class="visually-hidden" for="filter-doc-select">Filtrar por documento</label>
-                  <select id="filter-doc-select" class="select-filter">
-                    <option value="">Todas as categorias vigentes</option>
-                  </select>
-                  <label class="check-row" title="Desmarcado: resposta extrativa rápida. Marcado: raciocínio com modelo local.">
-                    <input type="checkbox" id="toggle-deep-reasoning">
-                    <span>Raciocínio com IA (LLM local)</span>
-                  </label>
+                <div class="input-toolbar">
+                  <div class="input-toolbar-group">
+                    <label class="toolbar-label" for="filter-doc-select">Biblioteca</label>
+                    <select id="filter-doc-select" class="select-filter">
+                      <option value="">Todas as categorias vigentes</option>
+                    </select>
+                  </div>
+                  <div class="input-toolbar-group">
+                    <span class="toolbar-label" id="llm-label">Resposta</span>
+                    <label class="switch" aria-labelledby="llm-label">
+                      <input type="checkbox" id="toggle-deep-reasoning" aria-describedby="llm-status">
+                      <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                      <span class="switch-text">IA local</span>
+                    </label>
+                    <span class="llm-status" id="llm-status" role="status">Modo extrativo rápido</span>
+                  </div>
                 </div>
                 <div class="input-box">
                   <label class="visually-hidden" for="user-input">Sua pergunta</label>
@@ -270,9 +280,9 @@
             <div class="panel">
               <h3>Aparência</h3>
               <p class="panel-desc">Tema escuro (padrão) ou claro. Ambos seguem os mesmos tokens.</p>
-              <div class="settings-row">
-                <button class="btn btn-secondary btn-sm" id="btn-theme-dark" type="button">Escuro</button>
-                <button class="btn btn-secondary btn-sm" id="btn-theme-light" type="button">Claro</button>
+              <div class="segmented" role="radiogroup" aria-label="Tema da interface">
+                <button class="segmented-btn" id="btn-theme-dark" type="button" role="radio" aria-checked="true">Escuro</button>
+                <button class="segmented-btn" id="btn-theme-light" type="button" role="radio" aria-checked="false">Claro</button>
               </div>
             </div>
             <div class="panel">

@@ -8,9 +8,10 @@
 **Versão:** 1.0
 **Data:** 2026-09-05 (rebrand Atlas aplicado em 2026-09-07, branch `redesign/atlas-v1.0.0`)
 
-> **Logo provisória:** os SVGs em `ui/assets/` são reconstrução aproximada
-> a partir de `docs/atlas-logo-reference.png` e valem como placeholder até
-> a arte-mestra vetorial com geometria precisa (§2.5, §32).
+> **Logo oficial:** os SVGs em `ui/assets/` seguem `docs/atlas-logo-reference.png`
+> (duas formas arqueadas complementares, deslocadas; gradiente
+> `#3977E6 → #4C8DFF → #38BDF8`). O ICO do Windows versionado em
+> `packaging/atlas.ico` é embutido no executável, atalhos e instalador.
 
 ---
 

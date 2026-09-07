@@ -1,5 +1,7 @@
-<!-- Atlas — símbolo mono positivo (provisório) -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Símbolo Atlas">
-  <path d="M24 84 V44 A12 12 0 0 1 48 44 V84 Z" fill="#F2F4F5"/>
-  <path d="M56 84 V56 A12 12 0 0 1 80 56 V84 Z" fill="#F2F4F5"/>
+<!-- Atlas — simbolo mono positivo -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Simbolo Atlas">
+  <g fill="none" stroke="#F2F4F5" stroke-linecap="butt">
+    <path d="M26 84 V47 A15 15 0 0 1 56 47" stroke-width="10"/>
+    <path d="M64 84 V56 A12.5 12.5 0 0 1 89 56" stroke-width="9"/>
+  </g>
 </svg>

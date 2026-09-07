@@ -5,6 +5,7 @@
 
 let currentSessionId = null;
 let searchDebounceTimer = null;
+const atlasToken = readAtlasToken();
 
 document.addEventListener("DOMContentLoaded", () => {
   initTabs();
@@ -45,10 +46,19 @@ function setTheme(theme) {
   document.body.classList.toggle("theme-dark", !light);
   try { localStorage.setItem("atlas-theme", theme); } catch (e) { /* ignore */ }
 
-  const icon = document.getElementById("theme-icon");
+  const moon = document.getElementById("theme-icon-moon");
+  const sun = document.getElementById("theme-icon-sun");
   const text = document.getElementById("theme-text");
-  if (icon) icon.textContent = light ? "●" : "○";
+  if (moon) moon.classList.toggle("hidden", light);
+  if (sun) sun.classList.toggle("hidden", !light);
   if (text) text.textContent = light ? "Tema escuro" : "Tema claro";
+  const toggle = document.getElementById("btn-toggle-theme");
+  if (toggle) toggle.setAttribute("aria-pressed", light ? "true" : "false");
+
+  const toDark = document.getElementById("btn-theme-dark");
+  const toLight = document.getElementById("btn-theme-light");
+  if (toDark) toDark.setAttribute("aria-checked", light ? "false" : "true");
+  if (toLight) toLight.setAttribute("aria-checked", light ? "true" : "false");
 }
 
 function initTheme() {
@@ -68,18 +78,50 @@ function initTheme() {
   if (toLight) toLight.addEventListener("click", () => setTheme("light"));
 }
 
-// --- Versão (fonte única: VERSION via /api/meta) ---
+// --- Versão e capacidades (fonte única: VERSION via /api/meta) ---
+function updateLlmStatus(available, enabled) {
+  const toggle = document.getElementById("toggle-deep-reasoning");
+  const status = document.getElementById("llm-status");
+  const pill = document.getElementById("model-status-pill");
+  if (toggle) {
+    toggle.disabled = !available;
+    toggle.checked = available && enabled;
+    toggle.title = available
+      ? "Quando ativo, tenta raciocínio com o modelo GGUF local."
+      : "Nenhum modelo GGUF em %LOCALAPPDATA%\\Atlas\\models — resposta extrativa.";
+  }
+  if (status) {
+    if (!available) status.textContent = "Modelo local ausente — extrativo";
+    else status.textContent = enabled ? "IA local solicitada" : "Modo extrativo rápido";
+  }
+  if (pill) {
+    if (!available) {
+      pill.textContent = "Modo extrativo";
+      pill.title = "Nenhum modelo local detectado.";
+    } else {
+      pill.textContent = enabled ? "IA local" : "Modo extrativo";
+      pill.title = enabled ? "Raciocínio local será tentado." : "Resposta extrativa com citações.";
+    }
+  }
+}
+
 async function loadMeta() {
   try {
-    const res = await fetch("/api/meta");
+    const res = await apiFetch("/api/meta");
     const data = await res.json();
     const label = "v" + (data.version || "…");
     const pill = document.getElementById("app-version");
     if (pill) pill.textContent = label;
     const settings = document.getElementById("settings-version");
     if (settings) settings.textContent = label + " · " + (data.app || "Atlas");
+    const toggle = document.getElementById("toggle-deep-reasoning");
+    updateLlmStatus(data.llm_available === true, toggle ? toggle.checked : false);
+    if (data.pdf_available === false) {
+      const status = document.getElementById("llm-status");
+      void status;
+    }
   } catch (err) {
-    /* backend ainda iniciando; mantém placeholder */
+    updateLlmStatus(false, false);
   }
 }
 
@@ -110,6 +152,19 @@ function initEventListeners() {
   document.getElementById("btn-new-chat").addEventListener("click", () => startNewChatSession());
   document.getElementById("btn-load-samples").addEventListener("click", handleLoadSamples);
   document.getElementById("btn-submit-upload").addEventListener("click", handleUploadCategory);
+  document.getElementById("btn-copy-decision").addEventListener("click", copyFinalDecision);
+  const llmToggle = document.getElementById("toggle-deep-reasoning");
+  if (llmToggle) {
+    llmToggle.addEventListener("change", () => {
+      const pill = document.getElementById("model-status-pill");
+      const available = !llmToggle.disabled;
+      updateLlmStatus(available, llmToggle.checked);
+      void pill;
+    });
+  }
+  document.querySelectorAll(".suggestion-tag[data-suggestion]").forEach(button => {
+    button.addEventListener("click", () => useSuggestion(button.dataset.suggestion));
+  });
 }
 
 // --- Sessões (Recentes) ---
@@ -123,7 +178,7 @@ async function initChatSessions() {
 async function loadSessionsList() {
   const container = document.getElementById("sessions-container");
   try {
-    const res = await fetch("/api/chat-sessions");
+    const res = await apiFetch("/api/chat-sessions");
     const data = await res.json();
     const sessions = data.sessions || [];
 
@@ -165,13 +220,13 @@ function welcomeMessageHTML(text) {
         <span class="bot-badge">Atlas</span>
         <span class="message-time">Pronto</span>
       </div>
-      <div class="message-body"><p>${text}</p></div>
+      <div class="message-body"><p>${escapeHtml(text)}</p></div>
     </div>`;
 }
 
 async function startNewChatSession() {
   try {
-    const res = await fetch("/api/new-session", {
+    const res = await apiFetch("/api/new-session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: "Nova consulta" })
@@ -202,7 +257,7 @@ async function switchSession(sessionId) {
   msgContainer.innerHTML = `<div class="empty-state"><p>Carregando histórico…</p></div>`;
 
   try {
-    const res = await fetch(`/api/chat-messages?session_id=${sessionId}`);
+    const res = await apiFetch(`/api/chat-messages?session_id=${encodeURIComponent(sessionId)}`);
     const data = await res.json();
     const messages = data.messages || [];
 
@@ -231,7 +286,7 @@ async function switchSession(sessionId) {
 async function deleteSession(sessionId) {
   if (!confirm("Excluir esta conversa?")) return;
   try {
-    await fetch("/api/delete-session", {
+    await apiFetch("/api/delete-session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId })
@@ -264,7 +319,7 @@ function initInstantSearch() {
 
     searchDebounceTimer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/instant-search?q=${encodeURIComponent(q)}`);
+        const res = await apiFetch(`/api/instant-search?q=${encodeURIComponent(q)}`);
         const data = await res.json();
         renderInstantSearchResults(data, dropdown);
       } catch (err) {
@@ -320,7 +375,7 @@ function renderInstantSearchResults(data, container) {
       b.className = "search-result-item";
       b.innerHTML = `<div class="search-res-title"></div><div class="search-res-snippet"></div>`;
       b.querySelector(".search-res-title").textContent = `${s.friendly_name} — ${s.section_title}`;
-      b.querySelector(".search-res-snippet").innerHTML = highlightText(escapeHtml(s.snippet), data.query);
+      b.querySelector(".search-res-snippet").innerHTML = highlightText(s.snippet, data.query);
       const q = `O que diz o item ${s.section_title} do ${s.friendly_name}?`;
       b.addEventListener("click", () => useSuggestion(q));
       container.appendChild(b);
@@ -336,9 +391,11 @@ function selectSearchResult(friendlyName) {
 }
 
 function highlightText(text, query) {
-  if (!query) return text;
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.replace(new RegExp(`(${escaped})`, "gi"), "<strong>$1</strong>");
+  const safeText = escapeHtml(text);
+  if (!query) return safeText;
+  const safeQuery = escapeHtml(query);
+  const escaped = safeQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return safeText.replace(new RegExp(`(${escaped})`, "gi"), "<strong>$1</strong>");
 }
 
 // --- Sugestão rápida ---
@@ -364,7 +421,7 @@ async function handleSendQuery() {
   const deepReasoning = document.getElementById("toggle-deep-reasoning").checked;
 
   try {
-    const res = await fetch("/api/query", {
+    const res = await apiFetch("/api/query", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -570,7 +627,7 @@ async function handleUploadCategory() {
     progressText.textContent = "2/4 · Verificando versão anterior da categoria…";
 
     try {
-      const res = await fetch("/api/upload-category", {
+      const res = await apiFetch("/api/upload-category", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -617,7 +674,7 @@ async function loadCatalog() {
   const filterSelect = document.getElementById("filter-doc-select");
 
   try {
-    const res = await fetch("/api/catalog?all=false");
+    const res = await apiFetch("/api/catalog?all=false");
     const data = await res.json();
     const docs = data.catalog || [];
 
@@ -672,7 +729,7 @@ async function loadCatalog() {
 async function loadGlossary() {
   const container = document.getElementById("glossary-container");
   try {
-    const res = await fetch("/api/glossary");
+    const res = await apiFetch("/api/glossary");
     const data = await res.json();
     const glossary = data.glossary || {};
 
@@ -698,7 +755,7 @@ async function loadGlossary() {
 // --- Amostras ---
 async function handleLoadSamples() {
   try {
-    await fetch("/api/load-samples");
+    await apiFetch("/api/load-samples", { method: "POST" });
     alert("Documentos de demonstração carregados.");
     loadCatalog();
     startNewChatSession();
@@ -708,9 +765,27 @@ async function handleLoadSamples() {
 }
 
 // --- Utilitários ---
+function readAtlasToken() {
+  const url = new URL(window.location.href);
+  const token = url.searchParams.get("token") || "";
+
+  if (url.searchParams.has("token")) {
+    url.searchParams.delete("token");
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }
+
+  return token;
+}
+
+function apiFetch(resource, options = {}) {
+  const headers = new Headers(options.headers);
+  if (atlasToken) headers.set("X-Atlas-Token", atlasToken);
+  return fetch(resource, { ...options, headers });
+}
+
 function formatMarkdown(text) {
   if (!text) return "";
-  return text
+  return escapeHtml(text)
     .replace(/^### (.*$)/gim, "<h3>$1</h3>")
     .replace(/^## (.*$)/gim, "<h2>$1</h2>")
     .replace(/^# (.*$)/gim, "<h1>$1</h1>")
@@ -723,10 +798,11 @@ function formatMarkdown(text) {
 }
 
 function escapeHtml(str) {
-  if (!str) return "";
-  return str
+  if (str === null || str === undefined) return "";
+  return String(str)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
