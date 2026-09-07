@@ -11,6 +11,7 @@ Mais teste de contrato UI: todo getElementById do app.js existe no index.html.
 
 import json
 import re
+import sys
 import tempfile
 import threading
 import unittest
@@ -18,6 +19,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import config
 from core.database import DatabaseManager

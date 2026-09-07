@@ -1,10 +1,13 @@
 """Testes de seguranca da API local: auth, Host, traversal e limites."""
 
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import config
 from rag.assistant import AtlasAssistant
