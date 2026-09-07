@@ -10,6 +10,23 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [Unreleased] — UX overhaul (branch `feat/ux-overhaul`)
+
+### Added
+- Glossário editável (adicionar, renomear/alterar, excluir) com `GlossaryManager`
+  herdando `BaseManager` (`core/crud.py`) e `GlossaryList` herdando `EntityList` no JS.
+- Upload de arquivo real (base64, extensões e tamanho validados) + arrastar-e-soltar
+  global com overlay; anexo movido para a aba Documentos.
+- Inspetor como gaveta (persistente), quadro de decisão sob demanda e minimizável.
+- Tema e Anônimo no topbar; toasts e modal de confirmação no lugar de `alert`/`confirm`.
+- Configurações com painel IA local editável (modelo detectado + usar-por-padrão).
+- Manutenção local: `POST /api/prune-sessions` + botão Excluir conversas vazias.
+- Sessão nasce na primeira pergunta; consulta vazia nunca salva nem audita.
+- Testes: jornada com 20 passos + contrato UI (22 testes verdes).
+
+### Removed
+- Botões mortos Coleções/Favoritos; linha “Telemetria” das Configurações.
+
 ## [0.2.0] — 2026-09-07 — Hardening, packaging e identidade (branch `release/v0.2.0`)
 
 ### Security
