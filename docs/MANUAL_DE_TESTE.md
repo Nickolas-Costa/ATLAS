@@ -44,6 +44,10 @@ O que `test_jornada_completa_do_usuario` percorre, na ordem da interface:
 | 12 | Consultar com filtro | `POST /api/query` + `friendly_filter` | `is_grounded`, citação com “42” |
 | 13 | Modo anônimo | `POST /api/query` + `save_history: false` | nada persiste (mensagens e auditoria iguais) |
 | 14 | ✕ Excluir conversa | `POST /api/delete-session` | lista de sessões vazia |
+| 17 | Glossário +/✎/✕ | `POST /api/glossary/add|update|delete` | ciclo completo + duplicada/excluir 2x rejeitam |
+| 18 | Anexo de arquivo real | `POST /api/upload-category` + `content_b64` | sucesso; `.exe` e base64 inválido rejeitam |
+| 19 | Consulta vazia | `POST /api/query` em branco | `400`, auditoria intacta |
+| 20 | Conversas vazias | `POST /api/prune-sessions` + listagem | sessão sem mensagem some |
 | 15 | Segurança | token errado / Host estranho | `401` / `403` |
 | 16 | Servidor estático | `GET /`, `/js/app.js`, `/../config.py` | 200 na UI, `403` no traversal |
 
@@ -59,7 +63,15 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
    “Documento correspondente” e “Ocorrências no texto”. Clique num item de
    documento → preenche a pergunta sozinho. Clique fora → dropdown fecha.
    Tecla `/` foca a busca de qualquer lugar.
-2. **Sugestões** (4 pílulas): clique em qualquer uma → pergunta é enviada.
+2. **Topbar (direita)**: botão **tema** (sol/lua), switch **Anônimo**, pílula
+   de modo (`Modo extrativo`/`IA local`) e **Carregar amostras** (agora com
+   toast, sem popup nativo).
+3. **Inspetor como gaveta**: botão `>` no cabeçalho oculta o inspetor (mais
+   espaço pro chat); botão **Inspetor** reabre. Estado persiste.
+4. **Quadro de decisão**: **não aparece** até a primeira resposta; depois,
+   pode minimizar/ocultar pelo `v` no cabeçalho (persiste).
+5. **Sugestões** (4 pílulas): clique em qualquer uma → pergunta é enviada
+   (a sessão é criada só agora — vazia nunca é salva).
 3. **Filtro Biblioteca** (`Todas as categorias vigentes`): selecione uma
    categoria → próximas consultas filtram nela.
 4. **Switch IA local**: desligado = resposta extrativa rápida; ligado = tenta
@@ -74,30 +86,34 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
    %, versão, item, página e trecho. Sem resultado: “Nenhum documento aplicável”.
 
 ### Sidebar
-8. **Abas**: Buscar, Documentos, Ferramentas, Configurações (Coleções e
-   Favoritos estão desabilitados com selo “Em breve”).
+8. **Abas**: Buscar, Documentos, Ferramentas, Configurações.
 9. **Recentes**: clique numa conversa → histórico carrega (mensagens + última
-   decisão + citações). **✕** exclui com confirmação; excluindo a atual, uma
-   nova consulta começa.
-10. **Nova consulta**: limpa tela e inspetor, cria sessão.
-11. **Modo anônimo**: marcado → consultas não salvam histórico nem auditoria.
-12. **Alternar tema** (rodapé): sol/lua, sincronizado com Configurações.
-13. Pílulas `Local · offline` e `v…` (versão vem de `/api/meta`).
+   decisão + citações). **✕** exclui com confirmação interna; excluindo a atual,
+   a tela limpa sem criar sessão vazia.
+10. **Nova consulta**: limpa tela, inspetor e decisão (a sessão no servidor só
+    nasce na primeira pergunta).
+11. Pílulas `Local · offline` e `v…` (versão vem de `/api/meta`). Tema e
+    Anônimo ficam no **topbar** (item 2).
 
 ### Aba Documentos
-14. Tabela com Categoria, Código, Título, Versão, Vigência, Trechos e Formato.
-    Vazia: “Nenhum documento. Use Carregar amostras.”
+14. Botão **Anexar documento** abre o painel na mesma aba. Anexe via
+    **clique (.txt/.pdf/.docx/.xlsx/.zip…)** ou **arraste o arquivo para
+    qualquer lugar do app** (overlay “Solte para anexar” → vai para o
+    formulário com categoria/código pré-preenchidos). Texto colado continua
+    valendo. Tabela com Categoria, Código, Título, Versão, Vigência, Trechos
+    e Formato. Vazia: “Nenhum documento. Use Carregar amostras.”
 
 ### Aba Ferramentas
-15. **Anexar documento**: preencha ao menos Categoria + Conteúdo →
-    **Processar e substituir versão anterior** → barra 1/4→4/4 → mensagem com
-    nº de trechos (+ aviso se removeu versão anterior). Repetir a mesma
-    categoria **substitui** (purge) a anterior.
-16. **Glossário operacional**: cartões sigla → definição.
+15. **Glossário editável**: **Adicionar sigla** (sigla + definição),
+    **Renomear / alterar** inline por cartão, **Excluir** com confirmação
+    interna (sem popup nativo).
+16. **Manutenção local**: **Excluir conversas vazias** mostra quantas saíram.
 
 ### Aba Configurações
-17. **Aparência**: segmentado Escuro/Claro (igual ao da sidebar).
-18. **Privacidade e processamento**: modo, rede, telemetria e versão.
+17. **Aparência**: segmentado Escuro/Claro (igual ao botão do topbar).
+18. **IA local**: mostra modelo detectado e estado; **Usar IA local por
+    padrão** liga o switch de resposta automaticamente.
+19. **Privacidade e processamento**: modo, rede e versão (sem itens decorativos).
 
 ## 3. Massa de teste pronta (copiar e colar no upload)
 
