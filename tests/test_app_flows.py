@@ -241,6 +241,96 @@ class AtlasFlowTests(unittest.TestCase):
         status, _ = self.api("GET", "/../config.py", token="qualquer")
         self.assertEqual(status, 403)
 
+    def test_glossario_crud_completo(self):
+        # Adicionar.
+        status, added = self.api(
+            "POST", "/api/glossary/add", {"term": "TST", "definition": "Termo de teste"}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(added["term"], "TST")
+        _, glossary = self.api("GET", "/api/glossary")
+        self.assertEqual(glossary["glossary"]["TST"], "Termo de teste")
+        # Duplicada rejeita.
+        status, _ = self.api(
+            "POST", "/api/glossary/add", {"term": "TST", "definition": "outra"}
+        )
+        self.assertEqual(status, 400)
+        # Renomear + alterar.
+        status, updated = self.api(
+            "POST",
+            "/api/glossary/update",
+            {"term": "TST", "new_term": "TST2", "definition": "Termo dois"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["term"], "TST2")
+        _, glossary = self.api("GET", "/api/glossary")
+        self.assertNotIn("TST", glossary["glossary"])
+        self.assertEqual(glossary["glossary"]["TST2"], "Termo dois")
+        # Excluir + excluir de novo (404 logico = 400).
+        status, _ = self.api("POST", "/api/glossary/delete", {"term": "TST2"})
+        self.assertEqual(status, 200)
+        status, _ = self.api("POST", "/api/glossary/delete", {"term": "TST2"})
+        self.assertEqual(status, 400)
+
+    def test_upload_de_arquivo_real(self):
+        import base64
+
+        raw = base64.b64encode("Regra do anexo binario 77%: aprovar.".encode("utf-8")).decode()
+        status, upload = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Anexo Real",
+                "code": "ANEXO_REAL",
+                "filename": "memorando.txt",
+                "content_b64": raw,
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(upload["status"], "success")
+        # Extensao proibida.
+        status, _ = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Anexo Ruim",
+                "code": "ANEXO_RUIM",
+                "filename": "virus.exe",
+                "content_b64": raw,
+            },
+        )
+        self.assertEqual(status, 400)
+        # Base64 invalido.
+        status, _ = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Anexo Ruim",
+                "code": "ANEXO_RUIM",
+                "filename": "doc.txt",
+                "content_b64": "!!!nao-e-base64!!!",
+            },
+        )
+        self.assertEqual(status, 400)
+
+    def test_consulta_vazia_nunca_salva(self):
+        _, before_audit = self.api("GET", "/api/audit?limit=100")
+        status, _ = self.api("POST", "/api/query", {"question": "   "})
+        self.assertEqual(status, 400)
+        _, after_audit = self.api("GET", "/api/audit?limit=100")
+        self.assertEqual(len(after_audit["logs"]), len(before_audit["logs"]))
+
+    def test_sessoes_vazias_sao_podadas(self):
+        status, session = self.api("POST", "/api/new-session", {"title": "Vazia"})
+        self.assertEqual(status, 200)
+        # Listar já poda: sessão sem mensagens some.
+        _, sessions = self.api("GET", "/api/chat-sessions")
+        self.assertEqual(sessions["sessions"], [])
+        # Endpoint explícito confirma.
+        status, pruned = self.api("POST", "/api/prune-sessions", {})
+        self.assertEqual(status, 200)
+        self.assertIn("removed", pruned)
+
 
 class UiContractTests(unittest.TestCase):
     """Todo getElementById usado no app.js precisa existir no index.html."""
