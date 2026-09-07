@@ -62,7 +62,26 @@ class ServerSecurityTests(unittest.TestCase):
         ):
             for folder in (config.DATA_DIR, config.DOCS_DIR, config.TEMP_DIR):
                 folder.mkdir(parents=True, exist_ok=True)
-            self.assistant = AtlasAssistant()
+            # Caminhos explícitos: os __init__ capturam config.* como default
+            # na definição e ignorariam o patch acima.
+            from core.database import DatabaseManager
+            from core.vector_store import LocalVectorStore
+            from rag.llm_engine import LocalLLMEngine
+            from rag.retriever import HybridRetriever
+            from rag.versioning import VersioningManager
+
+            self.assistant = AtlasAssistant.__new__(AtlasAssistant)
+            self.assistant.db = DatabaseManager(data_root / "data" / "atlas.sqlite")
+            self.assistant.vector_store = LocalVectorStore(
+                data_root / "data" / "vector_index.json"
+            )
+            self.assistant.versioning = VersioningManager(
+                self.assistant.db, self.assistant.vector_store
+            )
+            self.assistant.retriever = HybridRetriever(
+                self.assistant.db, self.assistant.vector_store
+            )
+            self.assistant.llm_engine = LocalLLMEngine()
         self.token = "token-de-teste"
         self.server = create_server(self.assistant, self.token, 0)
         self.addCleanup(self.server.server_close)

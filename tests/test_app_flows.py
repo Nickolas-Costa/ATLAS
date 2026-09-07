@@ -1,0 +1,258 @@
+"""Teste ponta a ponta: percorre todos os botoes/fluxos do app via HTTP real.
+
+Ordem (igual ao uso na interface):
+meta -> catalog (vazio) -> load-samples -> catalog -> instant-search ->
+new-session -> query (com historico) -> chat-messages -> audit ->
+glossary -> upload-category -> query com filtro -> query anonima ->
+delete-session -> seguranca (401/403) -> arquivos estaticos.
+
+Mais teste de contrato UI: todo getElementById do app.js existe no index.html.
+"""
+
+import json
+import re
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest import mock
+
+import config
+from core.database import DatabaseManager
+from core.vector_store import LocalVectorStore
+from rag.assistant import AtlasAssistant
+from rag.llm_engine import LocalLLMEngine
+from rag.retriever import HybridRetriever
+from rag.versioning import VersioningManager
+from server import create_server
+
+ROOT = Path(__file__).resolve().parents[1]
+TEST_MANUAL_CONTENT = (
+    "O limite máximo do coeficiente ZEBRA é de 42% para operações de teste.\n"
+    "MANUAL DE TESTE ATLAS\n"
+    "Item 7.3 do Manual de Teste Zebra: toda operação acima de 42% exige "
+    "aprovação da alçada superior de testes."
+)
+
+
+class AtlasFlowTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        data_root = Path(self.tmp.name) / "Atlas"
+        patches = (
+            mock.patch.object(config, "DATA_ROOT", data_root),
+            mock.patch.object(config, "DATA_DIR", data_root / "data"),
+            mock.patch.object(config, "DOCS_DIR", data_root / "data" / "documents"),
+            mock.patch.object(config, "TEMP_DIR", data_root / "temp"),
+            mock.patch.object(config, "VECTOR_INDEX_PATH", data_root / "data" / "vector_index.json"),
+            mock.patch.object(config, "DB_PATH", data_root / "data" / "atlas.sqlite"),
+            mock.patch.object(config, "MODELS_DIR", data_root / "models"),
+        )
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        for folder in (config.DATA_DIR, config.DOCS_DIR, config.TEMP_DIR, config.MODELS_DIR):
+            folder.mkdir(parents=True, exist_ok=True)
+
+        self.token = "token-do-fluxo-de-teste"
+        # NOTA: DatabaseManager/VectorStore capturam config.DB_PATH como valor
+        # padrão na definição (def time); por isso os caminhos vão explícitos.
+        assistant = AtlasAssistant.__new__(AtlasAssistant)
+        assistant.db = DatabaseManager(data_root / "data" / "atlas.sqlite")
+        assistant.vector_store = LocalVectorStore(data_root / "data" / "vector_index.json")
+        assistant.versioning = VersioningManager(assistant.db, assistant.vector_store)
+        assistant.retriever = HybridRetriever(assistant.db, assistant.vector_store)
+        assistant.llm_engine = LocalLLMEngine()
+        self.server = create_server(assistant, self.token, 0)
+        self.port = self.server.server_port
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    # -- helpers HTTP -----------------------------------------------------
+    def api(self, method, path, body=None, token=None, host=None):
+        url = f"http://127.0.0.1:{self.port}{path}"
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        request = urllib.request.Request(url, data=data, method=method)
+        request.add_header("Host", host or f"127.0.0.1:{self.port}")
+        request.add_header("X-Atlas-Token", token if token is not None else self.token)
+        if body is not None:
+            request.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                raw = response.read()
+                try:
+                    return response.status, json.loads(raw.decode("utf-8"))
+                except ValueError:
+                    return response.status, raw
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read().decode("utf-8", errors="replace")
+
+    # -- jornada completa -------------------------------------------------
+    def test_jornada_completa_do_usuario(self):
+        # 1. Dedo no pulso: /api/meta (versao + capacidades da pílula de modo).
+        status, meta = self.api("GET", "/api/meta")
+        self.assertEqual(status, 200)
+        self.assertEqual(meta["app"], "Atlas")
+        self.assertRegex(meta["version"], r"^\d+\.\d+\.\d+")
+        self.assertFalse(meta["llm_available"])
+        self.assertTrue(meta["pdf_available"])
+
+        # 2. Biblioteca vazia (tela Documentos nova).
+        status, catalog = self.api("GET", "/api/catalog?all=false")
+        self.assertEqual(status, 200)
+        self.assertEqual(catalog["catalog"], [])
+
+        # 3. Botao "Carregar amostras".
+        status, samples = self.api("POST", "/api/load-samples", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(samples["status"], "samples_loaded")
+        self.assertGreaterEqual(len(samples["results"]), 3)
+
+        # 4. Biblioteca preenchida (tabela + filtro de Biblioteca).
+        status, catalog = self.api("GET", "/api/catalog?all=false")
+        names = {item["friendly_name"] for item in catalog["catalog"]}
+        self.assertIn("Habitação SBPE", names)
+        self.assertIn("Normativo Rendas", names)
+
+        # 5. Atlas Search (topbar).
+        status, search = self.api("GET", "/api/instant-search?q=renda")
+        self.assertEqual(status, 200)
+        self.assertTrue(search["primary_matches"] or search["snippet_matches"])
+
+        # 6. Botao "Nova consulta".
+        status, session = self.api("POST", "/api/new-session", {"title": "Teste"})
+        self.assertEqual(status, 200)
+        session_id = session["session_id"]
+
+        # 7. Botao "Consultar" com historico.
+        status, answer = self.api(
+            "POST",
+            "/api/query",
+            {
+                "question": "Qual o limite de comprometimento de renda?",
+                "session_id": session_id,
+                "save_history": True,
+                "friendly_filter": None,
+                "use_llm": False,
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(answer["final_decision"])
+        self.assertIn("citations", answer)
+
+        # 8. Clicar na conversa em Recentes (historico).
+        status, messages = self.api(
+            "GET", f"/api/chat-messages?session_id={session_id}"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(len(messages["messages"]), 2)  # pergunta + resposta
+
+        # 9. Auditoria registrou (sem tela, mas gravada).
+        status, audit = self.api("GET", "/api/audit?limit=10")
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(len(audit["logs"]), 1)
+
+        # 10. Glossario (Ferramentas).
+        status, glossary = self.api("GET", "/api/glossary")
+        self.assertEqual(status, 200)
+        self.assertIn("MN", glossary["glossary"])
+
+        # 11. Formulario "Anexar documento" (Ferramentas).
+        status, upload = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Manual de Teste Zebra",
+                "code": "MANUAL_ZEBRA",
+                "title": "Manual de Teste Zebra",
+                "version_label": "v1-teste",
+                "effective_date": "2026-01-01",
+                "content": TEST_MANUAL_CONTENT,
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(upload["status"], "success")
+        self.assertGreater(upload["total_chunks"], 0)
+
+        # 12. Consultar o documento novo com filtro de Biblioteca.
+        status, zebra = self.api(
+            "POST",
+            "/api/query",
+            {
+                "question": "Qual o limite do coeficiente ZEBRA?",
+                "session_id": session_id,
+                "save_history": True,
+                "friendly_filter": "Manual de Teste Zebra",
+                "use_llm": False,
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(zebra["is_grounded"])
+        self.assertGreater(len(zebra["citations"]), 0)
+        self.assertIn("42", zebra["final_decision"])
+
+        # 13. Modo anonimo: nao persiste conversa nem auditoria.
+        _, before_messages = self.api("GET", f"/api/chat-messages?session_id={session_id}")
+        _, before_audit = self.api("GET", "/api/audit?limit=100")
+        status, anon = self.api(
+            "POST",
+            "/api/query",
+            {
+                "question": "Pergunta anonima que nao deve ficar gravada",
+                "session_id": session_id,
+                "save_history": False,
+            },
+        )
+        self.assertEqual(status, 200)
+        _, after_messages = self.api("GET", f"/api/chat-messages?session_id={session_id}")
+        _, after_audit = self.api("GET", "/api/audit?limit=100")
+        self.assertEqual(len(after_messages["messages"]), len(before_messages["messages"]))
+        self.assertEqual(len(after_audit["logs"]), len(before_audit["logs"]))
+
+        # 14. Excluir conversa (✕ em Recentes).
+        status, _ = self.api("POST", "/api/delete-session", {"session_id": session_id})
+        self.assertEqual(status, 200)
+        _, sessions = self.api("GET", "/api/chat-sessions")
+        self.assertEqual(sessions["sessions"], [])
+
+        # 15. Seguranca: sem token -> 401; Host estranho -> 403.
+        status, _ = self.api("GET", "/api/meta", token="errado")
+        self.assertEqual(status, 401)
+        status, _ = self.api("GET", "/api/meta", host="evil.example:80")
+        self.assertEqual(status, 403)
+
+        # 16. Arquivos estaticos da UI + traversal bloqueado.
+        status, body = self.api("GET", "/", token="qualquer")
+        self.assertEqual(status, 200)
+        self.assertIn(b"<title>Atlas</title>", body)
+        status, js = self.api("GET", "/js/app.js", token="qualquer")
+        self.assertEqual(status, 200)
+        self.assertIn(b"handleSendQuery", js)
+        status, _ = self.api("GET", "/../config.py", token="qualquer")
+        self.assertEqual(status, 403)
+
+
+class UiContractTests(unittest.TestCase):
+    """Todo getElementById usado no app.js precisa existir no index.html."""
+
+    def test_ids_da_ui_batem_com_o_js(self):
+        html = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
+        js = (ROOT / "ui" / "js" / "app.js").read_text(encoding="utf-8")
+        used_ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
+        self.assertGreater(len(used_ids), 20)  # garante que a varredura é real
+        missing = sorted(i for i in used_ids if f'id="{i}"' not in html)
+        self.assertEqual(missing, [], f"IDs usados no JS e ausentes no HTML: {missing}")
+
+    def test_sem_handlers_inline_no_html(self):
+        html = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
+        inline = re.findall(r'\son(click|change|input|submit|keydown|keyup)=', html)
+        self.assertEqual(inline, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
