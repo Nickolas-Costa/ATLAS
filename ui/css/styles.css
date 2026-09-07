@@ -367,7 +367,8 @@ body {
 .segmented-btn[aria-checked="true"] { background: var(--surface-3); color: var(--text-primary); }
 .segmented-btn:hover { color: var(--text-primary); }
 /* Topbar */
-.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; }
+.topbar-divider { width: 1px; height: 22px; background: var(--border-default); flex-shrink: 0; }
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; border-radius: var(--radius-md);

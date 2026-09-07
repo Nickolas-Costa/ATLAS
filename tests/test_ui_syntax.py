@@ -1,0 +1,161 @@
+"""Trava de regressao para o JS da interface.
+
+Motivo: um `}` sobrando no app.js gerou `SyntaxError` no parse e matou o
+script inteiro — nenhum botão funcionava. Este teste faz análise estática
+(balanceamento de delimitadores) e falharia naquele caso, além de exigir
+que o boot isolado cubra todos os inits.
+"""
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP_JS = ROOT / "ui" / "js" / "app.js"
+
+
+def skip_regex(src: str, i: int, n: int) -> int:
+    """Pula um literal /.../flags a partir da barra em i; retorna índice final."""
+    i += 1
+    in_class = False
+    while i < n:
+        c = src[i]
+        if c == "\n":
+            break
+        if c == "\\":
+            i += 2
+            continue
+        if c == "[":
+            in_class = True
+        elif c == "]":
+            in_class = False
+        elif c == "/" and not in_class:
+            i += 1
+            while i < n and src[i] in "gimsuvy":
+                i += 1
+            break
+        i += 1
+    return i
+
+
+def check_delimiters(src: str) -> str | None:
+    """Retorna descrição do erro ou None se {}()[] estão balanceados."""
+    pairs = {"}": "{", ")": "(", "]": "["}
+    stack: list[tuple[str, int]] = []
+    tpl_depths: list[int] = []  # profundidade de {} ao abrir cada template
+    state = "code"
+    line = 1
+    i, n = 0, len(src)
+    round_depth = 0
+    prev_sig = ""  # último caractere significativo (p/ detectar regex)
+    while i < n:
+        c = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+        if c == "\n":
+            line += 1
+            if state == "line":
+                state = "code"
+            i += 1
+            continue
+        if state == "line":
+            i += 1
+            continue
+        if state == "block":
+            if c == "*" and nxt == "/":
+                state = "code"
+                i += 1
+            i += 1
+            continue
+        if state in ("sq", "dq"):
+            if c == "\\":
+                i += 2
+                continue
+            if (state == "sq" and c == "'") or (state == "dq" and c == '"'):
+                state = "code"
+            i += 1
+            continue
+        if state == "tpl":
+            if c == "\\":
+                i += 2
+                continue
+            if c == "`" and round_depth == tpl_depths[-1]:
+                tpl_depths.pop()
+                state = "code"
+                i += 1
+                continue
+            # dentro de template, chaves contam normalmente
+        else:  # code
+            if c == "/" and nxt == "/":
+                state = "line"
+                i += 2
+                continue
+            if c == "/" and nxt == "*":
+                state = "block"
+                i += 2
+                continue
+            if c == "/" and nxt not in ("/", "*", "="):
+                # Heurística regex-vs-divisão: regex vem após
+                # início de expressão; divisão após valor/fechamento.
+                if prev_sig in ("", "=", "(", ",", ":", "[", "{", ";",
+                                "!", "&", "|", "?", "+", "-", "*", "%",
+                                "<", ">", "^", "~", "\n"):
+                    i = skip_regex(src, i, n)
+                    prev_sig = "/"
+                    continue
+            if c == "'":
+                state = "sq"
+                i += 1
+                continue
+            if c == '"':
+                state = "dq"
+                i += 1
+                continue
+            if c == "`":
+                tpl_depths.append(round_depth)
+                state = "tpl"
+                i += 1
+                continue
+            if not c.isspace():
+                prev_sig = c
+        if c in "{([":
+            stack.append((c, line))
+            if c == "{":
+                round_depth += 1
+        elif c in "})]":
+            if c == "}":
+                round_depth -= 1
+            if not stack:
+                return f"fechamento '{c}' sem abertura (linha {line})"
+            opener, opened_line = stack.pop()
+            if opener != pairs[c]:
+                return (
+                    f"fechamento '{c}' na linha {line} não casa com "
+                    f"'{opener}' da linha {opened_line}"
+                )
+        i += 1
+    if state != "code":
+        return f"fim de arquivo dentro de {state} (string/comentário não fechado)"
+    if stack:
+        opener, opened_line = stack[-1]
+        return f"abertura '{opener}' da linha {opened_line} nunca foi fechada"
+    return None
+
+
+class UiSyntaxTests(unittest.TestCase):
+    def test_app_js_balanceado(self):
+        src = APP_JS.read_text(encoding="utf-8")
+        self.assertGreater(len(src), 10000)  # garante que leu o arquivo real
+        error = check_delimiters(src)
+        self.assertIsNone(error, f"JS com erro de sintaxe: {error}")
+
+    def test_boot_isolado_cobre_todos_os_inits(self):
+        src = APP_JS.read_text(encoding="utf-8")
+        inits = re.findall(r'\["([\w-]+)",\s*(\w+)\]', src)
+        self.assertGreaterEqual(len(inits), 8)
+        for _, fn in inits:
+            self.assertRegex(src, rf"function {fn}\(",
+                             f"init '{fn}' listado no boot mas sem definição")
+
+
+if __name__ == "__main__":
+    unittest.main()

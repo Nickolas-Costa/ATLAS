@@ -8,16 +8,26 @@ let searchDebounceTimer = null;
 const atlasToken = readAtlasToken();
 
 document.addEventListener("DOMContentLoaded", () => {
-  initTabs();
-  initTheme();
-  initChatSessions();
-  initInstantSearch();
-  initEventListeners();
-  initInspectorDrawer();
-  initDecisionPanel();
-  initUploadFlow();
-  initGlossaryCrud();
-  initSettingsIa();
+  // Cada init é isolado: se um falhar, os demais botões continuam funcionando.
+  const bootSteps = [
+    ["tabs", initTabs],
+    ["theme", initTheme],
+    ["sessions", initChatSessions],
+    ["search", initInstantSearch],
+    ["listeners", initEventListeners],
+    ["inspector", initInspectorDrawer],
+    ["decision", initDecisionPanel],
+    ["upload", initUploadFlow],
+    ["glossary", initGlossaryCrud],
+    ["settings-ia", initSettingsIa],
+  ];
+  bootSteps.forEach(([name, fn]) => {
+    try {
+      fn();
+    } catch (err) {
+      console.error(`[Atlas] init '${name}' falhou sem interromper os demais:`, err);
+    }
+  });
   loadMeta();
   loadCatalog();
   loadGlossary();
@@ -551,14 +561,6 @@ async function handleSendQuery() {
       document.getElementById("final-decision-text").value = data.final_decision;
       showDecisionPanel();
     }
-    if (!incognito) loadSessionsList();
-  } catch (err) {
-    updateBotMessage(loadingId, {
-      answer: "Erro ao se comunicar com o motor local: " + err.message,
-      citations: []
-    });
-  }
-}
     if (!incognito) loadSessionsList();
   } catch (err) {
     updateBotMessage(loadingId, {
