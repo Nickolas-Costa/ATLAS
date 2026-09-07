@@ -25,6 +25,10 @@ nos seus dados reais em `%LOCALAPPDATA%\Atlas`.
 > - Interpretador errado no VS Code (`...uv\python\... não reconhecido`) →
 >   `Ctrl+Shift+P` → *Python: Select Interpreter* → escolha o Python 3.14 com
 >   as dependências instaladas.
+> - **Nenhum botão da UI responde** → causa raiz típica é `SyntaxError` no
+>   `ui/js/app.js` (o script inteiro morre no parse). Confira com
+>   `python -m unittest tests.test_ui_syntax -v` e, se preciso, rode a prova
+>   real: suba o app e abra num Edge headless conferindo `Uncaught` no log.
 
 O que `test_jornada_completa_do_usuario` percorre, na ordem da interface:
 
