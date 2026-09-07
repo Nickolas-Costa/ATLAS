@@ -71,6 +71,8 @@ SERVER_PORT = 0
 ALLOW_EXTERNAL_CONNECTIONS = False
 ENABLE_TELEMETRY = False
 MAX_REQUEST_BYTES = 10 * 1024 * 1024
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+UPLOAD_ALLOWED_EXTS = frozenset({".txt", ".md", ".rtf", ".pdf", ".docx", ".xlsx", ".csv", ".zip"})
 
 # Configurações do RAG & Chunking
 CHUNK_SIZE = 600           # Tamanho do chunk em caracteres

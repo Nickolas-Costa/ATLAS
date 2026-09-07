@@ -142,6 +142,61 @@ class DatabaseManager:
                     cursor.execute("INSERT OR REPLACE INTO glossary (term, definition) VALUES (?, ?)", (term, definition))
                 conn.commit()
 
+    # --- Glossário editável (CRUD) ---
+
+    def list_glossary(self) -> Dict[str, str]:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT term, definition FROM glossary ORDER BY term ASC")
+            return {row["term"]: row["definition"] for row in cursor.fetchall()}
+
+    def add_glossary_term(self, term: str, definition: str, category: str = "Geral"):
+        import sqlite3 as _sqlite3
+
+        with self._get_connection() as conn:
+            try:
+                conn.execute(
+                    "INSERT INTO glossary (term, definition, category) VALUES (?, ?, ?)",
+                    (term, definition, category),
+                )
+                conn.commit()
+            except _sqlite3.IntegrityError as exc:
+                raise ValueError(f"Sigla '{term}' já existe") from exc
+
+    def update_glossary_term(self, term: str, new_term: str, definition: Optional[str]) -> Dict[str, str]:
+        import sqlite3 as _sqlite3
+
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT definition FROM glossary WHERE term = ?", (term,))
+            row = cursor.fetchone()
+            if row is None:
+                raise ValueError(f"Sigla '{term}' não encontrada")
+            final_def = definition if definition is not None else row["definition"]
+            try:
+                if new_term != term:
+                    cursor.execute("DELETE FROM glossary WHERE term = ?", (term,))
+                    cursor.execute(
+                        "INSERT INTO glossary (term, definition) VALUES (?, ?)",
+                        (new_term, final_def),
+                    )
+                else:
+                    cursor.execute(
+                        "UPDATE glossary SET definition = ? WHERE term = ?",
+                        (final_def, term),
+                    )
+                conn.commit()
+            except _sqlite3.IntegrityError as exc:
+                raise ValueError(f"Sigla '{new_term}' já existe") from exc
+            return {"term": new_term, "definition": final_def}
+
+    def delete_glossary_term(self, term: str) -> bool:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM glossary WHERE term = ?", (term,))
+            conn.commit()
+            return cursor.rowcount > 0
+
     # --- Operações de Documentos & Purge Total ---
 
     def insert_document(self, doc: DocumentMetadata):
@@ -343,6 +398,17 @@ class DatabaseManager:
             cursor.execute("DELETE FROM chat_messages WHERE session_id = ?", (session_id,))
             cursor.execute("DELETE FROM chat_sessions WHERE session_id = ?", (session_id,))
             conn.commit()
+
+    def prune_empty_sessions(self) -> int:
+        """Remove sessões sem nenhuma mensagem (consultas vazias nunca salvas)."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "DELETE FROM chat_sessions WHERE session_id NOT IN "
+                "(SELECT DISTINCT session_id FROM chat_messages)"
+            )
+            conn.commit()
+            return cursor.rowcount
 
     # --- Auditoria ---
 

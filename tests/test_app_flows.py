@@ -23,6 +23,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import config
+from core.crud import GlossaryManager
 from core.database import DatabaseManager
 from core.vector_store import LocalVectorStore
 from rag.assistant import AtlasAssistant
@@ -69,6 +70,7 @@ class AtlasFlowTests(unittest.TestCase):
         assistant.versioning = VersioningManager(assistant.db, assistant.vector_store)
         assistant.retriever = HybridRetriever(assistant.db, assistant.vector_store)
         assistant.llm_engine = LocalLLMEngine()
+        assistant.glossary = GlossaryManager(assistant.db)
         self.server = create_server(assistant, self.token, 0)
         self.port = self.server.server_port
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)

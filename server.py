@@ -112,15 +112,18 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             import importlib.util
 
             models_dir = getattr(config, "MODELS_DIR", None)
+            gguf_name = None
             try:
-                has_gguf = bool(models_dir and any(models_dir.glob("*.gguf")))
+                ggufs = sorted(models_dir.glob("*.gguf")) if models_dir else []
+                gguf_name = ggufs[0].name if ggufs else None
             except OSError:
-                has_gguf = False
+                gguf_name = None
             self._json(
                 {
                     "app": "Atlas",
                     "version": get_version(),
-                    "llm_available": has_gguf,
+                    "llm_available": gguf_name is not None,
+                    "llm_model": gguf_name,
                     "pdf_available": importlib.util.find_spec("pypdf") is not None,
                 }
             )
@@ -202,6 +205,27 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 raise ValueError("session_id obrigatório")
             self.assistant.delete_chat_session(session_id)
             self._json({"status": "deleted"})
+        elif path == "/api/prune-sessions":
+            removed = self.assistant.prune_empty_sessions()
+            self._json({"status": "pruned", "removed": removed})
+        elif path == "/api/glossary/add":
+            term = self.assistant.add_glossary_term(
+                str(payload.get("term", "")),
+                str(payload.get("definition", "")),
+            )
+            self._json({"status": "added", **term})
+        elif path == "/api/glossary/update":
+            term = self.assistant.update_glossary_term(
+                str(payload.get("term", "")),
+                str(payload.get("new_term", "")) or None,
+                str(payload.get("definition", "")) if "definition" in payload else None,
+            )
+            self._json({"status": "updated", **term})
+        elif path == "/api/glossary/delete":
+            removed = self.assistant.delete_glossary_term(str(payload.get("term", "")))
+            if not removed:
+                raise ValueError("Sigla não encontrada")
+            self._json({"status": "deleted"})
         elif path == "/api/upload-category":
             self._upload_category(payload)
         elif path == "/api/load-samples":
@@ -219,6 +243,9 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         return value
 
     def _upload_category(self, payload):
+        import base64
+        import binascii
+
         friendly_name = self._clean_metadata(payload.get("friendly_name", "Normativo Geral"), "Nome")
         code = self._clean_metadata(payload.get("code", "NORMATIVO_ATLAS"), "Código", 80)
         title = self._clean_metadata(payload.get("title", friendly_name), "Título")
@@ -226,16 +253,36 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         effective_date = str(payload.get("effective_date", "")).strip()
         if effective_date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", effective_date):
             raise ValueError("Data de vigência inválida")
-        content = str(payload.get("content", "")).strip()
-        if not content:
-            raise ValueError("Conteúdo vazio")
+
+        content_b64 = payload.get("content_b64")
+        if content_b64:
+            filename = re.sub(r"[^A-Za-z0-9_.\-]", "_", str(payload.get("filename", "documento")))
+            suffix = Path(filename).suffix.lower()
+            if suffix not in config.UPLOAD_ALLOWED_EXTS:
+                raise ValueError("Tipo de arquivo não suportado")
+            try:
+                raw = base64.b64decode(content_b64, validate=True)
+            except (binascii.Error, ValueError) as exc:
+                raise ValueError("Arquivo inválido (base64)") from exc
+            if not raw or len(raw) > config.MAX_UPLOAD_BYTES:
+                raise ValueError("Arquivo vazio ou acima do limite permitido")
+            data, is_binary, out_suffix = raw, True, suffix
+        else:
+            content = str(payload.get("content", "")).strip()
+            if not content:
+                raise ValueError("Conteúdo vazio")
+            data, is_binary, out_suffix = content, False, ".txt"
 
         temp_path = None
         try:
-            fd, name = tempfile.mkstemp(prefix="atlas-upload-", suffix=".txt", dir=config.TEMP_DIR)
+            fd, name = tempfile.mkstemp(prefix="atlas-upload-", suffix=out_suffix, dir=config.TEMP_DIR)
             temp_path = Path(name)
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(content)
+            if is_binary:
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(data)
+            else:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(data)
             result = self.assistant.ingest_by_category(
                 temp_path, friendly_name, code, title, version_label, effective_date or None
             )
