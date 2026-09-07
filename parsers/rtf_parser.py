@@ -1,5 +1,5 @@
 """
-Parser Nativo de Arquivos RTF (Rich Text Format) para Normativos CAIXA
+Parser Nativo de Arquivos RTF (Rich Text Format) para Normativos do Atlas
 Suporta caracteres Windows CP1252, unicode \\uN e preservação de numeração hierárquica (ex: 8.1.5).
 """
 

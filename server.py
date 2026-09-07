@@ -1,5 +1,5 @@
 """
-Servidor Local de API e Interface do Assistente RAG CAIXA (100% Offline & Localhost)
+Servidor Local de API e Interface do Atlas (100% Offline & Localhost, local-first)
 """
 
 import json
@@ -11,11 +11,18 @@ from urllib.parse import urlparse, parse_qs
 from pathlib import Path
 
 import config
-from rag.assistant import CaixaRAGAssistant
+from rag.assistant import AtlasAssistant
 
-assistant = CaixaRAGAssistant()
+def get_version() -> str:
+    try:
+        return (Path(__file__).resolve().parent / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "0.0.0"
 
-class CaixaRAGRequestHandler(BaseHTTPRequestHandler):
+
+assistant = AtlasAssistant()
+
+class AtlasRequestHandler(BaseHTTPRequestHandler):
     def _set_cors_and_headers(self, status=200, content_type="application/json"):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -32,6 +39,14 @@ class CaixaRAGRequestHandler(BaseHTTPRequestHandler):
         path = parsed.path
         params = parse_qs(parsed.query)
 
+        # 0. Metadados do app (nome + versão SemVer de VERSION)
+        if path == "/api/meta":
+            self._set_cors_and_headers(200)
+            self.wfile.write(json.dumps(
+                {"app": "Atlas", "version": get_version()}, ensure_ascii=False
+            ).encode("utf-8"))
+            return
+
         # 1. Catálogo de Normativos
         if path == "/api/catalog":
             include_superseded = params.get("all", ["false"])[0].lower() == "true"
@@ -40,7 +55,7 @@ class CaixaRAGRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps({"catalog": catalog}, ensure_ascii=False).encode("utf-8"))
             return
 
-        # 2. Busca Instantânea "Google dos Normativos"
+        # 2. Atlas Search (busca instantânea local)
         elif path == "/api/instant-search":
             q = params.get("q", [""])[0]
             search_res = assistant.instant_search(q)
@@ -70,7 +85,7 @@ class CaixaRAGRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps({"logs": logs}, ensure_ascii=False).encode("utf-8"))
             return
 
-        # 5. Glossário CAIXA
+        # 5. Glossário operacional
         elif path == "/api/glossary":
             glossary = assistant.get_glossary_terms()
             self._set_cors_and_headers(200)
@@ -171,7 +186,7 @@ class CaixaRAGRequestHandler(BaseHTTPRequestHandler):
 
         elif path == "/api/upload-category":
             friendly_name = payload.get("friendly_name", "Normativo Geral").strip()
-            code = payload.get("code", "NORMATIVO_CAIXA").strip()
+            code = payload.get("code", "NORMATIVO_ATLAS").strip()
             title = payload.get("title", friendly_name).strip()
             version_label = payload.get("version_label", "v1").strip()
             effective_date = payload.get("effective_date", "2026-03-01").strip()
@@ -198,11 +213,11 @@ class CaixaRAGRequestHandler(BaseHTTPRequestHandler):
 
 def run_server(port=config.SERVER_PORT):
     server_address = (config.SERVER_HOST, port)
-    httpd = HTTPServer(server_address, CaixaRAGRequestHandler)
+    httpd = HTTPServer(server_address, AtlasRequestHandler)
     print(f"\n=======================================================")
-    print(f"  ASSISTENTE DE DECISÕES & RAG CAIXA (100% OFFLINE)")
+    print(f"  ATLAS (100% OFFLINE, local-first)")
     print(f"  Ambiente Local Seguro: http://{config.SERVER_HOST}:{port}")
-    print(f"  Sem conexões externas. Otimizado para 4GB RAM.")
+    print(f"  Sem conexões externas.")
     print(f"=======================================================\n")
     try:
         httpd.serve_forever()

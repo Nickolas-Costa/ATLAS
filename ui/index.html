@@ -3,179 +3,172 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CAIXA | Assistente de Decisões & RAG Offline</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <meta name="description" content="Atlas — ferramenta local-first para encontrar, entender e relacionar informação de trabalho.">
+  <title>Atlas</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="dark-theme">
-  
-  <!-- APP CONTAINER COM BARRA LATERAL ESTILO CHATGPT -->
+<body class="theme-dark">
+
+  <a class="skip-link" href="#messages-list">Pular para a conversa</a>
+
   <div class="app-layout">
-    
-    <!-- SIDEBAR: SESSÕES DE CHAT & HISTÓRICO -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <button class="btn btn-primary btn-block" id="btn-new-chat">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-          Nova Consulta
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" aria-label="Navegação principal">
+      <div class="brand">
+        <img class="brand-mark" src="assets/atlas-symbol.svg" alt="Símbolo Atlas" width="24" height="24">
+        <div class="brand-text">
+          <span class="brand-title">ATLAS</span>
+          <span class="brand-subtitle">Orientação em meio à informação</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Seções">
+        <button class="nav-tab active" data-tab="search-view" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <span>Buscar</span>
         </button>
-      </div>
+        <button class="nav-tab" data-tab="docs-view" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+          <span>Documentos</span>
+        </button>
+        <button class="nav-tab" data-tab="tools-view" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+          <span>Ferramentas</span>
+        </button>
+        <button class="nav-tab is-disabled" type="button" disabled title="Em breve">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+          <span>Coleções</span>
+          <span class="soon-badge">Em breve</span>
+        </button>
+        <button class="nav-tab is-disabled" type="button" disabled title="Em breve">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          <span>Favoritos</span>
+          <span class="soon-badge">Em breve</span>
+        </button>
+        <button class="nav-tab" data-tab="settings-view" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Configurações</span>
+        </button>
+      </nav>
 
-      <div class="incognito-toggle-box">
-        <label class="switch">
+      <div class="recents-block">
+        <div class="block-label">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          <span>Recentes</span>
+        </div>
+        <div class="sessions-list" id="sessions-container" role="list"></div>
+        <button class="btn btn-secondary btn-block btn-sm" id="btn-new-chat" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Nova consulta</span>
+        </button>
+        <label class="incognito-row" for="toggle-incognito">
           <input type="checkbox" id="toggle-incognito">
-          <span class="slider"></span>
+          <span>Modo anônimo (não salvar)</span>
         </label>
-        <span class="incognito-label">Modo Anônimo (Não Salvar)</span>
-      </div>
-
-      <div class="sessions-label">Histórico de Consultas</div>
-      <div class="sessions-list" id="sessions-container">
-        <!-- Preenchido via JS -->
       </div>
 
       <div class="sidebar-footer">
-        <div class="theme-switch-row">
-          <span>Tema</span>
-          <button class="btn btn-sm btn-ghost" id="btn-toggle-theme">
-            <span id="theme-icon">☀️</span> <span id="theme-text">Claro</span>
-          </button>
-        </div>
-        <div class="hardware-info-pill">
-          ⚡ 4GB RAM Mode (Otimizado)
+        <button class="btn btn-ghost btn-sm theme-row" id="btn-toggle-theme" type="button">
+          <span id="theme-icon" aria-hidden="true">○</span>
+          <span id="theme-text">Tema claro</span>
+        </button>
+        <div class="meta-row">
+          <span class="pill pill-ok">Local · offline</span>
+          <span class="pill" id="app-version">v…</span>
         </div>
       </div>
     </aside>
 
-    <!-- MAIN AREA -->
+    <!-- MAIN -->
     <div class="main-wrapper">
-      
-      <!-- Top Header -->
-      <header class="app-header">
-        <div class="header-left">
-          <div class="brand-badge">
-            <div class="caixa-x">X</div>
-            <div class="brand-text">
-              <span class="brand-title">CAIXA DECISÕES</span>
-              <span class="brand-subtitle">RAG Normativo 100% Offline</span>
-            </div>
-          </div>
-        </div>
 
-        <!-- Google dos Normativos (Instant Search Bar) -->
-        <div class="instant-search-container">
-          <div class="search-input-box">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input type="text" id="instant-search-input" placeholder="Google dos Normativos: digite 'rendas', 'consignado', '8.1.5'...">
+      <header class="topbar">
+        <div class="search-wrap">
+          <label class="visually-hidden" for="instant-search-input">Atlas Search</label>
+          <div class="search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" id="instant-search-input" placeholder="Atlas Search — buscar em documentos e itens…" autocomplete="off" spellcheck="false">
+            <kbd class="search-hint" title="Pressione / para focar a busca">/</kbd>
           </div>
-          <!-- Dropdown com resultados instantâneos -->
-          <div class="instant-results-dropdown hidden" id="instant-results-box"></div>
+          <div class="search-dropdown hidden" id="instant-results-box" role="listbox" aria-label="Resultados da busca"></div>
         </div>
-
-        <div class="header-right">
-          <button class="btn btn-secondary btn-sm" id="btn-load-samples" title="Carrega normativos padrão (Rendas RTF, Consignado, Habitação)">
-            📥 Carregar Amostras
+        <div class="topbar-actions">
+          <button class="btn btn-secondary btn-sm" id="btn-load-samples" type="button" title="Carrega documentos de demonstração">
+            Carregar amostras
           </button>
         </div>
       </header>
 
-      <!-- Navigation Tabs -->
-      <nav class="nav-tabs">
-        <button class="nav-tab active" data-tab="chat-view">
-          💬 Assistente de Decisões
-        </button>
-        <button class="nav-tab" data-tab="catalog-view">
-          📑 Normativos por Categoria
-        </button>
-        <button class="nav-tab" data-tab="upload-view">
-          ⚡ Anexar Normativo (1-Clique)
-        </button>
-        <button class="nav-tab" data-tab="glossary-view">
-          📖 Glossário CAIXA
-        </button>
-      </nav>
-
-      <!-- VIEWS -->
       <main class="main-content">
-        
-        <!-- VIEW 1: CHAT & DECISION ASSISTANT (SPLIT SCREEN) -->
-        <section id="chat-view" class="view-pane active">
+
+        <!-- BUSCAR (home search-first) -->
+        <section id="search-view" class="view-pane active" aria-label="Buscar">
           <div class="split-layout">
-            
-            <!-- Left Pane: Conversation & Decision Box -->
+
             <div class="chat-column">
-              
-              <div class="chat-suggestions">
-                <span class="suggestion-tag" onclick="useSuggestion('Quais as regras do MO 43000 para enquadramento e subsidio habitacional?')">MO 43000 Imobiliário</span>
-                <span class="suggestion-tag" onclick="useSuggestion('Qual o limite de comprometimento de renda para quem ganha ate R$ 4.400 pelo Normativo Rendas?')">Rendas: Faixa até R$ 4.400</span>
-                <span class="suggestion-tag" onclick="useSuggestion('Qual a taxa de juros e prazo maximo para consignado federal SIAPE?')">Consignado SIAPE</span>
-                <span class="suggestion-tag" onclick="useSuggestion('Qual a taxa do SFH e limite de LTV pelo SAC no Financiamento Habitacional?')">Habitação SFH</span>
+              <div class="chat-suggestions" aria-label="Sugestões">
+                <button class="suggestion-tag" type="button" onclick="useSuggestion('Quais as regras do MO 43000 para enquadramento e subsídio habitacional?')">MO 43000 · enquadramento</button>
+                <button class="suggestion-tag" type="button" onclick="useSuggestion('Qual o limite de comprometimento de renda para quem ganha até R$ 4.400 pelo Normativo Rendas?')">Rendas · faixa até R$ 4.400</button>
+                <button class="suggestion-tag" type="button" onclick="useSuggestion('Qual a taxa de juros e prazo máximo para consignado federal SIAPE?')">Consignado · SIAPE</button>
+                <button class="suggestion-tag" type="button" onclick="useSuggestion('Qual a taxa do SFH e limite de LTV pelo SAC no Financiamento Habitacional?')">Habitação · SFH</button>
               </div>
 
-              <div class="messages-container" id="messages-list">
+              <div class="messages-container" id="messages-list" aria-live="polite">
                 <div class="message-card bot-message">
                   <div class="message-header">
-                    <div class="bot-badge">CAIXA IA</div>
+                    <span class="bot-badge">Atlas</span>
                     <span class="message-time">Pronto</span>
                   </div>
                   <div class="message-body">
-                    <p>Olá! Sou o <strong>Assistente Oficial de Normativos CAIXA</strong>.</p>
-                    <p>Você pode fazer perguntas diretas ou pesquisar no <em>Google dos Normativos</em> acima. Toda resposta é fundamentada nos normativos ativos da sua unidade.</p>
+                    <p><strong>Encontre primeiro, entenda depois.</strong> Busque acima ou pergunte abaixo — toda resposta indica documento, versão e trecho de origem.</p>
                   </div>
                 </div>
               </div>
 
-              <!-- DECISÃO FINAL EDITÁVEL -->
               <div class="final-decision-panel" id="decision-panel">
                 <div class="decision-panel-header">
-                  <div class="decision-title">
-                    <span>📋</span> Quadro de Decisão Final (Pronto para Colar)
-                  </div>
-                  <button class="btn btn-sm btn-accent copy-decision-btn" id="btn-copy-decision" onclick="copyFinalDecision()" title="Copiar Decisão">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                  <span class="decision-title">Quadro de decisão final (pronto para colar)</span>
+                  <button class="btn btn-sm btn-secondary" id="btn-copy-decision" type="button" onclick="copyFinalDecision()" title="Copiar decisão">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                     <span>Copiar</span>
                   </button>
                 </div>
-                <textarea id="final-decision-text" rows="3" placeholder="A decisão final estruturada aparecerá aqui automaticamente após a consulta..."></textarea>
+                <textarea id="final-decision-text" rows="3" placeholder="A decisão final estruturada aparece aqui após a consulta…"></textarea>
               </div>
 
-              <!-- Chat Input -->
               <div class="chat-input-wrapper">
                 <div class="input-controls">
+                  <label class="visually-hidden" for="filter-doc-select">Filtrar por documento</label>
                   <select id="filter-doc-select" class="select-filter">
-                    <option value="">Buscar em Todas as Categorias Vigentes</option>
+                    <option value="">Todas as categorias vigentes</option>
                   </select>
-                  <label class="toggle-ai-label" title="Desmarcado: Modo Ultrarrápido Extrativo (0 RAM). Marcado: Raciocínio Analítico com LLM.">
+                  <label class="check-row" title="Desmarcado: resposta extrativa rápida. Marcado: raciocínio com modelo local.">
                     <input type="checkbox" id="toggle-deep-reasoning">
-                    <span>🧠 Raciocínio com IA (LLM)</span>
+                    <span>Raciocínio com IA (LLM local)</span>
                   </label>
                 </div>
                 <div class="input-box">
-                  <textarea id="user-input" placeholder="Faça sua pergunta sobre regras, alçadas, prazos ou normativos..." rows="2"></textarea>
-                  <button class="btn btn-primary" id="btn-send">
+                  <label class="visually-hidden" for="user-input">Sua pergunta</label>
+                  <textarea id="user-input" placeholder="Pergunte sobre regras, alçadas, prazos ou documentos…" rows="2"></textarea>
+                  <button class="btn btn-primary" id="btn-send" type="button">
                     <span>Consultar</span>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
                   </button>
                 </div>
               </div>
             </div>
 
-            <!-- Right Pane: Live Document & Citation Inspector -->
-            <div class="inspector-column">
+            <div class="inspector-column" aria-label="Inspetor de citações">
               <div class="inspector-header">
-                <div class="inspector-title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
-                  Auditor de Fontes & Citações
-                </div>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                <span>Inspetor de citações</span>
               </div>
-
               <div class="inspector-body" id="inspector-content">
-                <div class="empty-inspector">
-                  <div class="empty-icon">🔍</div>
+                <div class="empty-state">
                   <h4>Nenhuma consulta ativa</h4>
-                  <p>Consulte o assistente para verificar as fontes, itens exatos e percentuais de relevância.</p>
+                  <p>Consulte para ver documento, versão, item e relevância de cada fonte.</p>
                 </div>
               </div>
             </div>
@@ -183,127 +176,116 @@
           </div>
         </section>
 
-        <!-- VIEW 2: CATALOG -->
-        <section id="catalog-view" class="view-pane">
+        <!-- DOCUMENTOS -->
+        <section id="docs-view" class="view-pane" aria-label="Documentos">
           <div class="view-header">
             <div>
-              <h2>Normativos Ativos por Categoria / Nome Amigável</h2>
-              <p>Cada categoria mantém exclusivamente a versão mais recente em memória.</p>
+              <h2>Documentos</h2>
+              <p>Biblioteca local. Cada categoria mantém apenas a versão vigente ativa.</p>
             </div>
           </div>
-
-          <div class="catalog-table-wrapper">
+          <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Nome Amigável / Categoria</th>
-                  <th>Código</th>
-                  <th>Título</th>
-                  <th>Versão</th>
-                  <th>Vigência</th>
-                  <th>Chunks</th>
-                  <th>Formato</th>
+                  <th scope="col">Categoria</th>
+                  <th scope="col">Código</th>
+                  <th scope="col">Título</th>
+                  <th scope="col">Versão</th>
+                  <th scope="col">Vigência</th>
+                  <th scope="col">Trechos</th>
+                  <th scope="col">Formato</th>
                 </tr>
               </thead>
               <tbody id="catalog-table-body">
-                <tr><td colspan="7" class="text-center">Carregando catálogo...</td></tr>
+                <tr><td colspan="7" class="text-center">Carregando biblioteca…</td></tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <!-- VIEW 3: 1-CLICK UPLOAD / INGESTION -->
-        <section id="upload-view" class="view-pane">
+        <!-- FERRAMENTAS -->
+        <section id="tools-view" class="view-pane" aria-label="Ferramentas">
           <div class="view-header">
             <div>
-              <h2>Anexar Novo Normativo (Substituição por Categoria)</h2>
-              <p>Ao enviar um novo normativo, a versão anterior da mesma categoria é excluída integralmente.</p>
+              <h2>Ferramentas</h2>
+              <p>Utilidades pequenas e locais para o trabalho com informação.</p>
             </div>
           </div>
-
-          <div class="upload-grid">
-            <div class="card upload-card">
-              <h3>Entrada de Normativo / Formulário</h3>
-              
+          <div class="tools-grid">
+            <div class="panel">
+              <h3>Anexar documento (substituição por categoria)</h3>
+              <p class="panel-desc">A nova versão da mesma categoria substitui a anterior.</p>
               <div class="form-group">
-                <label>Nome Amigável / Categoria (ex: Normativo Rendas, Consignado, Habitação):</label>
+                <label for="up-friendly-name">Categoria (ex: Normativo Rendas)</label>
                 <input type="text" id="up-friendly-name" placeholder="Ex: Normativo Rendas">
               </div>
-
               <div class="form-row">
                 <div class="form-group">
-                  <label>Código da Norma (ex: MN_RENDAS_002):</label>
+                  <label for="up-code">Código (ex: MN_RENDAS_002)</label>
                   <input type="text" id="up-code" placeholder="Ex: MN_RENDAS_002">
                 </div>
                 <div class="form-group">
-                  <label>Rótulo da Versão:</label>
-                  <input type="text" id="up-version-label" placeholder="Ex: v2 - Março/2026">
+                  <label for="up-version-label">Rótulo da versão</label>
+                  <input type="text" id="up-version-label" placeholder="Ex: v2 · Março/2026">
                 </div>
               </div>
-
               <div class="form-group">
-                <label>Data de Vigência:</label>
+                <label for="up-effective-date">Data de vigência</label>
                 <input type="date" id="up-effective-date" value="2026-03-01">
               </div>
-
               <div class="form-group">
-                <label>Conteúdo Integral (Texto ou formato RTF):</label>
-                <textarea id="up-content" rows="8" placeholder="Cole aqui o texto ou conteúdo RTF do normativo..."></textarea>
+                <label for="up-content">Conteúdo integral</label>
+                <textarea id="up-content" rows="7" placeholder="Cole aqui o texto do normativo…"></textarea>
               </div>
-
-              <!-- BARRA DE PROGRESSO ANIMADA -->
               <div class="progress-box hidden" id="upload-progress-box">
-                <div class="progress-label" id="progress-status-text">Processando arquivo...</div>
-                <div class="progress-bar-track">
+                <div class="progress-label" id="progress-status-text">Processando…</div>
+                <div class="progress-bar-track" role="progressbar" aria-label="Progresso da ingestão">
                   <div class="progress-bar-fill" id="progress-bar-fill"></div>
                 </div>
               </div>
-
-              <button class="btn btn-primary btn-block" id="btn-submit-upload">
-                Processar e Substituir Versão Anterior
+              <button class="btn btn-primary btn-block" id="btn-submit-upload" type="button">
+                Processar e substituir versão anterior
               </button>
+              <div id="upload-status-box" class="status-result hidden" role="status"></div>
             </div>
 
-            <div class="card info-card">
-              <h3>Garantia de Leveza e Memória</h3>
-              <ul class="step-list">
-                <li>
-                  <div class="step-number">1</div>
-                  <div class="step-content">
-                    <strong>Exclusão Total Imediata:</strong>
-                    <span>A versão anterior do mesmo <em>Nome Amigável</em> é eliminada do banco vetorial e disco, economizando memória RAM e evitando dados duplicados.</span>
-                  </div>
-                </li>
-                <li>
-                  <div class="step-number">2</div>
-                  <div class="step-content">
-                    <strong>Compatibilidade com RTF:</strong>
-                    <span>Arquivos de texto rico (.rtf) da CAIXA são lidos nativamente com preservação de itens como <code>8.1.5</code>.</span>
-                  </div>
-                </li>
-                <li>
-                  <div class="step-number">3</div>
-                  <div class="step-content">
-                    <strong>Feedback de Carregamento:</strong>
-                    <span>A barra de progresso indica cada etapa em tempo real para que você acompanhe a ingestão com segurança.</span>
-                  </div>
-                </li>
-              </ul>
-
-              <div id="upload-status-box" class="status-result hidden"></div>
+            <div class="panel">
+              <h3>Glossário operacional</h3>
+              <p class="panel-desc">Siglas usadas na expansão das buscas.</p>
+              <div class="glossary-grid" id="glossary-container"></div>
             </div>
           </div>
         </section>
 
-        <!-- VIEW 4: GLOSSARY -->
-        <section id="glossary-view" class="view-pane">
+        <!-- CONFIGURAÇÕES -->
+        <section id="settings-view" class="view-pane" aria-label="Configurações">
           <div class="view-header">
             <div>
-              <h2>Glossário Operacional CAIXA</h2>
-              <p>Siglas integradas à expansão semântica das buscas.</p>
+              <h2>Configurações</h2>
+              <p>Preferências locais. Nada sai da máquina.</p>
             </div>
           </div>
-          <div class="glossary-grid" id="glossary-container"></div>
+          <div class="tools-grid">
+            <div class="panel">
+              <h3>Aparência</h3>
+              <p class="panel-desc">Tema escuro (padrão) ou claro. Ambos seguem os mesmos tokens.</p>
+              <div class="settings-row">
+                <button class="btn btn-secondary btn-sm" id="btn-theme-dark" type="button">Escuro</button>
+                <button class="btn btn-secondary btn-sm" id="btn-theme-light" type="button">Claro</button>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Privacidade e processamento</h3>
+              <ul class="fact-list">
+                <li><span>Modo</span><strong>Local-first · 100% offline</strong></li>
+                <li><span>Rede</span><strong>Loopback 127.0.0.1</strong></li>
+                <li><span>Telemetria</span><strong>Desativada</strong></li>
+                <li><span>Versão</span><strong id="settings-version">…</strong></li>
+              </ul>
+              <p class="panel-desc">Decisões de produto, visual e arquitetura vivem em <span class="mono">docs/</span> (DECISIONS, DESIGN, PRODUCT, ARCHITECTURE).</p>
+            </div>
+          </div>
         </section>
 
       </main>

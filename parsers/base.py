@@ -1,5 +1,5 @@
 """
-Interface Base para Parsers de Documentos da CAIXA
+Interface Base para Parsers de Documentos do Atlas
 """
 
 from abc import ABC, abstractmethod

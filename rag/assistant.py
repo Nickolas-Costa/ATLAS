@@ -1,5 +1,6 @@
 """
-Orquestrador Principal do Assistente RAG CAIXA com Suporte a Histórico e Busca Google dos Normativos
+Orquestrador Principal do Atlas com Suporte a Histórico e Atlas Search
+Segue docs/DECISIONS.md: IA é capacidade, nunca a fonte (fonte = documento/versão/trecho).
 """
 
 import uuid
@@ -12,7 +13,7 @@ from rag.versioning import VersioningManager
 from rag.retriever import HybridRetriever
 from rag.llm_engine import LocalLLMEngine
 
-class CaixaRAGAssistant:
+class AtlasAssistant:
     def __init__(self):
         self.db = DatabaseManager()
         self.vector_store = LocalVectorStore()
@@ -108,4 +109,8 @@ class CaixaRAGAssistant:
 
     def get_glossary_terms(self) -> Dict[str, str]:
         import config
-        return config.CAIXA_GLOSSARY
+        return config.ATLAS_GLOSSARY
+
+
+# Alias legado (rebrand CAIXA RAG -> Atlas). Não usar em código novo.
+CaixaRAGAssistant = AtlasAssistant

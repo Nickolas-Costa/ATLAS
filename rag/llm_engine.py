@@ -36,7 +36,7 @@ class LocalLLMEngine:
         if not retrieved_chunks:
             elapsed = (time.time() - start_time) * 1000
             ans = (
-                "### Análise de Conformidade CAIXA\n\n"
+                "### Análise de Conformidade Atlas\n\n"
                 "**1. Constatação:** Esta situação específica **não se apresenta expressamente** em nenhum dos normativos ativos cadastrados.\n\n"
                 "**2. Perspectiva Conservadora (Risco & Letra da Norma):** Na ausência de previsão expressa, não há autorização automática. Recomenda-se submeter consulta formal à área gestora ou ao Comitê de Agência.\n\n"
                 "**3. Perspectiva Negocial (Operacional):** Não sendo identificada vedação proibitiva explícita, verifique se a operação pode ser enquadrada por analogia aos normativos gerais de crédito ou alçadas."
@@ -65,7 +65,7 @@ class LocalLLMEngine:
         for meta, score in retrieved_chunks:
             doc_code = meta.get("doc_code", "NORMATIVO")
             f_name = meta.get("friendly_name", doc_code)
-            doc_title = meta.get("doc_title", "Documento CAIXA")
+            doc_title = meta.get("doc_title", "Documento")
             version_label = meta.get("version_label", "v1")
             eff_date = meta.get("effective_date", "")
             page_num = meta.get("page_number", 1)
@@ -166,7 +166,8 @@ class LocalLLMEngine:
     def _generate_with_llama_cpp(self, query: str, context: str, top_cit: Citation) -> (str, str, str, str):
         prompt = (
             "<|im_start|>system\n"
-            "Você é o Assistente Oficial e Auxiliar de Decisões de Normativos da CAIXA ECONÔMICA FEDERAL.\n"
+            "Você é o Atlas, uma ferramenta de trabalho que entende documentos.\n"
+            "Responda com base exclusiva nos trechos citados, indicando documento, versão e item.\n"
             "Analise a dúvida sob duas perspectivas:\n"
             "1. Perspectiva Conservadora (Gerente Rígido apegado à regra).\n"
             "2. Perspectiva Negocial (Gerente de Negócios).\n"

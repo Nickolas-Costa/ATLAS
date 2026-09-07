@@ -1,5 +1,5 @@
 """
-Modelos de Dados e Schemas do Sistema RAG CAIXA (Atualizado com Friendly Name e Sessões de Chat)
+Modelos de Dados e Schemas do Atlas (Documentos, Chunks, Citações, Respostas)
 """
 
 from dataclasses import dataclass, field, asdict
@@ -66,7 +66,7 @@ class Citation:
 @dataclass
 class AssistantResponse:
     answer: str
-    final_decision: str              # Texto pronto para a Caixa de Decisão Final
+    final_decision: str              # Texto pronto para o Quadro de Decisão Final
     conservative_view: str           # Visão do Gerente Rígido / Letra da Norma
     business_view: str               # Visão do Gerente de Negócios / Operacional
     citations: List[Citation] = field(default_factory=list)

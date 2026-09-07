@@ -1,0 +1,6 @@
+# Dependências do Atlas (todas locais, sem telemetria)
+# Núcleo: apenas biblioteca padrão do Python (http.server, sqlite3).
+
+# Opcional — janela desktop própria do app (app.py / Atlas.bat).
+# Sem este pacote, o app abre no navegador local como fallback.
+pywebview>=4.0

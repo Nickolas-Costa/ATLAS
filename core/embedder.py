@@ -70,10 +70,10 @@ class LocalEmbedder:
 
         accumulated = [0.0] * self.dim
         for token in tokens:
-            # Peso especial para siglas e códigos CAIXA
+            # Peso especial para siglas e códigos do glossário operacional
             weight = 1.0
             token_upper = token.upper()
-            if token_upper in config.CAIXA_GLOSSARY or re.match(r'^(mn|co|or|rh|hab|\d+)', token.lower()):
+            if token_upper in config.ATLAS_GLOSSARY or re.match(r'^(mn|co|or|rh|hab|\d+)', token.lower()):
                 weight = 2.5
 
             token_vec = self._hash_token_to_vector(token)

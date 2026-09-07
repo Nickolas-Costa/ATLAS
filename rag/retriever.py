@@ -1,5 +1,5 @@
 """
-Recuperador Híbrido e Motor de Busca Instantânea ("Google dos Normativos")
+Recuperador Híbrido e Motor do Atlas Search (busca instantânea local)
 """
 
 from typing import List, Dict, Any, Tuple
@@ -17,8 +17,8 @@ class HybridRetriever:
         words = query.upper().split()
         for w in words:
             clean_w = w.strip(".,;:?!()[]")
-            if clean_w in config.CAIXA_GLOSSARY:
-                expanded_parts.append(f"({config.CAIXA_GLOSSARY[clean_w]})")
+            if clean_w in config.ATLAS_GLOSSARY:
+                expanded_parts.append(f"({config.ATLAS_GLOSSARY[clean_w]})")
         return " ".join(expanded_parts)
 
     def retrieve(

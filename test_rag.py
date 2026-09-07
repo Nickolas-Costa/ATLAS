@@ -1,5 +1,5 @@
 """
-Script de Verificação e Teste do Pipeline RAG CAIXA
+Script de Verificação e Teste do Pipeline Atlas
 """
 
 import sys
@@ -10,11 +10,11 @@ BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
 
 import config
-from rag.assistant import CaixaRAGAssistant
+from rag.assistant import AtlasAssistant
 
 def test_full_pipeline():
-    print("[1/5] Inicializando CaixaRAGAssistant...")
-    assistant = CaixaRAGAssistant()
+    print("[1/5] Inicializando AtlasAssistant...")
+    assistant = AtlasAssistant()
 
     print("[2/5] Ingestão da versão 1 do Manual de Habitação...")
     f1 = config.SAMPLE_DATA_DIR / "MN_HAB_001_v1_Fev2026.txt"

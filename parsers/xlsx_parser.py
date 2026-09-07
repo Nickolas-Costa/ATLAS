@@ -1,5 +1,5 @@
 """
-Parser para Planilhas Excel (.xlsx, .csv) de Tarifas e Formulários Mensais da CAIXA
+Parser para Planilhas Excel (.xlsx, .csv) de Tarifas e Formulários Mensais
 """
 
 import csv

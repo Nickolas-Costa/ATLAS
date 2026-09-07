@@ -104,7 +104,7 @@ class DatabaseManager:
                 )
             """)
 
-            # Glossário CAIXA
+            # Glossário operacional (dados de domínio)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS glossary (
                     term TEXT PRIMARY KEY,
@@ -127,7 +127,7 @@ class DatabaseManager:
             cursor = conn.cursor()
             cursor.execute("SELECT COUNT(*) FROM glossary")
             if cursor.fetchone()[0] == 0:
-                for term, definition in config.CAIXA_GLOSSARY.items():
+                for term, definition in config.ATLAS_GLOSSARY.items():
                     cursor.execute("INSERT OR REPLACE INTO glossary (term, definition) VALUES (?, ?)", (term, definition))
                 conn.commit()
 
@@ -224,7 +224,7 @@ class DatabaseManager:
             conn.commit()
 
     def search_all_text_chunks(self, query: str, limit: int = 20) -> List[Dict[str, Any]]:
-        """Busca direta 'Google dos Normativos' retornando correspondências exatas em todo o texto."""
+        """Busca direta do Atlas Search retornando correspondências exatas em todo o texto."""
         with self._get_connection() as conn:
             cursor = conn.cursor()
             like_pattern = f"%{query}%"

@@ -1,5 +1,5 @@
 """
-Script de Validação do RAG CAIXA v2 (RTF, 4GB RAM, Categorias, Purge e Busca Instantânea)
+Script de Validação do Atlas v2 (RTF, Categorias, Purge e Atlas Search)
 """
 
 import sys
@@ -9,11 +9,11 @@ BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
 
 import config
-from rag.assistant import CaixaRAGAssistant
+from rag.assistant import AtlasAssistant
 
 def test_v2_features():
-    print("[1/6] Inicializando CaixaRAGAssistant...")
-    assistant = CaixaRAGAssistant()
+    print("[1/6] Inicializando AtlasAssistant...")
+    assistant = AtlasAssistant()
 
     # 1. Teste de RTF e Ingestão por Nome Amigável
     print("\n[2/6] Testando Ingestão de RTF ('Normativo Rendas' v1 com item 8.1.5)...")
@@ -26,8 +26,8 @@ def test_v2_features():
     res2 = assistant.ingest_by_category(f_consig, friendly_name="Normativo Consignado", custom_code="CO_CONSIGNADO_010")
     print(f" -> Resultado: {res2['status']} | Chunks: {res2['total_chunks']}")
 
-    # 2. Teste do "Google dos Normativos" (Busca Instantânea)
-    print("\n[4/6] Testando 'Google dos Normativos' para o termo 'consignado'...")
+    # 2. Teste do Atlas Search (busca instantânea)
+    print("\n[4/6] Testando 'Atlas Search' para o termo 'consignado'...")
     search_res = assistant.instant_search("consignado")
     print(f" -> Normativo principal encontrado: {[p['friendly_name'] for p in search_res['primary_matches']]}")
     print(f" -> Ocorrências em texto encontradas: {len(search_res['snippet_matches'])}")

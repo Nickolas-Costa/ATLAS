@@ -1,5 +1,5 @@
 """
-Parser Nativo para Pacotes ZIP de Normativos CAIXA (Ex: MO 43000 - Imobiliário PF)
+Parser Nativo para Pacotes ZIP de Normativos (Ex: MO 43000 - Imobiliário PF)
 Descompacta e consolida múltiplos arquivos dependentes (manuais, anexos, formulários) em um único pacote normativo.
 """
 

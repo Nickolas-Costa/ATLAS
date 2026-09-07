@@ -1,5 +1,5 @@
 """
-Parser para Arquivos PDF de Normativos da CAIXA (100% Offline)
+Parser para Arquivos PDF de Normativos (100% Offline, local-first)
 """
 
 import re
