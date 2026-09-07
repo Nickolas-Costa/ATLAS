@@ -17,6 +17,15 @@ python -m unittest tests.test_app_flows -v
 Os testes usam pastas temporárias (`ATLAS_DATA_DIR` isolado): **nunca tocam**
 nos seus dados reais em `%LOCALAPPDATA%\Atlas`.
 
+> **Solução de problemas:**
+> - `ModuleNotFoundError: No module named 'config'` → rode sempre da raiz do
+>   projeto (`cd Atlas`) ou use `python -m unittest discover -s tests`.
+>   Os testes já incluem fallback de caminho, mas a raiz continua sendo o
+>   ponto de partida oficial.
+> - Interpretador errado no VS Code (`...uv\python\... não reconhecido`) →
+>   `Ctrl+Shift+P` → *Python: Select Interpreter* → escolha o Python 3.14 com
+>   as dependências instaladas.
+
 O que `test_jornada_completa_do_usuario` percorre, na ordem da interface:
 
 | # | Botão/fluxo na UI | Endpoint testado | O que é conferido |
