@@ -368,6 +368,101 @@ body {
 .segmented-btn:hover { color: var(--text-primary); }
 /* Topbar */
 .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: var(--radius-md);
+  background: transparent; border: 1px solid transparent;
+  color: var(--text-secondary); cursor: pointer; flex-shrink: 0;
+}
+.icon-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+.icon-btn-sm { width: 28px; height: 28px; }
+.switch-compact { font-size: 12px; }
+.switch-compact .switch-text { color: var(--text-secondary); }
+.view-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.view-header-actions { display: flex; gap: var(--space-2); flex-shrink: 0; }
+
+/* Inspetor como gaveta */
+.split-layout { transition: grid-template-columns var(--motion-panel) ease; }
+.split-layout.inspector-hidden { grid-template-columns: minmax(0, 1fr); }
+.split-layout.inspector-hidden .inspector-column { display: none; }
+.inspector-header .inspector-collapse-btn { margin-left: auto; }
+#btn-show-inspector { align-self: flex-start; margin-top: var(--space-2); }
+
+/* Quadro de decisão sob demanda */
+.final-decision-panel.minimized textarea { display: none; }
+.decision-actions { display: inline-flex; gap: var(--space-1); }
+
+/* Toasts (substituem alert nativo) */
+.toast-stack {
+  position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 100;
+  display: flex; flex-direction: column; gap: var(--space-2); max-width: 360px;
+}
+.toast {
+  background: var(--surface-3); border: 1px solid var(--border-default);
+  border-left: 3px solid var(--brand); border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3); font-size: 13px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.25);
+}
+.toast-error { border-left-color: var(--danger); }
+.toast-success { border-left-color: var(--success); }
+
+/* Modal de confirmação */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 90;
+  background: rgba(0,0,0,.5);
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--space-4);
+}
+.modal-card {
+  background: var(--surface-1); border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl); padding: var(--space-5);
+  max-width: 420px; width: 100%;
+  box-shadow: 0 12px 30px rgba(0,0,0,.25);
+}
+.modal-card h3 { font-size: 18px; font-weight: 600; }
+.modal-card p { font-size: 14px; color: var(--text-secondary); margin: var(--space-2) 0 var(--space-4); }
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+
+/* Upload: dropzone + overlay global */
+.dropzone {
+  display: flex; align-items: center; gap: var(--space-3);
+  border: 1px dashed var(--border-strong); border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3);
+  color: var(--text-secondary); font-size: 13px; cursor: pointer;
+}
+.dropzone:hover, .dropzone:focus-visible { border-color: var(--brand); color: var(--text-primary); }
+.dropzone.has-file { border-style: solid; border-color: var(--brand); color: var(--text-primary); }
+.drop-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(0,0,0,.55);
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--space-6);
+}
+.drop-overlay-card {
+  border: 2px dashed var(--brand); border-radius: var(--radius-xl);
+  background: var(--surface-1); padding: var(--space-8) var(--space-12);
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-2);
+  text-align: center; color: var(--text-primary);
+}
+.drop-overlay-card span { font-size: 13px; color: var(--text-secondary); }
+
+/* Glossário editável */
+.glossary-add-row { margin: var(--space-3) 0 var(--space-2); }
+.glossary-grid { margin-top: var(--space-3); }
+.glossary-card { position: relative; }
+.glossary-card-actions { display: flex; gap: var(--space-1); margin-top: var(--space-2); }
+.glossary-edit input {
+  width: 100%; background: var(--input-bg); border: 1px solid var(--brand);
+  border-radius: var(--radius-xs); padding: 4px 6px;
+  color: var(--text-primary); font: inherit; font-size: 12px; margin-top: 4px;
+}
+.link-btn {
+  background: transparent; border: none; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 500;
+  color: var(--text-muted); padding: 2px 4px;
+}
+.link-btn:hover { color: var(--text-primary); }
+.link-btn-danger:hover { color: var(--danger); }
 .input-box { display: flex; gap: var(--space-2); }
 .input-box textarea {
   flex: 1; background: var(--input-bg); border: 1px solid var(--border-default);
