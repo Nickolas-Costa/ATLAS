@@ -29,3 +29,8 @@ ENV/
 *.log
 scratch/
 tmp/
+
+# Packaging outputs and optional third-party redistributables
+build/
+dist/
+packaging/redist/*.exe
