@@ -10,7 +10,8 @@ permanecem na maquina e nao ha telemetria.
 Documentacao complementar: [produto](docs/PRODUCT.md),
 [design](docs/DESIGN.md), [arquitetura](docs/ARCHITECTURE.md),
 [decisoes](docs/DECISIONS.md), [termos de uso](docs/TERMOS_DE_USO.md),
-[privacidade](docs/PRIVACIDADE.md) e [créditos de terceiros](docs/THIRD_PARTY_NOTICES.md).
+[privacidade](docs/PRIVACIDADE.md), [créditos de terceiros](docs/THIRD_PARTY_NOTICES.md) e
+[manual de teste](docs/MANUAL_DE_TESTE.md).
 
 ## O que o Atlas faz
 
