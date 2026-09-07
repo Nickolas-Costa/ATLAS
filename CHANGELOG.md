@@ -10,7 +10,43 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
-## [Unreleased]
+## [0.2.0] — 2026-09-07 — Hardening, packaging e identidade (branch `release/v0.2.0`)
+
+### Security
+- API local com token por execução (`X-Atlas-Token`), validação de `Host` e CSP.
+- Servidor estático sem path traversal; uploads com metadados validados e
+  arquivos temporários isolados em `%LOCALAPPDATA%\Atlas\temp`.
+- Sanitização HTML na UI, sem `onclick` inline; busca com escape.
+- ZIP com proteção contra traversal, links, excesso de arquivos e expansão abusiva.
+- Modo anônimo agora realmente não persiste histórico nem auditoria.
+
+### Fixed
+- RAG aplica `SIMILARITY_THRESHOLD`, confiança em `[0,1]` e sem conclusões fixas.
+- Ingestão valida parsing/chunks antes de substituir; troca transacional no
+  SQLite com rollback do índice JSON; índice com escrita atômica e metadados.
+- Entrada desktop única (`app.py`), instância única, porta dinâmica, readiness
+  real e shutdown limpo; `run.py` mantido como compatibilidade.
+- Dados do usuário em `%LOCALAPPDATA%\Atlas` com migração única do legado;
+  recursos (`ui/`, `sample_data/`, `VERSION`) via `sys._MEIPASS`.
+- Dependências fixadas (`requirements.txt` / `requirements-build.txt`) com `pypdf`.
+
+### Packaging
+- Build `PyInstaller onedir windowed` (`packaging/Atlas.spec`) e instalador
+  por usuário Inno Setup (`Atlas-Setup-<versão>-x64.exe`).
+- Ícone oficial: SVGs da UI seguem `docs/atlas-logo-reference.png`;
+  `packaging/atlas.ico` versionado e embutido no executável, atalhos e instalador.
+- `build_exe.bat` exige `packaging/atlas.ico` e cria `Atlas.lnk` no Desktop;
+  instalador com atalho no Desktop marcado por padrão.
+- `build_exe.bat` (`--app-only` opcional); WebView2 offline incluído apenas se
+  `packaging/redist/MicrosoftEdgeWebView2RuntimeInstallerX64.exe` existir.
+- Workflow `release-windows.yml` com assinatura opcional via secrets.
+
+### UI
+- Tema com controle segmentado sincronizado (sidebar + Configurações),
+  ícones sol/lua e `aria-checked`; sem `●`/`○` improvisados.
+- Entrada de consulta com toolbar agrupada: filtro de biblioteca + switch
+  "IA local" com status honesto (`/api/meta` expõe `llm_available`/`pdf_available`);
+  pílula de modo no topbar ("Modo extrativo" / "IA local").
 
 ## [0.1.0] — 2026-09-07 — Rebrand Atlas (branch `redesign/atlas-v1.0.0`)
 
