@@ -12,23 +12,48 @@ Documentacao complementar: [produto](docs/PRODUCT.md),
 [decisoes](docs/DECISIONS.md), [termos de uso](docs/TERMOS_DE_USO.md),
 [privacidade](docs/PRIVACIDADE.md) e [créditos de terceiros](docs/THIRD_PARTY_NOTICES.md).
 
-## Instalacao (usuario final)
+## O que o Atlas faz
+
+- **Atlas Search:** busca instantânea em documentos e itens, com `/` focando a busca pelo teclado.
+- **Respostas com fonte:** toda resposta indica documento, versão e trecho de origem, com inspetor de citações lateral.
+- **Biblioteca local:** cada categoria mantém apenas a versão vigente; a nova versão validada substitui a anterior.
+- **Modo anônimo:** quando ativado, nada é salvo — nem histórico nem auditoria.
+- **IA local opcional:** raciocínio com modelo GGUF na máquina (quando presente em `%LOCALAPPDATA%\Atlas\models`); sem modelo, resposta extrativa rápida com citações.
+- **100% offline:** sem conta, sem nuvem, sem telemetria.
+
+## Como usar
+
+1. Abra o **Atlas** pelo atalho no Desktop ou no menu Iniciar.
+2. Busque no **Atlas Search** ou pergunte no campo de consulta (`Consultar`).
+3. Confira as fontes no **Inspetor de citações** e copie a decisão final pronta.
+4. Para anexar um documento, vá em **Ferramentas → Anexar documento**.
+5. Alterne tema escuro/claro na sidebar ou em **Configurações → Aparência**.
+
+Na primeira abertura, os documentos de demonstração são indexados
+automaticamente. Seus dados ficam em `%LOCALAPPDATA%\Atlas` e sobrevivem
+a atualizações. Desinstalar **não apaga** seus dados (apague a pasta
+manualmente se desejar).
+
+## Tecnologias
+
+- **Python 3.14** — backend local (stdlib: `http.server`, `sqlite3`).
+- **pywebview** — janela desktop nativa sobre o WebView2 do Windows.
+- **SQLite + índice vetorial JSON** — biblioteca, histórico e auditoria locais.
+- **Embeddings locais + pypdf** — busca semântica e leitura de PDFs, tudo offline.
+- **PyInstaller (`onedir`, `windowed`, x64, sem UPX)** — executável autocontido.
+- **Inno Setup 6** — instalador por usuário (`Atlas-Setup-<versao>-x64.exe`).
+- **Microsoft Edge WebView2** — motor web da janela; o instalador inclui o
+  runtime oficial e o aplica automaticamente quando a máquina não o possui.
+
+## Instalacao
 
 1. Execute `Atlas-Setup-<versao>-x64.exe` (instalação por usuário, sem admin).
 2. Marque **Criar atalho na área de trabalho** (vem marcado por padrão).
 3. Abra pelo atalho **Atlas** — sem terminal, sem Python, sem configuração.
-4. Na primeira abertura, os documentos de demonstração são indexados
-   automaticamente. Seus dados ficam em `%LOCALAPPDATA%\Atlas` e sobrevivem
-   a atualizações. Desinstalar **não apaga** seus dados (apague a pasta
-   manualmente se desejar).
 
-> **Aviso SmartScreen:** o instalador ainda não possui assinatura digital
-> paga (Authenticode), então o Windows pode exibir “editor desconhecido”.
-> É um aviso de reputação, não um erro do app.
->
-> **WebView2:** Windows 10/11 normalmente já incluem o runtime. Em máquina
-> offline sem ele, o instalador o aplica silenciosamente se o redistribuível
-> oficial tiver sido incluído no setup.
+O instalador instala em `%LOCALAPPDATA%\Programs\Atlas`, cria atalho no menu
+Iniciar e registra a desinstalação no Windows. A desinstalação preserva
+`%LOCALAPPDATA%\Atlas` (seus documentos e histórico).
 
 ## Desenvolvimento
 
@@ -85,23 +110,16 @@ atalho no Desktop (marcado por padrão).
 
 ## WebView2
 
-Windows 10 e Windows 11 normalmente ja incluem o Microsoft Edge WebView2
-Runtime. Por isso nenhum redistribuivel e versionado ou exigido no build.
+O instalador inclui o **Microsoft Edge WebView2 Runtime (Evergreen Standalone
+x64, oficial)** e o aplica silenciosamente apenas nas máquinas onde o runtime
+ainda não está instalado. Windows 10/11 normalmente já o possuem, caso em que
+nada é instalado.
 
-Para suportar instalacao offline em uma maquina sem o runtime, baixe o
-**Evergreen Standalone Installer x64** na
+Para o build, baixe o instalador na
 [pagina oficial da Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)
 e salve como
-`packaging\redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe`. O instalador
-do Atlas so o inclui quando o arquivo existe e so o executa silenciosamente
-quando o runtime nao esta instalado.
-
-## Instalacao
-
-O Inno Setup instala por usuario em `%LOCALAPPDATA%\Programs\Atlas`, sem pedir
-elevacao, cria atalho no menu Iniciar e oferece atalho opcional na area de
-trabalho. A entrada de desinstalacao e criada pelo Windows. A desinstalacao nao
-remove `%LOCALAPPDATA%\Atlas`, preservando os dados locais.
+`packaging\redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe`.
+O build avisa se o arquivo estiver ausente.
 
 ## Versao
 
@@ -123,7 +141,7 @@ Software fornecido “como está”, sem garantias. Detalhes em
 ## Créditos de terceiros (resumo)
 
 Python (PSF), pywebview 6.2.1 (BSD), pypdf 6.14.2 (BSD), PyInstaller 6.21.0,
-Inno Setup 6 e WebView2 Runtime (Microsoft, do sistema). Lista completa com
+Inno Setup 6 e WebView2 Runtime (Microsoft). Lista completa com
 versões em [créditos de terceiros](docs/THIRD_PARTY_NOTICES.md).
 
 ## Licenca

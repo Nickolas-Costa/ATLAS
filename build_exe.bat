@@ -59,6 +59,9 @@ if not defined ISCC_EXE (
 )
 
 echo Criando instalador por usuario...
+if not exist "packaging\redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe" (
+  echo AVISO: WebView2 redist ausente em packaging\redist — o instalador sairá sem o runtime offline. Corrija antes de distribuir.
+)
 "%ISCC_EXE%" /Qp "/DAppVersion=%ATLAS_VERSION%" "packaging\installer\Atlas.iss"
 if errorlevel 1 (
   popd
