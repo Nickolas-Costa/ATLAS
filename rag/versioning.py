@@ -4,6 +4,9 @@ Mecanismo de Ingestão e Exclusão Total por Categoria / Nome Amigável (100% Of
 
 import uuid
 import shutil
+import os
+import re
+import tempfile
 from pathlib import Path
 from typing import Dict, Any, Optional
 import config
@@ -31,14 +34,19 @@ class VersioningManager:
         """
         Processa um novo arquivo (RTF, PDF, DOCX, XLSX):
         1. Identifica ou recebe a Categoria / Nome Amigável (ex: "Normativo Rendas").
-        2. Se já existir uma versão anterior cadastrada com esse Nome Amigável / Código:
-           - Realiza a EXCLUSÃO TOTAL E IMEDIATA dos vetores e dados antigos (liberando RAM e disco).
-        3. Indexa a nova versão com isolamento e precisão.
+        2. Valida parsing, chunks e embeddings antes de alterar a versão vigente.
+        3. Substitui banco e índice com rollback compensatório em caso de falha.
         """
-        # 1. Parsing do documento
+        file_path = Path(file_path)
+        if not friendly_name or not friendly_name.strip():
+            raise ValueError("friendly_name não pode ser vazio")
+
+        # Parsing e chunking terminam antes de qualquer alteração da versão vigente.
         parsed = DocumentParserFactory.parse_file(file_path)
 
-        code = (custom_code or parsed.get("code") or file_path.stem).upper().replace(" ", "_")
+        raw_code = (custom_code or parsed.get("code") or file_path.stem).upper().replace(" ", "_")
+        code = re.sub(r"[^A-Z0-9_.\-]", "_", raw_code).strip("._-") or "DOCUMENTO"
+        safe_source_name = re.sub(r"[^A-Za-z0-9_.\-]", "_", file_path.name).strip("._-") or "documento.txt"
         title = custom_title or parsed.get("title") or file_path.stem
         category = friendly_name
         version_label = custom_version_label or parsed.get("version_label", "v1 - Vigente")
@@ -60,17 +68,10 @@ class VersioningManager:
                 "old_version": existing_doc.version,
                 "old_version_label": existing_doc.version_label
             }
-            # EXCLUSÃO TOTAL IMEDIATA (Purge)
-            self.vector_store.purge_document_vectors(existing_doc.doc_id)
-            self.db.purge_document_and_chunks(existing_doc.doc_id)
-            print(f"[Versioning] Exclusão total da versão anterior concluída: {existing_doc.friendly_name} v{existing_doc.version}")
-
-        # 3. Gerar ID e persistir novo arquivo
+        # Gerar ID e metadados sem persistir a nova versão ainda.
         doc_id = f"{code}_v{new_version_num}_{uuid.uuid4().hex[:6]}"
-        dest_filename = f"{code}_v{new_version_num}_{file_path.name}"
+        dest_filename = f"{doc_id}_{safe_source_name}"
         dest_path = config.DOCS_DIR / dest_filename
-
-        shutil.copy2(file_path, dest_path)
 
         # 4. Criar metadados
         doc_meta = DocumentMetadata(
@@ -89,14 +90,62 @@ class VersioningManager:
             total_pages=parsed.get("total_pages", 1)
         )
 
-        # 5. Gerar Chunks
         chunks = self.chunker.chunk_document(doc_meta, parsed)
+        if not chunks or any(not chunk.content or not chunk.content.strip() for chunk in chunks):
+            raise ValueError("Documento não gerou chunks válidos e não pode substituir a versão vigente")
         doc_meta.total_chunks = len(chunks)
 
-        # 6. Inserir no Banco e Vetores
-        self.db.insert_document(doc_meta)
-        self.db.insert_chunks(chunks)
-        self.vector_store.add_chunks(chunks)
+        old_doc_id = existing_doc.doc_id if existing_doc else ""
+        new_vector_state = self.vector_store.prepare_replacement(old_doc_id, chunks)
+        old_vector_state = self.vector_store.snapshot()
+
+        temp_path = None
+        index_committed = [False]
+        try:
+            fd, temp_name = tempfile.mkstemp(
+                prefix=f".{dest_filename}.", suffix=".tmp", dir=config.DOCS_DIR
+            )
+            os.close(fd)
+            temp_path = Path(temp_name)
+            shutil.copy2(file_path, temp_path)
+            os.replace(temp_path, dest_path)
+            temp_path = None
+
+            def commit_vector_index():
+                self.vector_store.commit_state(new_vector_state)
+                index_committed[0] = True
+
+            self.db.replace_document_and_chunks(
+                doc_meta,
+                chunks,
+                old_doc_id=old_doc_id or None,
+                before_commit=commit_vector_index,
+            )
+        except Exception:
+            if index_committed[0]:
+                try:
+                    self.vector_store.commit_state(old_vector_state)
+                except Exception as restore_exc:
+                    raise RuntimeError(
+                        "Falha na ingestão e também na restauração do índice vetorial"
+                    ) from restore_exc
+            if dest_path.exists():
+                try:
+                    dest_path.unlink()
+                except OSError:
+                    pass
+            raise
+        finally:
+            if temp_path is not None and temp_path.exists():
+                temp_path.unlink()
+
+        if existing_doc and existing_doc.file_path:
+            old_path = Path(existing_doc.file_path)
+            if old_path != dest_path and old_path.exists():
+                try:
+                    old_path.unlink()
+                except OSError as exc:
+                    print(f"[Versioning] Aviso ao remover arquivo substituído: {exc}")
 
         return {
             "status": "success",

@@ -7,7 +7,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, Any, List
-from parsers.base import BaseDocumentParser
+from parsers.base import BaseDocumentParser, InvalidDocumentError
 from parsers.text_parser import TextDocumentParser
 
 class XlsxDocumentParser(BaseDocumentParser):
@@ -32,7 +32,7 @@ class XlsxDocumentParser(BaseDocumentParser):
                     })
                     raw_text_accum.append(table_md)
             except Exception as e:
-                print(f"[XlsxParser] Erro ao ler CSV: {e}")
+                raise InvalidDocumentError(f"CSV inválido ({file_path.name}): {e}") from e
         else:
             # XLSX nativo via ZipFile XML (Zero dependências obrigatórias)
             try:
@@ -74,7 +74,7 @@ class XlsxDocumentParser(BaseDocumentParser):
                         })
                         raw_text_accum.append(table_md)
             except Exception as e:
-                print(f"[XlsxParser] Erro ao processar XLSX: {e}")
+                raise InvalidDocumentError(f"XLSX inválido ({file_path.name}): {e}") from e
 
         raw_content = "\n".join(raw_text_accum)
         filename = file_path.stem

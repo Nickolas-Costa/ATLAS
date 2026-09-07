@@ -26,14 +26,16 @@ class HybridRetriever:
         query: str,
         top_k: int = config.TOP_K_CHUNKS,
         only_active: bool = True,
-        friendly_filter: str = None
+        friendly_filter: str = None,
+        min_similarity: float = LocalVectorStore.DEFAULT_MIN_SIMILARITY
     ) -> List[Tuple[Dict[str, Any], float]]:
         expanded_query = self.expand_query_with_glossary(query)
         results = self.vector_store.search(
             query=expanded_query,
             top_k=top_k,
             only_active=only_active,
-            friendly_filter=friendly_filter
+            friendly_filter=friendly_filter,
+            min_similarity=min_similarity
         )
         return results
 

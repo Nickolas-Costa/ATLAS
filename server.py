@@ -1,228 +1,282 @@
-"""
-Servidor Local de API e Interface do Atlas (100% Offline & Localhost, local-first)
-"""
+"""Servidor HTTP local do Atlas."""
 
 import json
-import os
-import sys
 import mimetypes
-from http.server import HTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+import os
+import re
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import config
 from rag.assistant import AtlasAssistant
 
+
 def get_version() -> str:
     try:
-        return (Path(__file__).resolve().parent / "VERSION").read_text(encoding="utf-8").strip()
+        return config.VERSION_FILE.read_text(encoding="utf-8").strip()
     except OSError:
         return "0.0.0"
 
 
-assistant = AtlasAssistant()
+class AtlasHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address, assistant: AtlasAssistant, token: str):
+        super().__init__(address, AtlasRequestHandler)
+        self.assistant = assistant
+        self.api_token = token
+
 
 class AtlasRequestHandler(BaseHTTPRequestHandler):
-    def _set_cors_and_headers(self, status=200, content_type="application/json"):
+    server_version = "Atlas"
+
+    @property
+    def assistant(self) -> AtlasAssistant:
+        return self.server.assistant
+
+    def log_message(self, format, *args):
+        return
+
+    def _headers(self, status=200, content_type="application/json; charset=utf-8"):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+            "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+        )
         self.end_headers()
 
+    def _json(self, payload, status=200):
+        self._headers(status)
+        self.wfile.write(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+    def _valid_host(self):
+        host = self.headers.get("Host", "").lower()
+        port = self.server.server_port
+        return host in {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def _authorized(self):
+        return self.headers.get("X-Atlas-Token", "") == self.server.api_token
+
+    def _guard_api(self):
+        if not self._valid_host():
+            self._json({"error": "Host inválido"}, 403)
+            return False
+        if not self._authorized():
+            self._json({"error": "Acesso não autorizado"}, 401)
+            return False
+        return True
+
+    def _read_json(self):
+        raw_length = self.headers.get("Content-Length", "0")
+        try:
+            content_length = int(raw_length)
+        except ValueError as exc:
+            raise ValueError("Content-Length inválido") from exc
+        if content_length < 0 or content_length > config.MAX_REQUEST_BYTES:
+            raise OverflowError("Payload excede o limite permitido")
+        try:
+            body = self.rfile.read(content_length).decode("utf-8") if content_length else "{}"
+            payload = json.loads(body)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("JSON inválido") from exc
+        if not isinstance(payload, dict):
+            raise ValueError("O payload deve ser um objeto JSON")
+        return payload
+
     def do_OPTIONS(self):
-        self._set_cors_and_headers(200)
+        self._json({"error": "Método não permitido"}, 405)
 
     def do_GET(self):
         parsed = urlparse(self.path)
-        path = parsed.path
-        params = parse_qs(parsed.query)
+        if parsed.path.startswith("/api/"):
+            if not self._guard_api():
+                return
+            try:
+                self._dispatch_get_api(parsed.path, parse_qs(parsed.query))
+            except (ValueError, TypeError) as exc:
+                self._json({"error": str(exc)}, 400)
+            except Exception:
+                self._json({"error": "Falha interna ao processar a solicitação"}, 500)
+            return
+        self._serve_static(parsed.path)
 
-        # 0. Metadados do app (nome + versão SemVer de VERSION)
+    def _dispatch_get_api(self, path, params):
         if path == "/api/meta":
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps(
-                {"app": "Atlas", "version": get_version()}, ensure_ascii=False
-            ).encode("utf-8"))
-            return
+            import importlib.util
 
-        # 1. Catálogo de Normativos
-        if path == "/api/catalog":
-            include_superseded = params.get("all", ["false"])[0].lower() == "true"
-            catalog = assistant.get_catalog(include_superseded=include_superseded)
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps({"catalog": catalog}, ensure_ascii=False).encode("utf-8"))
-            return
-
-        # 2. Atlas Search (busca instantânea local)
+            models_dir = getattr(config, "MODELS_DIR", None)
+            try:
+                has_gguf = bool(models_dir and any(models_dir.glob("*.gguf")))
+            except OSError:
+                has_gguf = False
+            self._json(
+                {
+                    "app": "Atlas",
+                    "version": get_version(),
+                    "llm_available": has_gguf,
+                    "pdf_available": importlib.util.find_spec("pypdf") is not None,
+                }
+            )
+        elif path == "/api/catalog":
+            include_all = params.get("all", ["false"])[0].lower() == "true"
+            self._json({"catalog": self.assistant.get_catalog(include_superseded=include_all)})
         elif path == "/api/instant-search":
-            q = params.get("q", [""])[0]
-            search_res = assistant.instant_search(q)
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps(search_res, ensure_ascii=False).encode("utf-8"))
-            return
-
-        # 3. Sessões de Chat (Histórico Estilo ChatGPT)
+            self._json(self.assistant.instant_search(params.get("q", [""])[0][:500]))
         elif path == "/api/chat-sessions":
-            sessions = assistant.list_chat_sessions()
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps({"sessions": sessions}, ensure_ascii=False).encode("utf-8"))
-            return
-
+            self._json({"sessions": self.assistant.list_chat_sessions()})
         elif path == "/api/chat-messages":
-            s_id = params.get("session_id", [""])[0]
-            messages = assistant.get_chat_session_messages(s_id)
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps({"messages": messages}, ensure_ascii=False).encode("utf-8"))
-            return
-
-        # 4. Auditoria e Logs
+            self._json({"messages": self.assistant.get_chat_session_messages(params.get("session_id", [""])[0])})
         elif path == "/api/audit":
-            limit = int(params.get("limit", [50])[0])
-            logs = assistant.get_audit_trail(limit=limit)
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps({"logs": logs}, ensure_ascii=False).encode("utf-8"))
-            return
-
-        # 5. Glossário operacional
+            limit = max(1, min(500, int(params.get("limit", [50])[0])))
+            self._json({"logs": self.assistant.get_audit_trail(limit=limit)})
         elif path == "/api/glossary":
-            glossary = assistant.get_glossary_terms()
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps({"glossary": glossary}, ensure_ascii=False).encode("utf-8"))
-            return
-
-        # 6. Carregar Amostras Iniciais (incluindo RTF e Pacote ZIP MO 43000)
-        elif path == "/api/load-samples":
-            results = []
-            f_mo = config.SAMPLE_DATA_DIR / "MO_43000_Imobiliario_PF.zip"
-            if f_mo.exists():
-                r_zip = assistant.ingest_by_category(f_mo, friendly_name="MO 43000 - Imobiliário PF", custom_code="MO_43000", custom_title="Manual Geral Imobiliário PF (Pacote ZIP com Formulários)")
-                results.append(r_zip)
-
-            f_rendas = config.SAMPLE_DATA_DIR / "Normativo_Rendas_v1.rtf"
-            if f_rendas.exists():
-                r = assistant.ingest_by_category(f_rendas, friendly_name="Normativo Rendas", custom_code="MN_RENDAS_002")
-                results.append(r)
-
-            f_consig = config.SAMPLE_DATA_DIR / "Normativo_Consignado_v1.rtf"
-            if f_consig.exists():
-                r = assistant.ingest_by_category(f_consig, friendly_name="Normativo Consignado", custom_code="CO_CONSIGNADO_010")
-                results.append(r)
-
-            f_hab = config.SAMPLE_DATA_DIR / "MN_HAB_001_v1_Fev2026.txt"
-            if f_hab.exists():
-                r = assistant.ingest_by_category(f_hab, friendly_name="Habitação SBPE", custom_code="MN_HAB_001")
-                results.append(r)
-
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps({"status": "samples_loaded", "results": results}, ensure_ascii=False).encode("utf-8"))
-            return
-
-        # Servir Arquivos Estáticos da UI
-        if path == "/" or path == "":
-            path = "/index.html"
-
-        file_path = config.UI_DIR / path.lstrip("/")
-        if file_path.exists() and file_path.is_file():
-            mime_type, _ = mimetypes.guess_type(str(file_path))
-            mime_type = mime_type or "application/octet-stream"
-            self._set_cors_and_headers(200, mime_type)
-            with open(file_path, "rb") as f:
-                self.wfile.write(f.read())
+            self._json({"glossary": self.assistant.get_glossary_terms()})
         else:
-            self._set_cors_and_headers(404, "text/plain")
+            self._json({"error": "Endpoint não encontrado"}, 404)
+
+    def _serve_static(self, request_path):
+        if not self._valid_host():
+            self._json({"error": "Host inválido"}, 403)
+            return
+        relative = "index.html" if request_path in {"", "/"} else request_path.lstrip("/")
+        root = config.UI_DIR.resolve()
+        try:
+            candidate = (root / relative).resolve()
+            candidate.relative_to(root)
+        except (OSError, ValueError):
+            self._json({"error": "Caminho inválido"}, 403)
+            return
+        if not candidate.is_file():
+            self._headers(404, "text/plain; charset=utf-8")
             self.wfile.write(b"404 Not Found")
+            return
+        mime_type = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
+        self._headers(200, mime_type)
+        self.wfile.write(candidate.read_bytes())
 
     def do_POST(self):
         parsed = urlparse(self.path)
-        path = parsed.path
-        content_length = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else "{}"
-
+        if not parsed.path.startswith("/api/"):
+            self._json({"error": "Endpoint não encontrado"}, 404)
+            return
+        if not self._guard_api():
+            return
         try:
-            payload = json.loads(body)
+            payload = self._read_json()
+            self._dispatch_post_api(parsed.path, payload)
+        except OverflowError as exc:
+            self._json({"error": str(exc)}, 413)
+        except (ValueError, TypeError) as exc:
+            self._json({"error": str(exc)}, 400)
         except Exception:
-            payload = {}
+            self._json({"error": "Falha interna ao processar a solicitação"}, 500)
 
+    def _dispatch_post_api(self, path, payload):
         if path == "/api/query":
-            question = payload.get("question", "").strip()
-            session_id = payload.get("session_id")
-            save_history = payload.get("save_history", True)
-            friendly_filter = payload.get("friendly_filter")
-
+            question = str(payload.get("question", "")).strip()
             if not question:
-                self._set_cors_and_headers(400)
-                self.wfile.write(json.dumps({"error": "Pergunta vazia"}).encode("utf-8"))
-                return
-
-            use_llm = payload.get("use_llm", False)
-
-            response = assistant.ask(
+                raise ValueError("Pergunta vazia")
+            if len(question) > 10_000:
+                raise ValueError("Pergunta excede o limite permitido")
+            response = self.assistant.ask(
                 question=question,
-                session_id=session_id,
-                save_history=save_history,
-                friendly_filter=friendly_filter,
-                use_llm=use_llm
+                session_id=payload.get("session_id"),
+                save_history=payload.get("save_history", True) is True,
+                friendly_filter=payload.get("friendly_filter"),
+                use_llm=payload.get("use_llm", False) is True,
             )
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps(response.to_dict(), ensure_ascii=False).encode("utf-8"))
-            return
-
+            self._json(response.to_dict())
         elif path == "/api/new-session":
-            title = payload.get("title", "Nova Consulta")
-            s_id = assistant.create_new_chat_session(title=title)
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps({"session_id": s_id}, ensure_ascii=False).encode("utf-8"))
-            return
-
+            title = str(payload.get("title", "Nova Consulta")).strip()[:200] or "Nova Consulta"
+            self._json({"session_id": self.assistant.create_new_chat_session(title=title)})
         elif path == "/api/delete-session":
-            s_id = payload.get("session_id")
-            if s_id:
-                assistant.delete_chat_session(s_id)
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps({"status": "deleted"}, ensure_ascii=False).encode("utf-8"))
-            return
-
+            session_id = str(payload.get("session_id", "")).strip()
+            if not session_id:
+                raise ValueError("session_id obrigatório")
+            self.assistant.delete_chat_session(session_id)
+            self._json({"status": "deleted"})
         elif path == "/api/upload-category":
-            friendly_name = payload.get("friendly_name", "Normativo Geral").strip()
-            code = payload.get("code", "NORMATIVO_ATLAS").strip()
-            title = payload.get("title", friendly_name).strip()
-            version_label = payload.get("version_label", "v1").strip()
-            effective_date = payload.get("effective_date", "2026-03-01").strip()
-            content = payload.get("content", "").strip()
+            self._upload_category(payload)
+        elif path == "/api/load-samples":
+            self._load_samples()
+        else:
+            self._json({"error": "Endpoint não encontrado"}, 404)
 
-            temp_file = config.DATA_DIR / f"{friendly_name.replace(' ', '_')}.rtf"
-            with open(temp_file, "w", encoding="utf-8") as f:
-                f.write(content)
+    @staticmethod
+    def _clean_metadata(value, field, limit=200):
+        value = str(value or "").strip()
+        if not value or len(value) > limit or not re.fullmatch(r"[\w .()\-À-ÿ]+", value):
+            raise ValueError(f"{field} inválido")
+        if any(sep in value for sep in ("/", "\\")):
+            raise ValueError(f"{field} inválido")
+        return value
 
-            res = assistant.ingest_by_category(
-                file_path=temp_file,
-                friendly_name=friendly_name,
-                custom_code=code,
-                custom_title=title,
-                custom_version_label=version_label,
-                custom_effective_date=effective_date
+    def _upload_category(self, payload):
+        friendly_name = self._clean_metadata(payload.get("friendly_name", "Normativo Geral"), "Nome")
+        code = self._clean_metadata(payload.get("code", "NORMATIVO_ATLAS"), "Código", 80)
+        title = self._clean_metadata(payload.get("title", friendly_name), "Título")
+        version_label = self._clean_metadata(payload.get("version_label", "v1"), "Versão", 80)
+        effective_date = str(payload.get("effective_date", "")).strip()
+        if effective_date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", effective_date):
+            raise ValueError("Data de vigência inválida")
+        content = str(payload.get("content", "")).strip()
+        if not content:
+            raise ValueError("Conteúdo vazio")
+
+        temp_path = None
+        try:
+            fd, name = tempfile.mkstemp(prefix="atlas-upload-", suffix=".txt", dir=config.TEMP_DIR)
+            temp_path = Path(name)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(content)
+            result = self.assistant.ingest_by_category(
+                temp_path, friendly_name, code, title, version_label, effective_date or None
             )
-            self._set_cors_and_headers(200)
-            self.wfile.write(json.dumps(res, ensure_ascii=False).encode("utf-8"))
-            return
+            self._json(result)
+        finally:
+            if temp_path and temp_path.exists():
+                temp_path.unlink()
 
-        self._set_cors_and_headers(404)
-        self.wfile.write(json.dumps({"error": "Endpoint não encontrado"}).encode("utf-8"))
+    def _load_samples(self):
+        samples = [
+            ("MO_43000_Imobiliario_PF.zip", "MO 43000 - Imobiliário PF", "MO_43000"),
+            ("Normativo_Rendas_v1.rtf", "Normativo Rendas", "MN_RENDAS_002"),
+            ("Normativo_Consignado_v1.rtf", "Normativo Consignado", "CO_CONSIGNADO_010"),
+            ("MN_HAB_001_v1_Fev2026.txt", "Habitação SBPE", "MN_HAB_001"),
+        ]
+        results = []
+        for filename, friendly_name, code in samples:
+            path = config.SAMPLE_DATA_DIR / filename
+            if path.exists():
+                results.append(self.assistant.ingest_by_category(path, friendly_name, custom_code=code))
+        self._json({"status": "samples_loaded", "results": results})
+
+
+def create_server(assistant: AtlasAssistant, token: str, port: int = config.SERVER_PORT):
+    return AtlasHTTPServer((config.SERVER_HOST, port), assistant, token)
+
 
 def run_server(port=config.SERVER_PORT):
-    server_address = (config.SERVER_HOST, port)
-    httpd = HTTPServer(server_address, AtlasRequestHandler)
-    print(f"\n=======================================================")
-    print(f"  ATLAS (100% OFFLINE, local-first)")
-    print(f"  Ambiente Local Seguro: http://{config.SERVER_HOST}:{port}")
-    print(f"  Sem conexões externas.")
-    print(f"=======================================================\n")
+    import secrets
+
+    config.migrate_legacy_data()
+    token = secrets.token_urlsafe(32)
+    server = create_server(AtlasAssistant(), token, port)
+    print(f"Atlas em http://{config.SERVER_HOST}:{server.server_port}/?token={token}")
     try:
-        httpd.serve_forever()
+        server.serve_forever()
     except KeyboardInterrupt:
-        print("\nServidor finalizado com sucesso.")
+        pass
+    finally:
+        server.server_close()
+
 
 if __name__ == "__main__":
     run_server()

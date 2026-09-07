@@ -4,33 +4,73 @@ Configurações Centrais do Atlas (100% Offline & Seguro, local-first)
 
 import os
 import shutil
+import sys
 from pathlib import Path
 
-# Diretórios Base
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+# Recursos empacotados são somente leitura; dados do usuário sobrevivem a upgrades.
+SOURCE_DIR = Path(__file__).resolve().parent
+RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", SOURCE_DIR))
+BASE_DIR = RESOURCE_DIR
+APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else SOURCE_DIR
+LOCAL_APP_DATA = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+DATA_ROOT = Path(os.environ.get("ATLAS_DATA_DIR", LOCAL_APP_DATA / "Atlas"))
+DATA_DIR = DATA_ROOT / "data"
 DOCS_DIR = DATA_DIR / "documents"
 ARCHIVE_DIR = DATA_DIR / "archived_versions"
 DB_PATH = DATA_DIR / "atlas.sqlite"
 LEGACY_DB_PATH = DATA_DIR / "caixa_rag.sqlite"
 VECTOR_INDEX_PATH = DATA_DIR / "vector_index.json"
-MODELS_DIR = BASE_DIR / "models"
-SAMPLE_DATA_DIR = BASE_DIR / "sample_data"
-UI_DIR = BASE_DIR / "ui"
+MODELS_DIR = DATA_ROOT / "models"
+LOGS_DIR = DATA_ROOT / "logs"
+TEMP_DIR = DATA_ROOT / "temp"
+SAMPLE_DATA_DIR = RESOURCE_DIR / "sample_data"
+UI_DIR = RESOURCE_DIR / "ui"
+VERSION_FILE = RESOURCE_DIR / "VERSION"
+LEGACY_DATA_CANDIDATES = [SOURCE_DIR / "data"]
+if APP_DIR != SOURCE_DIR:
+    LEGACY_DATA_CANDIDATES.append(APP_DIR / "data")
+LEGACY_DATA_DIR = LEGACY_DATA_CANDIDATES[0]
 
 # Garantir que os diretórios essenciais existam
-for folder in [DATA_DIR, DOCS_DIR, ARCHIVE_DIR, MODELS_DIR, SAMPLE_DATA_DIR]:
+for folder in [DATA_DIR, DOCS_DIR, ARCHIVE_DIR, MODELS_DIR, LOGS_DIR, TEMP_DIR]:
     folder.mkdir(parents=True, exist_ok=True)
 
-# Migração automática do banco legado (rebrand CAIXA RAG -> Atlas)
+def migrate_legacy_data() -> bool:
+    """Copia uma instalação antiga uma única vez, sem remover a origem."""
+    if DB_PATH.exists():
+        return False
+
+    for candidate in LEGACY_DATA_CANDIDATES:
+        legacy_db = candidate / "atlas.sqlite"
+        if not legacy_db.is_file():
+            continue
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        for name in ("atlas.sqlite", "caixa_rag.sqlite", "vector_index.json"):
+            source = candidate / name
+            destination = DATA_DIR / name
+            if source.is_file() and not destination.exists():
+                shutil.copy2(source, destination)
+        legacy_documents = candidate / "documents"
+        try:
+            has_docs = any(DOCS_DIR.iterdir())
+        except FileNotFoundError:
+            has_docs = False
+        if legacy_documents.is_dir() and not has_docs:
+            shutil.copytree(legacy_documents, DOCS_DIR, dirs_exist_ok=True)
+        return True
+    return False
+
+
+# Migração de nome do banco dentro da nova pasta de dados.
 if not DB_PATH.exists() and LEGACY_DB_PATH.exists():
     shutil.copy2(LEGACY_DB_PATH, DB_PATH)
 
 # Configurações de Rede e Segurança (Air-gapped)
 SERVER_HOST = "127.0.0.1"  # Restrito a localhost
-SERVER_PORT = 8080
+SERVER_PORT = 0
 ALLOW_EXTERNAL_CONNECTIONS = False
 ENABLE_TELEMETRY = False
+MAX_REQUEST_BYTES = 10 * 1024 * 1024
 
 # Configurações do RAG & Chunking
 CHUNK_SIZE = 600           # Tamanho do chunk em caracteres

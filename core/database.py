@@ -4,11 +4,19 @@ Gerenciador de Banco de Dados SQLite Relacional Local (100% Offline com Suporte 
 
 import sqlite3
 import json
-import os
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Callable
 from pathlib import Path
 import config
 from core.models import DocumentMetadata, DocumentChunk
+
+
+class _ManagedConnection(sqlite3.Connection):
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
 
 class DatabaseManager:
     def __init__(self, db_path: Path = config.DB_PATH):
@@ -16,8 +24,11 @@ class DatabaseManager:
         self._init_db()
 
     def _get_connection(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.db_path, timeout=5.0, factory=_ManagedConnection)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA busy_timeout = 5000")
+        conn.execute("PRAGMA journal_mode = WAL")
         return conn
 
     def _init_db(self):
@@ -135,20 +146,22 @@ class DatabaseManager:
 
     def insert_document(self, doc: DocumentMetadata):
         with self._get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
+            self._insert_document(conn, doc)
+            conn.commit()
+
+    def _insert_document(self, conn: sqlite3.Connection, doc: DocumentMetadata):
+        conn.execute("""
                 INSERT INTO documents (
                     doc_id, code, friendly_name, title, category, version, version_label,
                     effective_date, filename, file_path, file_type, is_active,
                     created_at, superseded_by, total_pages, total_chunks
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
+        """, (
                 doc.doc_id, doc.code, doc.friendly_name, doc.title, doc.category, doc.version,
                 doc.version_label, doc.effective_date, doc.filename, doc.file_path,
                 doc.file_type, 1 if doc.is_active else 0, doc.created_at,
                 doc.superseded_by, doc.total_pages, doc.total_chunks
-            ))
-            conn.commit()
+        ))
 
     def find_latest_by_friendly_name_or_code(self, identifier: str) -> Optional[DocumentMetadata]:
         """Busca a versão ativa pelo Nome Amigável ou Código."""
@@ -166,21 +179,47 @@ class DatabaseManager:
 
     def purge_document_and_chunks(self, doc_id: str):
         """Exclusão total e imediata do documento antigo do banco relacional e arquivo em disco."""
+        file_path = None
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT file_path FROM documents WHERE doc_id = ?", (doc_id,))
             row = cursor.fetchone()
-            if row and row["file_path"]:
-                try:
-                    fpath = Path(row["file_path"])
-                    if fpath.exists():
-                        fpath.unlink()
-                except Exception as e:
-                    print(f"[Purge] Aviso ao remover arquivo antigo do disco: {e}")
-
+            file_path = row["file_path"] if row else None
             cursor.execute("DELETE FROM chunks WHERE doc_id = ?", (doc_id,))
             cursor.execute("DELETE FROM documents WHERE doc_id = ?", (doc_id,))
             conn.commit()
+        if file_path:
+            try:
+                fpath = Path(file_path)
+                if fpath.exists():
+                    fpath.unlink()
+            except OSError as exc:
+                print(f"[Purge] Aviso ao remover arquivo antigo do disco: {exc}")
+
+    def replace_document_and_chunks(
+        self,
+        doc: DocumentMetadata,
+        chunks: List[DocumentChunk],
+        old_doc_id: Optional[str] = None,
+        before_commit: Optional[Callable[[], None]] = None,
+    ) -> None:
+        """Troca documento e chunks em uma única transação SQLite."""
+        conn = self._get_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            self._insert_document(conn, doc)
+            self._insert_chunks(conn, chunks)
+            if old_doc_id:
+                conn.execute("DELETE FROM chunks WHERE doc_id = ?", (old_doc_id,))
+                conn.execute("DELETE FROM documents WHERE doc_id = ?", (old_doc_id,))
+            if before_commit:
+                before_commit()
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def list_documents(self, include_superseded: bool = False) -> List[Dict[str, Any]]:
         with self._get_connection() as conn:
@@ -207,21 +246,23 @@ class DatabaseManager:
 
     def insert_chunks(self, chunks: List[DocumentChunk]):
         with self._get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.executemany("""
+            self._insert_chunks(conn, chunks)
+            conn.commit()
+
+    def _insert_chunks(self, conn: sqlite3.Connection, chunks: List[DocumentChunk]):
+        conn.executemany("""
                 INSERT INTO chunks (
                     chunk_id, doc_id, doc_code, friendly_name, doc_title, version, version_label,
                     effective_date, page_number, section_title, content,
                     table_content, is_active, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, [
+        """, [
                 (
                     c.chunk_id, c.doc_id, c.doc_code, c.friendly_name, c.doc_title, c.version,
                     c.version_label, c.effective_date, c.page_number, c.section_title,
                     c.content, c.table_content, 1 if c.is_active else 0, c.created_at
                 ) for c in chunks
-            ])
-            conn.commit()
+        ])
 
     def search_all_text_chunks(self, query: str, limit: int = 20) -> List[Dict[str, Any]]:
         """Busca direta do Atlas Search retornando correspondências exatas em todo o texto."""

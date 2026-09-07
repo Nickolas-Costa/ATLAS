@@ -6,6 +6,26 @@ from abc import ABC, abstractmethod
 from typing import List, Dict, Any
 from pathlib import Path
 
+
+class DocumentParserError(Exception):
+    """Erro esperado ao validar ou extrair um documento."""
+
+
+class UnsupportedDocumentError(DocumentParserError):
+    pass
+
+
+class InvalidDocumentError(DocumentParserError):
+    pass
+
+
+class EmptyDocumentError(DocumentParserError):
+    pass
+
+
+class ArchiveSecurityError(InvalidDocumentError):
+    pass
+
 class BaseDocumentParser(ABC):
     @abstractmethod
     def parse(self, file_path: Path) -> Dict[str, Any]:

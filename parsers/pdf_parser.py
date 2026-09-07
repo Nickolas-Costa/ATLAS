@@ -5,7 +5,7 @@ Parser para Arquivos PDF de Normativos (100% Offline, local-first)
 import re
 from pathlib import Path
 from typing import Dict, Any, List
-from parsers.base import BaseDocumentParser
+from parsers.base import BaseDocumentParser, InvalidDocumentError
 from parsers.text_parser import TextDocumentParser
 
 class PDFDocumentParser(BaseDocumentParser):
@@ -13,6 +13,9 @@ class PDFDocumentParser(BaseDocumentParser):
         self._text_fallback = TextDocumentParser()
 
     def parse(self, file_path: Path) -> Dict[str, Any]:
+        with open(file_path, "rb") as source:
+            if source.read(5) != b"%PDF-":
+                raise InvalidDocumentError(f"Assinatura PDF inválida: {file_path.name}")
         pages_data = []
         raw_full_text = ""
 
@@ -50,8 +53,10 @@ class PDFDocumentParser(BaseDocumentParser):
                     "text": extracted_text[:8000],
                     "tables": []
                 })
-            except Exception:
-                pass
+            except Exception as fallback_error:
+                raise InvalidDocumentError(
+                    f"PDF inválido ou ilegível ({file_path.name}): {fallback_error}"
+                ) from fallback_error
 
         filename = file_path.stem
         code = self._text_fallback._extract_code(filename, raw_full_text)

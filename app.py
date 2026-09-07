@@ -1,64 +1,124 @@
-"""
-Entrada principal do app desktop Atlas (local-first, 100% offline).
-
-Sobe o backend Python (server.py) em thread local e abre a janela própria
-do app via pywebview. Sem pywebview instalado, abre no navegador local
-como fallback — o backend e os dados continuam 100% locais.
-
-Uso:
-    python app.py [--port 8080] [--browser]
-"""
+"""Entrada principal do aplicativo desktop Atlas."""
 
 import argparse
+import ctypes
+import logging
+import secrets
 import sys
 import threading
-import time
 import webbrowser
 from pathlib import Path
 
 import config
-from run import get_version, preload_initial_samples, open_app_window
-from server import run_server
+from rag.assistant import AtlasAssistant
+from server import create_server, get_version
 
 
-def open_browser_delayed(url: str):
-    time.sleep(1.2)
+class SingleInstance:
+    def __init__(self):
+        self.handle = None
+
+    def acquire(self):
+        if sys.platform != "win32":
+            return True
+        self.handle = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\AtlasDesktopApp")
+        return bool(self.handle) and ctypes.windll.kernel32.GetLastError() != 183
+
+    def close(self):
+        if self.handle:
+            ctypes.windll.kernel32.CloseHandle(self.handle)
+            self.handle = None
+
+
+def show_error(message, title="Atlas"):
+    if sys.platform == "win32":
+        ctypes.windll.user32.MessageBoxW(None, str(message), title, 0x10)
+    else:
+        print(f"{title}: {message}", file=sys.stderr)
+
+
+def configure_logging():
+    config.LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        filename=config.LOGS_DIR / "atlas.log",
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        encoding="utf-8",
+    )
+
+
+def preload_initial_samples(assistant):
+    if assistant.get_catalog():
+        return
+    samples = [
+        ("MN_HAB_001_v1_Fev2026.txt", "Habitação SBPE", "MN_HAB_001"),
+        ("TAB_TARIFAS_2026_03.txt", "Tabela de Tarifas", "TAB_TARIFAS"),
+    ]
+    for filename, friendly_name, code in samples:
+        source = config.SAMPLE_DATA_DIR / filename
+        if source.exists():
+            assistant.ingest_by_category(source, friendly_name, custom_code=code)
+
+
+def open_app_window(url):
     try:
-        webbrowser.open(url)
-    except Exception:
-        pass
+        import webview
+    except ImportError:
+        return False
+    webview.create_window("Atlas", url, width=1280, height=860, min_size=(1024, 640))
+    try:
+        webview.start(private_mode=False, storage_path=str(config.DATA_ROOT / "webview"))
+    except TypeError:
+        webview.start()
+    return True
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Atlas — app desktop local-first")
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Atlas - app desktop local-first")
+    parser.add_argument("--browser", action="store_true")
+    parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--port", type=int, default=config.SERVER_PORT)
-    parser.add_argument("--browser", action="store_true", help="Abrir no navegador em vez da janela do app")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    version = get_version()
-    print("==================================================================")
-    print(f"  ATLAS v{version} — app desktop (100% OFFLINE, local-first)")
-    print("==================================================================")
+    configure_logging()
+    instance = SingleInstance()
+    if not instance.acquire():
+        show_error("O Atlas já está em execução.", "Atlas")
+        return 1
 
-    preload_initial_samples()
-
-    url = f"http://{config.SERVER_HOST}:{args.port}"
-    server_thread = threading.Thread(target=run_server, kwargs={"port": args.port}, daemon=True)
-    server_thread.start()
-    time.sleep(1.0)
-
-    if args.browser:
-        open_browser_delayed(url)
-    elif not open_app_window(url):
-        print("[Atlas] pywebview não instalado — abrindo no navegador local.")
-        print("[Atlas] Para a janela própria do app: pip install pywebview")
-        open_browser_delayed(url)
-
+    server = None
+    server_thread = None
     try:
-        server_thread.join()
+        config.migrate_legacy_data()
+        assistant = AtlasAssistant()
+        preload_initial_samples(assistant)
+        token = secrets.token_urlsafe(32)
+        server = create_server(assistant, token, args.port)
+        server_thread = threading.Thread(target=server.serve_forever, name="atlas-http", daemon=True)
+        server_thread.start()
+        url = f"http://{config.SERVER_HOST}:{server.server_port}/?token={token}"
+        logging.info("Atlas %s iniciado na porta %s", get_version(), server.server_port)
+
+        if args.no_browser:
+            print(f"Atlas em {url}")
+            server_thread.join()
+        elif args.browser or not open_app_window(url):
+            webbrowser.open(url)
+            server_thread.join()
+        return 0
     except KeyboardInterrupt:
-        print("\nAtlas finalizado com sucesso.")
-    return 0
+        return 0
+    except Exception as exc:
+        logging.exception("Falha fatal na inicialização")
+        show_error(f"Não foi possível iniciar o Atlas. Consulte o log em:\n{config.LOGS_DIR}\n\n{exc}")
+        return 1
+    finally:
+        if server:
+            server.shutdown()
+            server.server_close()
+        if server_thread and server_thread.is_alive():
+            server_thread.join(timeout=5)
+        instance.close()
 
 
 if __name__ == "__main__":

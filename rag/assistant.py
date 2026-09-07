@@ -53,14 +53,15 @@ class AtlasAssistant:
                 citations=[c.to_dict() for c in response.citations]
             )
 
-        self.db.log_query(
-            query=question,
-            answer=response.answer,
-            confidence=response.confidence,
-            is_grounded=response.is_grounded,
-            citations=[c.to_dict() for c in response.citations],
-            elapsed_ms=response.processing_time_ms
-        )
+        if save_history:
+            self.db.log_query(
+                query=question,
+                answer=response.answer,
+                confidence=response.confidence,
+                is_grounded=response.is_grounded,
+                citations=[c.to_dict() for c in response.citations],
+                elapsed_ms=response.processing_time_ms
+            )
 
         return response
 

@@ -28,6 +28,20 @@ class LocalEmbedder:
         except Exception:
             pass
 
+    @property
+    def model_id(self) -> str:
+        if self._st_model:
+            return "sentence-transformers:bge-m3"
+        return "atlas-hash-subword-v1"
+
+    @property
+    def output_dimension(self) -> int:
+        if self._st_model:
+            dimension = self._st_model.get_sentence_embedding_dimension()
+            if dimension:
+                return int(dimension)
+        return self.dim
+
     def _tokenize(self, text: str) -> List[str]:
         text = text.lower()
         # Normalização simples de caracteres e palavras
@@ -59,9 +73,12 @@ class LocalEmbedder:
         if self._st_model:
             try:
                 emb = self._st_model.encode(text, normalize_embeddings=True)
-                return emb.tolist()
-            except Exception:
-                pass
+                result = emb.tolist()
+                if len(result) != self.output_dimension:
+                    raise ValueError("dimensão inesperada retornada pelo modelo")
+                return result
+            except Exception as exc:
+                raise RuntimeError(f"Falha ao gerar embedding com {self.model_id}: {exc}") from exc
 
         # Motor de Embedding Local Autônomo (Deterministic Semantic Subword Vector)
         tokens = self._tokenize(text)

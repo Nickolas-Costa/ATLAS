@@ -6,7 +6,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, Any, List
-from parsers.base import BaseDocumentParser
+from parsers.base import BaseDocumentParser, InvalidDocumentError
 from parsers.text_parser import TextDocumentParser
 
 class DocxDocumentParser(BaseDocumentParser):
@@ -30,7 +30,7 @@ class DocxDocumentParser(BaseDocumentParser):
                     if p_text.strip():
                         paragraphs.append(p_text.strip())
         except Exception as e:
-            print(f"[DocxParser] Erro ao descompactar DOCX: {e}")
+            raise InvalidDocumentError(f"DOCX inválido ({file_path.name}): {e}") from e
 
         raw_content = "\n\n".join(paragraphs)
         pages_data = []
