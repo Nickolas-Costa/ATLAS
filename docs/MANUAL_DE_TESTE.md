@@ -52,6 +52,10 @@ O que `test_jornada_completa_do_usuario` percorre, na ordem da interface:
 | 18 | Anexo de arquivo real | `POST /api/upload-category` + `content_b64` | sucesso; `.exe` e base64 inválido rejeitam |
 | 19 | Consulta vazia | `POST /api/query` em branco | `400`, auditoria intacta |
 | 20 | Conversas vazias | `POST /api/prune-sessions` + listagem | sessão sem mensagem some |
+| 21 | Viewer + excluir doc | `GET /api/document` + `POST /api/delete-document` | trechos com `chunk_id`; some do catálogo |
+| 22 | Notas no anexo | upload com `notes`/`keywords` | seção “Observações do usuário” citável |
+| 23 | Modelos HF | `POST /api/open-models-page` | `{"status": "opened"}` |
+| 24 | Sintaxe do JS | `tests/test_ui_syntax.py` | trava regressão de `SyntaxError` fatal |
 | 15 | Segurança | token errado / Host estranho | `401` / `403` |
 | 16 | Servidor estático | `GET /`, `/js/app.js`, `/../config.py` | 200 na UI, `403` no traversal |
 
@@ -90,7 +94,11 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
    %, versão, item, página e trecho. Sem resultado: “Nenhum documento aplicável”.
 
 ### Sidebar
-8. **Abas**: Buscar, Documentos, Ferramentas, Configurações.
+8. **Abas**: Buscar, Documentos, Ferramentas, Configurações. **Nova consulta**,
+   sugestões e resultados de busca **levam para a Buscar** se você estiver
+   em outra aba.
+8b. **Recolher sidebar** (seta no topo): vira trilho de ícones (tudo segue
+    acessível); clique de novo para expandir. Persiste.
 9. **Recentes**: clique numa conversa → histórico carrega (mensagens + última
    decisão + citações). **✕** exclui com confirmação interna; excluindo a atual,
    a tela limpa sem criar sessão vazia.
@@ -103,21 +111,28 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
 14. Botão **Anexar documento** abre o painel na mesma aba. Anexe via
     **clique (.txt/.pdf/.docx/.xlsx/.zip…)** ou **arraste o arquivo para
     qualquer lugar do app** (overlay “Solte para anexar” → vai para o
-    formulário com categoria/código pré-preenchidos). Texto colado continua
-    valendo. Tabela com Categoria, Código, Título, Versão, Vigência, Trechos
-    e Formato. Vazia: “Nenhum documento. Use Carregar amostras.”
+    formulário com categoria/código pré-preenchidos). **PDF anexado troca o
+    texto integral por Observações + Palavras-chave** (viram seção citável).
+    Se falhar, a mensagem de erro real aparece (nunca `undefined`).
+14b. Tabela agora tem **Ver** (abre o visualizador no chat, no trecho exato
+    quando vindo de citação), **Substituir** (abre o anexo pré-preenchido) e
+    **Excluir** (com confirmação).
 
 ### Aba Ferramentas
-15. **Glossário editável**: **Adicionar sigla** (sigla + definição),
-    **Renomear / alterar** inline por cartão, **Excluir** com confirmação
-    interna (sem popup nativo).
-16. **Manutenção local**: **Excluir conversas vazias** mostra quantas saíram.
+15. **Glossário editável** (largura total): **Adicionar sigla** (sigla +
+    definição), **Renomear / alterar** inline por cartão, **Excluir** com
+    confirmação interna (sem popup nativo).
+16. Citações têm número **[1][2][3]**, barra de relevância e botão
+    **Ver trecho no documento** (abre o visualizador no chat, rolado até o
+    trecho, com botão **Chat** para voltar).
 
 ### Aba Configurações
 17. **Aparência**: segmentado Escuro/Claro (igual ao botão do topbar).
 18. **IA local**: mostra modelo detectado e estado; **Usar IA local por
-    padrão** liga o switch de resposta automaticamente.
-19. **Privacidade e processamento**: modo, rede e versão (sem itens decorativos).
+    padrão** liga o switch de resposta automaticamente; **Baixar modelo
+    (.gguf)** abre o Hugging Face no navegador.
+19. **Manutenção local** (veio de Ferramentas): **Excluir conversas vazias**.
+20. **Privacidade e processamento**: modo, rede e versão (sem itens decorativos).
 
 ## 3. Massa de teste pronta (copiar e colar no upload)
 

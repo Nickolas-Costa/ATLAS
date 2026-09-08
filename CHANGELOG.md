@@ -12,6 +12,14 @@ Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
 ## [Unreleased] — UX overhaul (branch `feat/ux-overhaul`)
 
+### Added (rodada 2)
+- Visualizador de documento dentro do chat (volta p/ chat; citação rola até o trecho).
+- Tabela Documentos com Ver/Substituir/Excluir; `POST /api/delete-document`.
+- Upload de PDF com Observações + Palavras-chave (seção citável); erro real exibido.
+- Sidebar colapsável (trilho de ícones, persistente); Nova consulta e resultados
+  levam para a Buscar; link Hugging Face nas Configurações.
+- Citações numeradas com barra de relevância; manutenção nas Configurações.
+
 ### Added
 - Glossário editável (adicionar, renomear/alterar, excluir) com `GlossaryManager`
   herdando `BaseManager` (`core/crud.py`) e `GlossaryList` herdando `EntityList` no JS.
