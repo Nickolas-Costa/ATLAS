@@ -141,6 +141,9 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             self._json({"logs": self.assistant.get_audit_trail(limit=limit)})
         elif path == "/api/glossary":
             self._json({"glossary": self.assistant.get_glossary_terms()})
+        elif path == "/api/document":
+            code = params.get("doc_code", [""])[0][:120]
+            self._json(self.assistant.get_document_with_chunks(code))
         else:
             self._json({"error": "Endpoint não encontrado"}, 404)
 
@@ -205,6 +208,21 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 raise ValueError("session_id obrigatório")
             self.assistant.delete_chat_session(session_id)
             self._json({"status": "deleted"})
+        elif path == "/api/delete-document":
+            doc_id = str(payload.get("doc_id", "")).strip()
+            if not doc_id:
+                raise ValueError("doc_id obrigatório")
+            self.assistant.delete_document(doc_id)
+            self._json({"status": "deleted"})
+        elif path == "/api/open-models-page":
+            import webbrowser
+
+            # URL fixa e allowlistada: nenhum input do usuário chega aqui.
+            webbrowser.open(
+                "https://huggingface.co/models?pipeline_tag=text-generation"
+                "&library=gguf&sort=trending"
+            )
+            self._json({"status": "opened"})
         elif path == "/api/prune-sessions":
             removed = self.assistant.prune_empty_sessions()
             self._json({"status": "pruned", "removed": removed})
@@ -284,7 +302,14 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 with os.fdopen(fd, "w", encoding="utf-8") as handle:
                     handle.write(data)
             result = self.assistant.ingest_by_category(
-                temp_path, friendly_name, code, title, version_label, effective_date or None
+                temp_path,
+                friendly_name,
+                code,
+                title,
+                version_label,
+                effective_date or None,
+                notes=str(payload.get("notes", "")).strip()[:2000] or None,
+                keywords=str(payload.get("keywords", "")).strip()[:500] or None,
             )
             self._json(result)
         finally:

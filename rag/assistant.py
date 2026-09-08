@@ -89,7 +89,9 @@ class AtlasAssistant:
         custom_code: Optional[str] = None,
         custom_title: Optional[str] = None,
         custom_version_label: Optional[str] = None,
-        custom_effective_date: Optional[str] = None
+        custom_effective_date: Optional[str] = None,
+        notes: Optional[str] = None,
+        keywords: Optional[str] = None,
     ) -> Dict[str, Any]:
         return self.versioning.ingest_document_by_category(
             file_path=file_path,
@@ -97,7 +99,9 @@ class AtlasAssistant:
             custom_code=custom_code,
             custom_title=custom_title,
             custom_version_label=custom_version_label,
-            custom_effective_date=custom_effective_date
+            custom_effective_date=custom_effective_date,
+            notes=notes,
+            keywords=keywords,
         )
 
     def instant_search(self, term: str) -> Dict[str, Any]:
@@ -128,6 +132,31 @@ class AtlasAssistant:
 
     def get_audit_trail(self, limit: int = 50) -> List[Dict[str, Any]]:
         return self.db.get_audit_logs(limit=limit)
+
+    def get_document_with_chunks(self, code: str) -> Dict[str, Any]:
+        """Documento + trechos para o visualizador interno."""
+        doc = self.db.get_document_by_code(code or "")
+        if doc is None:
+            raise ValueError("Documento não encontrado")
+        meta = {
+            "doc_id": doc.doc_id,
+            "code": doc.code,
+            "friendly_name": doc.friendly_name,
+            "title": doc.title,
+            "version_label": doc.version_label,
+            "effective_date": doc.effective_date,
+            "file_type": doc.file_type,
+            "total_chunks": doc.total_chunks,
+        }
+        return {"document": meta, "chunks": self.db.get_chunks_by_doc(doc.doc_id)}
+
+    def delete_document(self, doc_id: str) -> bool:
+        """Exclui documento, trechos, vetores e arquivo do disco."""
+        if not (doc_id or "").strip():
+            raise ValueError("doc_id obrigatório")
+        self.vector_store.purge_document_vectors(doc_id.strip())
+        self.db.purge_document_and_chunks(doc_id.strip())
+        return True
 
     def get_glossary_terms(self) -> Dict[str, str]:
         return self.glossary.list()

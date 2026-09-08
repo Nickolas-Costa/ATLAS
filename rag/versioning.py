@@ -29,7 +29,9 @@ class VersioningManager:
         custom_code: Optional[str] = None,
         custom_title: Optional[str] = None,
         custom_version_label: Optional[str] = None,
-        custom_effective_date: Optional[str] = None
+        custom_effective_date: Optional[str] = None,
+        notes: Optional[str] = None,
+        keywords: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Processa um novo arquivo (RTF, PDF, DOCX, XLSX):
@@ -43,6 +45,25 @@ class VersioningManager:
 
         # Parsing e chunking terminam antes de qualquer alteração da versão vigente.
         parsed = DocumentParserFactory.parse_file(file_path)
+
+        notes_text = (notes or "").strip()
+        keywords_text = (keywords or "").strip()
+        if notes_text or keywords_text:
+            # Observações do usuário viram seção própria (citável como o resto).
+            extra = "Observações do usuário ao anexar."
+            if notes_text:
+                extra += f"\n{notes_text}"
+            if keywords_text:
+                extra += f"\nPalavras-chave: {keywords_text}"
+            pages = list(parsed.get("pages", []))
+            pages.append({
+                "page_number": (parsed.get("total_pages", len(pages)) or len(pages)) + 1,
+                "section_title": "Observações do usuário",
+                "text": extra,
+                "tables": [],
+            })
+            parsed["pages"] = pages
+            parsed["total_pages"] = len(pages)
 
         raw_code = (custom_code or parsed.get("code") or file_path.stem).upper().replace(" ", "_")
         code = re.sub(r"[^A-Z0-9_.\-]", "_", raw_code).strip("._-") or "DOCUMENTO"

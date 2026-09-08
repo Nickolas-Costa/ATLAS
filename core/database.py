@@ -232,6 +232,31 @@ class DatabaseManager:
                 return self._row_to_doc(row)
             return None
 
+    def get_document_by_code(self, code: str) -> Optional[DocumentMetadata]:
+        """Busca documento ativo pelo código exato (para o visualizador)."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM documents WHERE UPPER(code) = UPPER(?) AND is_active = 1 "
+                "ORDER BY version DESC LIMIT 1",
+                (code.strip(),),
+            )
+            row = cursor.fetchone()
+            return self._row_to_doc(row) if row else None
+
+    def get_chunks_by_doc(self, doc_id: str) -> List[Dict[str, Any]]:
+        """Trechos ordenados de um documento (para o visualizador)."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT chunk_id, doc_code, friendly_name, doc_title, version_label, "
+                "effective_date, page_number, section_title, content "
+                "FROM chunks WHERE doc_id = ? AND is_active = 1 "
+                "ORDER BY page_number ASC, chunk_id ASC",
+                (doc_id,),
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
     def purge_document_and_chunks(self, doc_id: str):
         """Exclusão total e imediata do documento antigo do banco relacional e arquivo em disco."""
         file_path = None
