@@ -320,6 +320,58 @@ class AtlasFlowTests(unittest.TestCase):
         _, after_audit = self.api("GET", "/api/audit?limit=100")
         self.assertEqual(len(after_audit["logs"]), len(before_audit["logs"]))
 
+    def test_visualizador_e_exclusao_de_documento(self):
+        status, upload = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Doc Viewer",
+                "code": "DOC_VIEWER",
+                "content": "Conteúdo do documento para visualização interna.",
+            },
+        )
+        self.assertEqual(status, 200)
+        # Viewer: documento + trechos.
+        status, viewer = self.api("GET", "/api/document?doc_code=DOC_VIEWER")
+        self.assertEqual(status, 200)
+        self.assertEqual(viewer["document"]["code"], "DOC_VIEWER")
+        self.assertGreater(len(viewer["chunks"]), 0)
+        self.assertIn("chunk_id", viewer["chunks"][0])
+        # Código inexistente.
+        status, _ = self.api("GET", "/api/document?doc_code=INEXISTENTE")
+        self.assertEqual(status, 400)
+        # Excluir documento some do catálogo.
+        doc_id = upload["doc_id"]
+        status, _ = self.api("POST", "/api/delete-document", {"doc_id": doc_id})
+        self.assertEqual(status, 200)
+        _, catalog = self.api("GET", "/api/catalog?all=false")
+        self.assertNotIn(doc_id, [d["doc_id"] for d in catalog["catalog"]])
+        status, _ = self.api("POST", "/api/delete-document", {})
+        self.assertEqual(status, 400)
+
+    def test_upload_com_notas_e_palavras_chave(self):
+        status, upload = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Doc Com Notas",
+                "code": "DOC_NOTAS",
+                "content": "Texto base do documento com notas.",
+                "notes": "Observação do usuário sobre origem",
+                "keywords": "origem, teste",
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertGreater(upload["total_chunks"], 0)
+        status, viewer = self.api("GET", "/api/document?doc_code=DOC_NOTAS")
+        sections = [c["section_title"] for c in viewer["chunks"]]
+        self.assertIn("Observações do usuário", sections)
+
+    def test_abrir_pagina_de_modelos(self):
+        status, data = self.api("POST", "/api/open-models-page", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["status"], "opened")
+
     def test_sessoes_vazias_sao_podadas(self):
         status, session = self.api("POST", "/api/new-session", {"title": "Vazia"})
         self.assertEqual(status, 200)
@@ -339,8 +391,9 @@ class UiContractTests(unittest.TestCase):
         html = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
         js = (ROOT / "ui" / "js" / "app.js").read_text(encoding="utf-8")
         used_ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
+        dynamic_ids = set(re.findall(r'\.id\s*=\s*"([^"]+)"', js))
         self.assertGreater(len(used_ids), 20)  # garante que a varredura é real
-        missing = sorted(i for i in used_ids if f'id="{i}"' not in html)
+        missing = sorted(i for i in used_ids - dynamic_ids if f'id="{i}"' not in html)
         self.assertEqual(missing, [], f"IDs usados no JS e ausentes no HTML: {missing}")
 
     def test_sem_handlers_inline_no_html(self):
