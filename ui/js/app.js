@@ -168,6 +168,8 @@ async function loadMeta() {
     updateLlmStatus(data.llm_available === true, toggle ? toggle.checked : false);
     const modelName = document.getElementById("llm-model-name");
     if (modelName) modelName.textContent = data.llm_model || "Nenhum (.gguf ausente)";
+    const modelsPath = document.getElementById("models-dir-path");
+    if (modelsPath && data.models_dir) modelsPath.textContent = data.models_dir;
     const llmState = document.getElementById("llm-state");
     if (llmState) {
       llmState.textContent = data.llm_available
@@ -282,6 +284,18 @@ function initEventListeners() {
         toast("Hugging Face aberto no navegador.", "toast-success");
       } catch (err) {
         toast("Erro ao abrir: " + err.message, "toast-error");
+      }
+    });
+  }
+  const folderBtn = document.getElementById("btn-open-models-folder");
+  if (folderBtn) {
+    folderBtn.addEventListener("click", async () => {
+      try {
+        const res = await apiFetch("/api/open-models-folder", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao abrir a pasta");
+      } catch (err) {
+        toast("Erro ao abrir a pasta: " + err.message, "toast-error");
       }
     });
   }

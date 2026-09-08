@@ -124,6 +124,7 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                     "version": get_version(),
                     "llm_available": gguf_name is not None,
                     "llm_model": gguf_name,
+                    "models_dir": str(config.MODELS_DIR),
                     "pdf_available": importlib.util.find_spec("pypdf") is not None,
                 }
             )
@@ -223,6 +224,14 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 "&library=gguf&sort=trending"
             )
             self._json({"status": "opened"})
+        elif path == "/api/open-models-folder":
+            # Caminho fixo do app: nenhum input do usuário chega aqui.
+            config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
+            try:
+                os.startfile(str(config.MODELS_DIR))  # noqa: S606 (Windows)
+            except OSError as exc:
+                raise ValueError(f"Não foi possível abrir a pasta: {exc}") from exc
+            self._json({"status": "opened", "path": str(config.MODELS_DIR)})
         elif path == "/api/prune-sessions":
             removed = self.assistant.prune_empty_sessions()
             self._json({"status": "pruned", "removed": removed})
