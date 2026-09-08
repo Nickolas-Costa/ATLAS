@@ -18,6 +18,7 @@ Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 - Upload de PDF com Observações + Palavras-chave (seção citável); erro real exibido.
 - Sidebar colapsável (trilho de ícones, persistente); Nova consulta e resultados
   levam para a Buscar; link Hugging Face nas Configurações.
+- Caminho da pasta de modelos clicável (abre o Explorer); `/api/meta` expõe `models_dir`.
 - Citações numeradas com barra de relevância; manutenção nas Configurações.
 
 ### Added

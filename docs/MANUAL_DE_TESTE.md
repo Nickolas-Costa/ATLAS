@@ -130,7 +130,8 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
 17. **Aparência**: segmentado Escuro/Claro (igual ao botão do topbar).
 18. **IA local**: mostra modelo detectado e estado; **Usar IA local por
     padrão** liga o switch de resposta automaticamente; **Baixar modelo
-    (.gguf)** abre o Hugging Face no navegador.
+    (.gguf)** abre o Hugging Face no navegador; clicar no **caminho da pasta**
+    abre o Explorer direto nela (é só soltar o `.gguf` lá e reiniciar).
 19. **Manutenção local** (veio de Ferramentas): **Excluir conversas vazias**.
 20. **Privacidade e processamento**: modo, rede e versão (sem itens decorativos).
 
