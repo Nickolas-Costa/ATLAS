@@ -372,6 +372,17 @@ class AtlasFlowTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["status"], "opened")
 
+    def test_abrir_pasta_de_modelos(self):
+        import os
+        from unittest import mock as _mock
+
+        with _mock.patch.object(os, "startfile", create=True) as opener:
+            status, data = self.api("POST", "/api/open-models-folder", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["status"], "opened")
+        self.assertTrue(opener.called)
+        self.assertIn("models", data["path"])
+
     def test_sessoes_vazias_sao_podadas(self):
         status, session = self.api("POST", "/api/new-session", {"title": "Vazia"})
         self.assertEqual(status, 200)
