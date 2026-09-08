@@ -447,7 +447,66 @@ body {
 }
 .drop-overlay-card span { font-size: 13px; color: var(--text-secondary); }
 
+/* Sidebar colapsável (trilho de ícones mantém acesso) */
+.brand { position: relative; }
+.sidebar-collapse-btn { margin-left: auto; }
+.app-layout.sidebar-collapsed .sidebar { width: 64px; padding: var(--space-3) var(--space-2); align-items: center; }
+.app-layout.sidebar-collapsed .brand-text,
+.app-layout.sidebar-collapsed .nav-tab span,
+.app-layout.sidebar-collapsed .soon-badge,
+.app-layout.sidebar-collapsed .recents-block,
+.app-layout.sidebar-collapsed .sidebar-footer { display: none; }
+.app-layout.sidebar-collapsed .brand { justify-content: center; }
+.app-layout.sidebar-collapsed .sidebar-collapse-btn { margin-left: 0; }
+.app-layout.sidebar-collapsed .sidebar-collapse-btn svg { transform: scaleX(-1); }
+.app-layout.sidebar-collapsed .nav-tab { justify-content: center; padding: var(--space-2); }
+.app-layout.sidebar-collapsed .brand-mark { width: 28px; height: 28px; }
+
+/* Visualizador de documento dentro do chat */
+.doc-viewer {
+  flex: 1; display: flex; flex-direction: column; min-height: 0;
+  background: var(--surface-1);
+}
+.chat-column.viewing-doc .chat-suggestions,
+.chat-column.viewing-doc .messages-container,
+.chat-column.viewing-doc .final-decision-panel,
+.chat-column.viewing-doc .chat-input-wrapper { display: none; }
+.doc-viewer-header {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.doc-viewer-title { display: flex; flex-direction: column; min-width: 0; }
+.doc-viewer-title strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-viewer-title span { font-size: 12px; color: var(--text-muted); }
+.doc-viewer-body { flex: 1; overflow-y: auto; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+.doc-chunk {
+  background: var(--surface-2); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); padding: var(--space-3);
+}
+.doc-chunk-target { border-color: var(--brand); border-left: 3px solid var(--brand); }
+.doc-chunk-head { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+.doc-chunk p { font-size: 13px; line-height: 20px; white-space: pre-wrap; }
+.doc-chunk mark { background: var(--atlas-blue-900); color: var(--text-primary); border-radius: 2px; padding: 0 2px; }
+body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
+
+/* Citações redesenhadas */
+.citation-top { display: flex; align-items: center; gap: var(--space-2); }
+.citation-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 26px; height: 26px; padding: 0 6px;
+  background: var(--brand); color: #fff;
+  font-size: 12px; font-weight: 600; border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+.citation-rel { height: 4px; background: var(--surface-3); border-radius: var(--radius-full); overflow: hidden; margin-top: 6px; }
+.citation-rel-fill { height: 100%; background: var(--brand); }
+
+/* Ferramentas em largura total */
+.tools-grid-full { grid-template-columns: minmax(0, 1fr); }
+
 /* Glossário editável */
+.tools-grid-full { grid-template-columns: minmax(0, 1fr); }
 .glossary-add-row { margin: var(--space-3) 0 var(--space-2); }
 .glossary-grid { margin-top: var(--space-3); }
 .glossary-card { position: relative; }

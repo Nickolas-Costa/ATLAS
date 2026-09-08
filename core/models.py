@@ -59,6 +59,7 @@ class Citation:
     section_title: str
     snippet: str
     score: float
+    chunk_id: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
