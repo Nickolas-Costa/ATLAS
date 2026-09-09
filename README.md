@@ -26,9 +26,16 @@ Documentacao complementar: [produto](docs/PRODUCT.md),
 
 1. Abra o **Atlas** pelo atalho no Desktop ou no menu Iniciar.
 2. Busque no **Atlas Search** ou pergunte no campo de consulta (`Consultar`).
-3. Confira as fontes no **Inspetor de citações** e copie a decisão final pronta.
-4. Para anexar um documento, vá em **Ferramentas → Anexar documento**.
-5. Alterne tema escuro/claro na sidebar ou em **Configurações → Aparência**.
+   O quadro de decisão só aparece após a primeira resposta.
+3. Confira as fontes no **Inspetor de citações** (ocultável pela seta `>`,
+   reabre pelo botão **Inspetor**). Clique em **Ver trecho no documento**
+   para ler o trecho no visualizador interno (botão **Chat** volta).
+4. Para anexar um documento, vá em **Documentos → Anexar documento**
+   (anexe o arquivo, arraste para o app ou cole o texto). Na tabela dá para
+   **Ver**, **Substituir** e **Excluir** cada documento.
+5. Tema e Anônimo ficam no **topbar**, à direita da busca. A sidebar recolhe
+   pela seta no topo (vira trilho de ícones).
+6. A aba **Auditoria** mostra as consultas registradas (anônimas não registram).
 
 Na primeira abertura, os documentos de demonstração são indexados
 automaticamente. Seus dados ficam em `%LOCALAPPDATA%\Atlas` e sobrevivem

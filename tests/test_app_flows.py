@@ -23,6 +23,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import config
+from core.crud import GlossaryManager
 from core.database import DatabaseManager
 from core.vector_store import LocalVectorStore
 from rag.assistant import AtlasAssistant
@@ -69,6 +70,7 @@ class AtlasFlowTests(unittest.TestCase):
         assistant.versioning = VersioningManager(assistant.db, assistant.vector_store)
         assistant.retriever = HybridRetriever(assistant.db, assistant.vector_store)
         assistant.llm_engine = LocalLLMEngine()
+        assistant.glossary = GlossaryManager(assistant.db)
         self.server = create_server(assistant, self.token, 0)
         self.port = self.server.server_port
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -239,6 +241,159 @@ class AtlasFlowTests(unittest.TestCase):
         status, _ = self.api("GET", "/../config.py", token="qualquer")
         self.assertEqual(status, 403)
 
+    def test_glossario_crud_completo(self):
+        # Adicionar.
+        status, added = self.api(
+            "POST", "/api/glossary/add", {"term": "TST", "definition": "Termo de teste"}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(added["term"], "TST")
+        _, glossary = self.api("GET", "/api/glossary")
+        self.assertEqual(glossary["glossary"]["TST"], "Termo de teste")
+        # Duplicada rejeita.
+        status, _ = self.api(
+            "POST", "/api/glossary/add", {"term": "TST", "definition": "outra"}
+        )
+        self.assertEqual(status, 400)
+        # Renomear + alterar.
+        status, updated = self.api(
+            "POST",
+            "/api/glossary/update",
+            {"term": "TST", "new_term": "TST2", "definition": "Termo dois"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["term"], "TST2")
+        _, glossary = self.api("GET", "/api/glossary")
+        self.assertNotIn("TST", glossary["glossary"])
+        self.assertEqual(glossary["glossary"]["TST2"], "Termo dois")
+        # Excluir + excluir de novo (404 logico = 400).
+        status, _ = self.api("POST", "/api/glossary/delete", {"term": "TST2"})
+        self.assertEqual(status, 200)
+        status, _ = self.api("POST", "/api/glossary/delete", {"term": "TST2"})
+        self.assertEqual(status, 400)
+
+    def test_upload_de_arquivo_real(self):
+        import base64
+
+        raw = base64.b64encode("Regra do anexo binario 77%: aprovar.".encode("utf-8")).decode()
+        status, upload = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Anexo Real",
+                "code": "ANEXO_REAL",
+                "filename": "memorando.txt",
+                "content_b64": raw,
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(upload["status"], "success")
+        # Extensao proibida.
+        status, _ = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Anexo Ruim",
+                "code": "ANEXO_RUIM",
+                "filename": "virus.exe",
+                "content_b64": raw,
+            },
+        )
+        self.assertEqual(status, 400)
+        # Base64 invalido.
+        status, _ = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Anexo Ruim",
+                "code": "ANEXO_RUIM",
+                "filename": "doc.txt",
+                "content_b64": "!!!nao-e-base64!!!",
+            },
+        )
+        self.assertEqual(status, 400)
+
+    def test_consulta_vazia_nunca_salva(self):
+        _, before_audit = self.api("GET", "/api/audit?limit=100")
+        status, _ = self.api("POST", "/api/query", {"question": "   "})
+        self.assertEqual(status, 400)
+        _, after_audit = self.api("GET", "/api/audit?limit=100")
+        self.assertEqual(len(after_audit["logs"]), len(before_audit["logs"]))
+
+    def test_visualizador_e_exclusao_de_documento(self):
+        status, upload = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Doc Viewer",
+                "code": "DOC_VIEWER",
+                "content": "Conteúdo do documento para visualização interna.",
+            },
+        )
+        self.assertEqual(status, 200)
+        # Viewer: documento + trechos.
+        status, viewer = self.api("GET", "/api/document?doc_code=DOC_VIEWER")
+        self.assertEqual(status, 200)
+        self.assertEqual(viewer["document"]["code"], "DOC_VIEWER")
+        self.assertGreater(len(viewer["chunks"]), 0)
+        self.assertIn("chunk_id", viewer["chunks"][0])
+        # Código inexistente.
+        status, _ = self.api("GET", "/api/document?doc_code=INEXISTENTE")
+        self.assertEqual(status, 400)
+        # Excluir documento some do catálogo.
+        doc_id = upload["doc_id"]
+        status, _ = self.api("POST", "/api/delete-document", {"doc_id": doc_id})
+        self.assertEqual(status, 200)
+        _, catalog = self.api("GET", "/api/catalog?all=false")
+        self.assertNotIn(doc_id, [d["doc_id"] for d in catalog["catalog"]])
+        status, _ = self.api("POST", "/api/delete-document", {})
+        self.assertEqual(status, 400)
+
+    def test_upload_com_notas_e_palavras_chave(self):
+        status, upload = self.api(
+            "POST",
+            "/api/upload-category",
+            {
+                "friendly_name": "Doc Com Notas",
+                "code": "DOC_NOTAS",
+                "content": "Texto base do documento com notas.",
+                "notes": "Observação do usuário sobre origem",
+                "keywords": "origem, teste",
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertGreater(upload["total_chunks"], 0)
+        status, viewer = self.api("GET", "/api/document?doc_code=DOC_NOTAS")
+        sections = [c["section_title"] for c in viewer["chunks"]]
+        self.assertIn("Observações do usuário", sections)
+
+    def test_abrir_pagina_de_modelos(self):
+        status, data = self.api("POST", "/api/open-models-page", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["status"], "opened")
+
+    def test_abrir_pasta_de_modelos(self):
+        import os
+        from unittest import mock as _mock
+
+        with _mock.patch.object(os, "startfile", create=True) as opener:
+            status, data = self.api("POST", "/api/open-models-folder", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["status"], "opened")
+        self.assertTrue(opener.called)
+        self.assertIn("models", data["path"])
+
+    def test_sessoes_vazias_sao_podadas(self):
+        status, session = self.api("POST", "/api/new-session", {"title": "Vazia"})
+        self.assertEqual(status, 200)
+        # Listar já poda: sessão sem mensagens some.
+        _, sessions = self.api("GET", "/api/chat-sessions")
+        self.assertEqual(sessions["sessions"], [])
+        # Endpoint explícito confirma.
+        status, pruned = self.api("POST", "/api/prune-sessions", {})
+        self.assertEqual(status, 200)
+        self.assertIn("removed", pruned)
+
 
 class UiContractTests(unittest.TestCase):
     """Todo getElementById usado no app.js precisa existir no index.html."""
@@ -247,8 +402,9 @@ class UiContractTests(unittest.TestCase):
         html = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
         js = (ROOT / "ui" / "js" / "app.js").read_text(encoding="utf-8")
         used_ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
+        dynamic_ids = set(re.findall(r'\.id\s*=\s*"([^"]+)"', js))
         self.assertGreater(len(used_ids), 20)  # garante que a varredura é real
-        missing = sorted(i for i in used_ids if f'id="{i}"' not in html)
+        missing = sorted(i for i in used_ids - dynamic_ids if f'id="{i}"' not in html)
         self.assertEqual(missing, [], f"IDs usados no JS e ausentes no HTML: {missing}")
 
     def test_sem_handlers_inline_no_html(self):

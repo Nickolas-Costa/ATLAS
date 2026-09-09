@@ -61,6 +61,7 @@ class AnonymousModeTests(unittest.TestCase):
     def test_save_history_false_nao_persiste_nada(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            from core.crud import GlossaryManager
             from core.database import DatabaseManager
             from core.vector_store import LocalVectorStore
             from rag.assistant import AtlasAssistant
@@ -70,6 +71,7 @@ class AnonymousModeTests(unittest.TestCase):
             assistant = AtlasAssistant.__new__(AtlasAssistant)
             assistant.db = db
             assistant.vector_store = store
+            assistant.glossary = GlossaryManager(db)
             from rag.retriever import HybridRetriever
             from rag.llm_engine import LocalLLMEngine
 

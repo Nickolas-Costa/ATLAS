@@ -67,6 +67,7 @@ class ServerSecurityTests(unittest.TestCase):
                 folder.mkdir(parents=True, exist_ok=True)
             # Caminhos explícitos: os __init__ capturam config.* como default
             # na definição e ignorariam o patch acima.
+            from core.crud import GlossaryManager
             from core.database import DatabaseManager
             from core.vector_store import LocalVectorStore
             from rag.llm_engine import LocalLLMEngine
@@ -85,6 +86,7 @@ class ServerSecurityTests(unittest.TestCase):
                 self.assistant.db, self.assistant.vector_store
             )
             self.assistant.llm_engine = LocalLLMEngine()
+            self.assistant.glossary = GlossaryManager(self.assistant.db)
         self.token = "token-de-teste"
         self.server = create_server(self.assistant, self.token, 0)
         self.addCleanup(self.server.server_close)

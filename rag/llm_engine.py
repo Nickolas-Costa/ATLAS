@@ -95,7 +95,8 @@ class LocalLLMEngine:
                 page_number=page_num,
                 section_title=sec_title,
                 snippet=snippet,
-                score=round(max(0.0, min(1.0, score)), 3)
+                score=round(max(0.0, min(1.0, score)), 3),
+                chunk_id=meta.get("chunk_id", "")
             ))
 
             context_blocks.append(

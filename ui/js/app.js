@@ -8,15 +8,64 @@ let searchDebounceTimer = null;
 const atlasToken = readAtlasToken();
 
 document.addEventListener("DOMContentLoaded", () => {
-  initTabs();
-  initTheme();
-  initChatSessions();
-  initInstantSearch();
-  initEventListeners();
+  // Cada init é isolado: se um falhar, os demais botões continuam funcionando.
+  const bootSteps = [
+    ["tabs", initTabs],
+    ["theme", initTheme],
+    ["sidebar", initSidebar],
+    ["sessions", initChatSessions],
+    ["search", initInstantSearch],
+    ["listeners", initEventListeners],
+    ["inspector", initInspectorDrawer],
+    ["decision", initDecisionPanel],
+    ["upload", initUploadFlow],
+    ["glossary", initGlossaryCrud],
+    ["settings-ia", initSettingsIa],
+  ];
+  bootSteps.forEach(([name, fn]) => {
+    try {
+      fn();
+    } catch (err) {
+      console.error(`[Atlas] init '${name}' falhou sem interromper os demais:`, err);
+    }
+  });
   loadMeta();
   loadCatalog();
   loadGlossary();
 });
+
+// --- Toasts e confirmação (sem alert/confirm nativos) ---
+function toast(message, type = "") {
+  const stack = document.getElementById("toast-container");
+  if (!stack) return;
+  const el = document.createElement("div");
+  el.className = ("toast " + type).trim();
+  el.textContent = message;
+  stack.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+function confirmDialog(message, okLabel = "Confirmar") {
+  return new Promise((resolve) => {
+    const overlay = document.getElementById("confirm-modal");
+    const text = document.getElementById("confirm-text");
+    const ok = document.getElementById("confirm-ok");
+    const cancel = document.getElementById("confirm-cancel");
+    text.textContent = message;
+    ok.textContent = okLabel;
+    overlay.classList.remove("hidden");
+    const done = (value) => {
+      overlay.classList.add("hidden");
+      ok.removeEventListener("click", onOk);
+      cancel.removeEventListener("click", onCancel);
+      resolve(value);
+    };
+    const onOk = () => done(true);
+    const onCancel = () => done(false);
+    ok.addEventListener("click", onOk);
+    cancel.addEventListener("click", onCancel);
+  });
+}
 
 // --- Abas (genérico por data-tab) ---
 function initTabs() {
@@ -35,6 +84,7 @@ function initTabs() {
       if (activePane) activePane.classList.add("active");
 
       if (target === "docs-view") loadCatalog();
+      if (target === "audit-view") loadAudit();
     });
   });
 }
@@ -48,12 +98,13 @@ function setTheme(theme) {
 
   const moon = document.getElementById("theme-icon-moon");
   const sun = document.getElementById("theme-icon-sun");
-  const text = document.getElementById("theme-text");
   if (moon) moon.classList.toggle("hidden", light);
   if (sun) sun.classList.toggle("hidden", !light);
-  if (text) text.textContent = light ? "Tema escuro" : "Tema claro";
   const toggle = document.getElementById("btn-toggle-theme");
-  if (toggle) toggle.setAttribute("aria-pressed", light ? "true" : "false");
+  if (toggle) {
+    toggle.setAttribute("aria-pressed", light ? "true" : "false");
+    toggle.title = light ? "Usar tema escuro" : "Usar tema claro";
+  }
 
   const toDark = document.getElementById("btn-theme-dark");
   const toLight = document.getElementById("btn-theme-light");
@@ -116,13 +167,84 @@ async function loadMeta() {
     if (settings) settings.textContent = label + " · " + (data.app || "Atlas");
     const toggle = document.getElementById("toggle-deep-reasoning");
     updateLlmStatus(data.llm_available === true, toggle ? toggle.checked : false);
-    if (data.pdf_available === false) {
-      const status = document.getElementById("llm-status");
-      void status;
+    const modelName = document.getElementById("llm-model-name");
+    if (modelName) modelName.textContent = data.llm_model || "Nenhum (.gguf ausente)";
+    const modelsPath = document.getElementById("models-dir-path");
+    if (modelsPath && data.models_dir) modelsPath.textContent = data.models_dir;
+    const llmState = document.getElementById("llm-state");
+    if (llmState) {
+      llmState.textContent = data.llm_available
+        ? "Detectado — switch IA local liberado"
+        : "Ausente — respostas extrativas";
     }
   } catch (err) {
     updateLlmStatus(false, false);
   }
+}
+
+// --- Quadro de decisão: só aparece após consulta; minimizável ---
+function showDecisionPanel() {
+  const panel = document.getElementById("decision-panel");
+  if (!panel) return;
+  panel.classList.remove("hidden");
+  let minimized = false;
+  try { minimized = localStorage.getItem("atlas-decision") === "min"; } catch (e) { /* ignore */ }
+  panel.classList.toggle("minimized", minimized);
+  syncDecisionToggle();
+}
+
+function hideDecisionPanel() {
+  const panel = document.getElementById("decision-panel");
+  if (!panel) return;
+  panel.classList.add("hidden");
+  document.getElementById("final-decision-text").value = "";
+}
+
+function syncDecisionToggle() {
+  const panel = document.getElementById("decision-panel");
+  const btn = document.getElementById("btn-toggle-decision");
+  if (!panel || !btn) return;
+  const min = panel.classList.contains("minimized");
+  btn.setAttribute("aria-expanded", min ? "false" : "true");
+  btn.title = min ? "Expandir quadro" : "Ocultar quadro";
+}
+
+function initDecisionPanel() {
+  const btn = document.getElementById("btn-toggle-decision");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    const panel = document.getElementById("decision-panel");
+    const min = panel.classList.toggle("minimized");
+    try { localStorage.setItem("atlas-decision", min ? "min" : "open"); } catch (e) { /* ignore */ }
+    if (min) panel.classList.add("hidden");
+    syncDecisionToggle();
+  });
+}
+
+// --- Inspetor como gaveta ---
+function setInspector(open) {
+  const layout = document.querySelector(".split-layout");
+  const col = document.getElementById("inspector-column");
+  const showBtn = document.getElementById("btn-show-inspector");
+  const toggle = document.getElementById("btn-toggle-inspector");
+  if (!layout || !col) return;
+  layout.classList.toggle("inspector-hidden", !open);
+  if (showBtn) showBtn.classList.toggle("hidden", open);
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    toggle.title = open ? "Ocultar inspetor (mais espaço para o chat)" : "Mostrar inspetor";
+  }
+  try { localStorage.setItem("atlas-inspector", open ? "open" : "closed"); } catch (e) { /* ignore */ }
+}
+
+function initInspectorDrawer() {
+  let open = true;
+  try { open = localStorage.getItem("atlas-inspector") !== "closed"; } catch (e) { /* ignore */ }
+  setInspector(open);
+  const toggle = document.getElementById("btn-toggle-inspector");
+  const showBtn = document.getElementById("btn-show-inspector");
+  if (toggle) toggle.addEventListener("click", () => setInspector(false));
+  if (showBtn) showBtn.addEventListener("click", () => setInspector(true));
 }
 
 // --- Listeners centrais ---
@@ -153,13 +275,37 @@ function initEventListeners() {
   document.getElementById("btn-load-samples").addEventListener("click", handleLoadSamples);
   document.getElementById("btn-submit-upload").addEventListener("click", handleUploadCategory);
   document.getElementById("btn-copy-decision").addEventListener("click", copyFinalDecision);
+  const viewerBack = document.getElementById("btn-viewer-back");
+  if (viewerBack) viewerBack.addEventListener("click", closeDocViewer);
+  const auditReload = document.getElementById("btn-reload-audit");
+  if (auditReload) auditReload.addEventListener("click", loadAudit);
+  const modelsBtn = document.getElementById("btn-open-models");
+  if (modelsBtn) {
+    modelsBtn.addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/open-models-page", { method: "POST" });
+        toast("Hugging Face aberto no navegador.", "toast-success");
+      } catch (err) {
+        toast("Erro ao abrir: " + err.message, "toast-error");
+      }
+    });
+  }
+  const folderBtn = document.getElementById("btn-open-models-folder");
+  if (folderBtn) {
+    folderBtn.addEventListener("click", async () => {
+      try {
+        const res = await apiFetch("/api/open-models-folder", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao abrir a pasta");
+      } catch (err) {
+        toast("Erro ao abrir a pasta: " + err.message, "toast-error");
+      }
+    });
+  }
   const llmToggle = document.getElementById("toggle-deep-reasoning");
   if (llmToggle) {
     llmToggle.addEventListener("change", () => {
-      const pill = document.getElementById("model-status-pill");
-      const available = !llmToggle.disabled;
-      updateLlmStatus(available, llmToggle.checked);
-      void pill;
+      updateLlmStatus(!llmToggle.disabled, llmToggle.checked);
     });
   }
   document.querySelectorAll(".suggestion-tag[data-suggestion]").forEach(button => {
@@ -167,12 +313,54 @@ function initEventListeners() {
   });
 }
 
-// --- Sessões (Recentes) ---
+// --- Navegação (ir para a aba antes de agir) ---
+function goToTab(viewId) {
+  const tab = document.querySelector(`.nav-tab[data-tab="${viewId}"]`);
+  if (tab) tab.click();
+  else {
+    document.querySelectorAll(".nav-tab[data-tab]").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".view-pane").forEach(p => p.classList.remove("active"));
+    const pane = document.getElementById(viewId);
+    if (pane) pane.classList.add("active");
+  }
+}
+
+// --- Sidebar colapsável (trilho mantém acesso) ---
+function initSidebar() {
+  const layout = document.querySelector(".app-layout");
+  const btn = document.getElementById("btn-toggle-sidebar");
+  if (!layout || !btn) return;
+  let collapsed = false;
+  try { collapsed = localStorage.getItem("atlas-sidebar") === "collapsed"; } catch (e) { /* ignore */ }
+  const apply = (value) => {
+    layout.classList.toggle("sidebar-collapsed", value);
+    btn.setAttribute("aria-expanded", value ? "false" : "true");
+    btn.title = value ? "Expandir barra lateral" : "Recolher barra lateral";
+    btn.setAttribute("aria-label", value ? "Expandir barra lateral" : "Recolher barra lateral");
+    try { localStorage.setItem("atlas-sidebar", value ? "collapsed" : "open"); } catch (e) { /* ignore */ }
+  };
+  apply(collapsed);
+  btn.addEventListener("click", () => apply(!layout.classList.contains("sidebar-collapsed")));
+}
+
+// --- Sessões (Recentes; sessão só nasce na primeira pergunta) ---
+function startLocalChat() {
+  goToTab("search-view");
+  currentSessionId = null;
+  document.getElementById("messages-list").innerHTML =
+    welcomeMessageHTML("Nova consulta iniciada. Busque acima ou pergunte abaixo — indico documento, versão e trecho de cada resposta.");
+  hideDecisionPanel();
+  document.getElementById("inspector-content").innerHTML = `
+    <div class="empty-state">
+      <h4>Nenhuma consulta ativa</h4>
+      <p>Consulte para ver documento, versão, item e relevância de cada fonte.</p>
+    </div>`;
+  loadSessionsList();
+}
+
 async function initChatSessions() {
   await loadSessionsList();
-  if (!currentSessionId) {
-    await startNewChatSession();
-  }
+  startLocalChat();
 }
 
 async function loadSessionsList() {
@@ -225,28 +413,7 @@ function welcomeMessageHTML(text) {
 }
 
 async function startNewChatSession() {
-  try {
-    const res = await apiFetch("/api/new-session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "Nova consulta" })
-    });
-    const data = await res.json();
-    currentSessionId = data.session_id;
-
-    document.getElementById("messages-list").innerHTML =
-      welcomeMessageHTML("Nova consulta iniciada. Busque acima ou pergunte abaixo — indico documento, versão e trecho de cada resposta.");
-    document.getElementById("final-decision-text").value = "";
-    document.getElementById("inspector-content").innerHTML = `
-      <div class="empty-state">
-        <h4>Nenhuma consulta ativa</h4>
-        <p>Consulte para ver documento, versão, item e relevância de cada fonte.</p>
-      </div>`;
-
-    loadSessionsList();
-  } catch (err) {
-    console.error("Erro ao criar nova sessão:", err);
-  }
+  startLocalChat();
 }
 
 async function switchSession(sessionId) {
@@ -276,7 +443,10 @@ async function switchSession(sessionId) {
       if (m.citations) lastCitations = m.citations;
     });
 
-    if (lastDec) document.getElementById("final-decision-text").value = lastDec;
+    if (lastDec) {
+      document.getElementById("final-decision-text").value = lastDec;
+      showDecisionPanel();
+    }
     if (lastCitations.length) renderInspectorCitations({ citations: lastCitations });
   } catch (err) {
     msgContainer.innerHTML = `<div class="text-danger">Erro ao carregar mensagens: ${escapeHtml(err.message)}</div>`;
@@ -284,7 +454,8 @@ async function switchSession(sessionId) {
 }
 
 async function deleteSession(sessionId) {
-  if (!confirm("Excluir esta conversa?")) return;
+  const title = "Excluir esta conversa?";
+  if (!await confirmDialog(title, "Excluir")) return;
   try {
     await apiFetch("/api/delete-session", {
       method: "POST",
@@ -292,13 +463,12 @@ async function deleteSession(sessionId) {
       body: JSON.stringify({ session_id: sessionId })
     });
     if (currentSessionId === sessionId) {
-      currentSessionId = null;
-      startNewChatSession();
+      startLocalChat();
     } else {
       loadSessionsList();
     }
   } catch (err) {
-    alert("Erro ao excluir conversa: " + err.message);
+    toast("Erro ao excluir conversa: " + err.message, "toast-error");
   }
 }
 
@@ -387,6 +557,7 @@ function renderInstantSearchResults(data, container) {
 
 function selectSearchResult(friendlyName) {
   document.getElementById("instant-results-box").classList.add("hidden");
+  goToTab("search-view");
   useSuggestion(`Quais as principais regras e limites definidos no ${friendlyName}?`);
 }
 
@@ -400,12 +571,25 @@ function highlightText(text, query) {
 
 // --- Sugestão rápida ---
 function useSuggestion(text) {
+  goToTab("search-view");
   const input = document.getElementById("user-input");
   input.value = text;
   handleSendQuery();
 }
 
-// --- Consulta ---
+// --- Consulta (sessão nasce aqui: consulta vazia nunca é salva) ---
+async function ensureSession() {
+  if (currentSessionId) return currentSessionId;
+  const res = await apiFetch("/api/new-session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Nova consulta" })
+  });
+  const data = await res.json();
+  currentSessionId = data.session_id;
+  return currentSessionId;
+}
+
 async function handleSendQuery() {
   const input = document.getElementById("user-input");
   const filterSelect = document.getElementById("filter-doc-select");
@@ -421,12 +605,13 @@ async function handleSendQuery() {
   const deepReasoning = document.getElementById("toggle-deep-reasoning").checked;
 
   try {
+    const sessionId = await ensureSession();
     const res = await apiFetch("/api/query", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         question,
-        session_id: currentSessionId,
+        session_id: sessionId,
         save_history: !incognito,
         friendly_filter: filterSelect.value || null,
         use_llm: deepReasoning
@@ -436,9 +621,9 @@ async function handleSendQuery() {
     const data = await res.json();
     updateBotMessage(loadingId, data);
     renderInspectorCitations(data);
-
     if (data.final_decision) {
       document.getElementById("final-decision-text").value = data.final_decision;
+      showDecisionPanel();
     }
     if (!incognito) loadSessionsList();
   } catch (err) {
@@ -540,19 +725,34 @@ function renderInspectorCitations(data) {
   }
 
   container.innerHTML = "";
-  citations.forEach((c) => {
+  citations.forEach((c, idx) => {
     const card = document.createElement("div");
     card.className = "citation-card";
 
+    const top = document.createElement("div");
+    top.className = "citation-top";
+    const num = document.createElement("span");
+    num.className = "citation-num";
+    num.textContent = String(idx + 1);
     const head = document.createElement("div");
     head.className = "citation-head";
     const name = document.createElement("span");
     name.textContent = c.friendly_name || c.doc_code;
     const score = document.createElement("span");
     score.className = "citation-score";
-    score.textContent = "Relevância: " + (c.score * 100).toFixed(0) + "% · " + (c.version_label || "");
+    score.textContent = (c.version_label || "");
     head.appendChild(name);
     head.appendChild(score);
+    top.appendChild(num);
+    top.appendChild(head);
+
+    const rel = document.createElement("div");
+    rel.className = "citation-rel";
+    rel.title = "Relevância: " + ((c.score || 0) * 100).toFixed(0) + "%";
+    const fill = document.createElement("div");
+    fill.className = "citation-rel-fill";
+    fill.style.width = Math.max(0, Math.min(100, (c.score || 0) * 100)) + "%";
+    rel.appendChild(fill);
 
     const section = document.createElement("div");
     section.className = "citation-section";
@@ -562,11 +762,66 @@ function renderInspectorCitations(data) {
     snippet.className = "citation-snippet";
     snippet.textContent = c.snippet;
 
-    card.appendChild(head);
+    const view = document.createElement("button");
+    view.type = "button";
+    view.className = "link-btn";
+    view.textContent = "Ver trecho no documento";
+    view.addEventListener("click", () => openDocViewer(c.doc_code, c.chunk_id));
+
+    card.appendChild(top);
+    card.appendChild(rel);
     card.appendChild(section);
     card.appendChild(snippet);
+    card.appendChild(view);
     container.appendChild(card);
   });
+}
+
+// --- Visualizador de documento dentro do chat ---
+async function openDocViewer(docCode, targetChunkId) {
+  const viewer = document.getElementById("doc-viewer");
+  const column = viewer.closest(".chat-column");
+  const body = document.getElementById("viewer-body");
+  body.innerHTML = `<div class="empty-state"><p>Carregando documento…</p></div>`;
+  viewer.classList.remove("hidden");
+  column.classList.add("viewing-doc");
+  try {
+    const res = await apiFetch(`/api/document?doc_code=${encodeURIComponent(docCode || "")}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Falha ao carregar");
+    const doc = data.document;
+    document.getElementById("viewer-title").textContent =
+      `${doc.friendly_name} [${doc.code}]`;
+    document.getElementById("viewer-meta").textContent =
+      `${doc.version_label} · vigência ${doc.effective_date} · ${doc.total_chunks} trechos`;
+    body.innerHTML = "";
+    (data.chunks || []).forEach((ch) => {
+      const div = document.createElement("div");
+      const isTarget = targetChunkId && ch.chunk_id === targetChunkId;
+      div.className = "doc-chunk" + (isTarget ? " doc-chunk-target" : "");
+      if (isTarget) div.id = "viewer-target-chunk";
+      const head = document.createElement("div");
+      head.className = "doc-chunk-head";
+      const left = document.createElement("span");
+      left.textContent = (ch.section_title || "Geral") + " · pág. " + (ch.page_number || 1);
+      head.appendChild(left);
+      const p = document.createElement("p");
+      p.textContent = ch.content || "";
+      div.appendChild(head);
+      div.appendChild(p);
+      body.appendChild(div);
+    });
+    const target = document.getElementById("viewer-target-chunk");
+    if (target) target.scrollIntoView({ block: "center" });
+  } catch (err) {
+    body.innerHTML = `<div class="empty-state"><p>Erro: ${escapeHtml(err.message)}</p></div>`;
+  }
+}
+
+function closeDocViewer() {
+  const viewer = document.getElementById("doc-viewer");
+  viewer.classList.add("hidden");
+  viewer.closest(".chat-column").classList.remove("viewing-doc");
 }
 
 function copyFinalDecision() {
@@ -574,7 +829,7 @@ function copyFinalDecision() {
   const btn = document.getElementById("btn-copy-decision");
   const text = textarea.value.trim();
   if (!text) {
-    alert("Nenhuma decisão no quadro para copiar.");
+    toast("Nenhuma decisão no quadro para copiar.", "toast-error");
     return;
   }
   const done = () => {
@@ -598,7 +853,112 @@ function copyFinalDecision() {
   }
 }
 
-// --- Upload por categoria ---
+// --- Upload por categoria (arquivo real ou texto colado) ---
+let pendingUploadFile = null;
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = () => reject(new Error("Falha ao ler o arquivo"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function prefillUploadFromFilename(filename) {
+  const base = filename.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  const friendly = document.getElementById("up-friendly-name");
+  const code = document.getElementById("up-code");
+  if (friendly && !friendly.value) friendly.value = base;
+  if (code && !code.value) code.value = base.toUpperCase().replace(/ /g, "_");
+  const label = document.getElementById("upload-dropzone-label");
+  const zone = document.getElementById("upload-dropzone");
+  if (label) label.textContent = "Arquivo: " + filename;
+  if (zone) zone.classList.add("has-file");
+}
+
+function initUploadFlow() {
+  const showBtn = document.getElementById("btn-show-upload");
+  const panel = document.getElementById("upload-panel");
+  if (showBtn && panel) {
+    showBtn.addEventListener("click", () => {
+      panel.classList.toggle("hidden");
+      showBtn.textContent = panel.classList.contains("hidden") ? "Anexar documento" : "Fechar anexo";
+    });
+  }
+  const input = document.getElementById("up-file-input");
+  const zone = document.getElementById("upload-dropzone");
+  if (zone && input) {
+    zone.addEventListener("click", () => input.click());
+    zone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); }
+    });
+    input.addEventListener("change", () => {
+      if (input.files && input.files[0]) {
+        pendingUploadFile = input.files[0];
+        prefillUploadFromFilename(pendingUploadFile.name);
+        toggleUploadFieldsForFile(pendingUploadFile.name);
+      }
+    });
+  }
+  initGlobalDropzone();
+}
+
+function openDocsUploadWithFile(file) {
+  document.querySelector('.nav-tab[data-tab="docs-view"]').click();
+  const panel = document.getElementById("upload-panel");
+  const showBtn = document.getElementById("btn-show-upload");
+  if (panel && panel.classList.contains("hidden") && showBtn) showBtn.click();
+  pendingUploadFile = file;
+  prefillUploadFromFilename(file.name);
+  toggleUploadFieldsForFile(file.name);
+  document.getElementById("up-friendly-name").focus();
+  toast("Arquivo pronto para anexar: " + file.name, "toast-success");
+}
+
+// PDF anexado: esconde o texto integral, mostra observações + palavras-chave.
+function toggleUploadFieldsForFile(filename) {
+  const isPdf = /\.pdf$/i.test(filename || "");
+  const contentGroup = document.getElementById("up-content-group");
+  const notesGroup = document.getElementById("up-notes-group");
+  if (contentGroup) contentGroup.classList.toggle("hidden", isPdf);
+  if (notesGroup) notesGroup.classList.toggle("hidden", !isPdf);
+}
+
+function initGlobalDropzone() {
+  const overlay = document.getElementById("drop-overlay");
+  if (!overlay) return;
+  let depth = 0;
+  document.addEventListener("dragenter", (e) => {
+    if (!e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
+    e.preventDefault();
+    depth += 1;
+    overlay.classList.remove("hidden");
+    overlay.setAttribute("aria-hidden", "false");
+  });
+  document.addEventListener("dragover", (e) => {
+    if (!overlay.classList.contains("hidden")) e.preventDefault();
+  });
+  document.addEventListener("dragleave", (e) => {
+    if (overlay.classList.contains("hidden")) return;
+    e.preventDefault();
+    depth = Math.max(0, depth - 1);
+    if (depth === 0) {
+      overlay.classList.add("hidden");
+      overlay.setAttribute("aria-hidden", "true");
+    }
+  });
+  document.addEventListener("drop", (e) => {
+    if (overlay.classList.contains("hidden")) return;
+    e.preventDefault();
+    depth = 0;
+    overlay.classList.add("hidden");
+    overlay.setAttribute("aria-hidden", "true");
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) openDocsUploadWithFile(file);
+  });
+}
+
 async function handleUploadCategory() {
   const friendlyName = document.getElementById("up-friendly-name").value.trim();
   const code = document.getElementById("up-code").value.trim();
@@ -611,61 +971,123 @@ async function handleUploadCategory() {
   const progressFill = document.getElementById("progress-bar-fill");
   const statusBox = document.getElementById("upload-status-box");
 
-  if (!friendlyName || !content) {
-    alert("Informe ao menos a categoria e o conteúdo do documento.");
+  if (!friendlyName || (!content && !pendingUploadFile)) {
+    toast("Informe a categoria e anexe o arquivo ou cole o conteúdo.", "toast-error");
     return;
   }
 
   progressBox.classList.remove("hidden");
   statusBox.classList.add("hidden");
 
-  progressFill.style.width = "25%";
-  progressText.textContent = "1/4 · Lendo formatação…";
+  // Progresso honesto: o servidor processa em uma etapa só, então a barra é
+  // indeterminada com cronômetro real em vez de etapas simuladas.
+  progressFill.classList.add("indeterminate");
+  progressFill.style.width = "";
+  const startedAt = Date.now();
+  progressText.textContent = "Processando… (0s)";
+  const timer = setInterval(() => {
+    progressText.textContent =
+      `Processando… (${Math.floor((Date.now() - startedAt) / 1000)}s)`;
+  }, 500);
 
-  setTimeout(async () => {
-    progressFill.style.width = "50%";
-    progressText.textContent = "2/4 · Verificando versão anterior da categoria…";
-
-    try {
+  try {
+      const payload = {
+        friendly_name: friendlyName,
+        code: code || friendlyName.toUpperCase().replace(/ /g, "_"),
+        version_label: versionLabel || "v1 · Vigente",
+        effective_date: effDate
+      };
+      if (pendingUploadFile) {
+        payload.filename = pendingUploadFile.name;
+        payload.content_b64 = await fileToBase64(pendingUploadFile);
+        const notesEl = document.getElementById("up-notes");
+        const kwEl = document.getElementById("up-keywords");
+        if (notesEl && notesEl.value.trim()) payload.notes = notesEl.value.trim();
+        if (kwEl && kwEl.value.trim()) payload.keywords = kwEl.value.trim();
+      } else {
+        payload.content = content;
+      }
       const res = await apiFetch("/api/upload-category", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          friendly_name: friendlyName,
-          code: code || friendlyName.toUpperCase().replace(/ /g, "_"),
-          version_label: versionLabel || "v1 · Vigente",
-          effective_date: effDate,
-          content: content
-        })
+        body: JSON.stringify(payload)
       });
 
       progressFill.style.width = "85%";
       progressText.textContent = "3/4 · Indexando trechos…";
 
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Falha na ingestão");
+      clearInterval(timer);
 
-      setTimeout(() => {
-        progressFill.style.width = "100%";
-        progressText.textContent = "4/4 · Concluído";
+      progressFill.classList.remove("indeterminate");
+      progressFill.style.width = "100%";
+      progressText.textContent =
+        `Concluído em ${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
 
-        let msg = `${data.message} (${data.total_chunks} trechos indexados).`;
-        if (data.purged) {
-          msg += ` Versão anterior (${data.purged.old_version_label}) removida.`;
-        }
+      let msg = `${data.message} (${data.total_chunks} trechos indexados).`;
+      if (data.purged) {
+        msg += ` Versão anterior (${data.purged.old_version_label}) removida.`;
+      }
 
-        statusBox.className = "status-result";
-        statusBox.textContent = msg;
-        statusBox.classList.remove("hidden");
-        loadCatalog();
-      }, 300);
+      statusBox.className = "status-result";
+      statusBox.textContent = msg;
+      statusBox.classList.remove("hidden");
+      pendingUploadFile = null;
+      const fileInput = document.getElementById("up-file-input");
+      if (fileInput) fileInput.value = "";
+      const zone = document.getElementById("upload-dropzone");
+      if (zone) zone.classList.remove("has-file");
+      const zoneLabel = document.getElementById("upload-dropzone-label");
+      if (zoneLabel) zoneLabel.textContent = "Clique para escolher (.txt, .pdf, .docx, .xlsx, .zip…) ou arraste o arquivo para qualquer lugar do app";
+      loadCatalog();
 
     } catch (err) {
+      clearInterval(timer);
+      progressFill.classList.remove("indeterminate");
       progressText.textContent = "Erro na ingestão";
       statusBox.className = "status-result text-danger";
       statusBox.textContent = "Erro: " + err.message;
       statusBox.classList.remove("hidden");
     }
-  }, 350);
+}
+
+// --- Auditoria (somente leitura) ---
+async function loadAudit() {
+  const tbody = document.getElementById("audit-table-body");
+  if (!tbody) return;
+  try {
+    const res = await apiFetch("/api/audit?limit=100");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Falha ao carregar");
+    const logs = data.logs || [];
+    if (!logs.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center">Nenhuma consulta registrada.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = "";
+    logs.forEach(l => {
+      const tr = document.createElement("tr");
+      const date = document.createElement("td");
+      try {
+        date.textContent = new Date(l.timestamp).toLocaleString([], {
+          day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+        });
+      } catch (e) { date.textContent = l.timestamp || ""; }
+      const q = document.createElement("td");
+      q.textContent = l.query || "";
+      const conf = document.createElement("td");
+      conf.textContent = l.confidence != null ? Math.round(l.confidence * 100) + "%" : "—";
+      const grounded = document.createElement("td");
+      grounded.textContent = l.is_grounded ? "Sim" : "Não";
+      const time = document.createElement("td");
+      time.textContent = l.processing_time_ms != null ? Math.round(l.processing_time_ms) + "ms" : "—";
+      tr.append(date, q, conf, grounded, time);
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">Erro: ${escapeHtml(err.message)}</td></tr>`;
+  }
 }
 
 // --- Biblioteca (Documentos) ---
@@ -691,7 +1113,7 @@ async function loadCatalog() {
     });
 
     if (!docs.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="text-center">Nenhum documento. Use “Carregar amostras”.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="text-center">Nenhum documento. Use “Carregar amostras”.</td></tr>`;
       return;
     }
 
@@ -718,49 +1140,256 @@ async function loadCatalog() {
         }
         tr.appendChild(td);
       });
+      const actions = document.createElement("td");
+      const viewBtn = document.createElement("button");
+      viewBtn.type = "button";
+      viewBtn.className = "link-btn";
+      viewBtn.textContent = "Ver";
+      viewBtn.title = "Visualizar documento";
+      viewBtn.addEventListener("click", () => { goToTab("search-view"); openDocViewer(d.code, null); });
+      const replaceBtn = document.createElement("button");
+      replaceBtn.type = "button";
+      replaceBtn.className = "link-btn";
+      replaceBtn.textContent = "Substituir";
+      replaceBtn.title = "Anexar nova versão desta categoria";
+      replaceBtn.addEventListener("click", () => replaceDocument(d.friendly_name, d.code));
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "link-btn link-btn-danger";
+      delBtn.textContent = "Excluir";
+      delBtn.title = "Excluir documento e trechos";
+      delBtn.addEventListener("click", () => deleteDocument(d.doc_id, d.friendly_name));
+      actions.appendChild(viewBtn);
+      actions.appendChild(replaceBtn);
+      actions.appendChild(delBtn);
+      tr.appendChild(actions);
       tbody.appendChild(tr);
     });
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Erro: ${escapeHtml(err.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Erro: ${escapeHtml(err.message)}</td></tr>`;
   }
 }
 
-// --- Glossário operacional ---
-async function loadGlossary() {
-  const container = document.getElementById("glossary-container");
+async function deleteDocument(docId, friendlyName) {
+  if (!await confirmDialog(`Excluir "${friendlyName}" e todos os seus trechos?`, "Excluir")) return;
   try {
-    const res = await apiFetch("/api/glossary");
+    const res = await apiFetch("/api/delete-document", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ doc_id: docId })
+    });
     const data = await res.json();
-    const glossary = data.glossary || {};
+    if (!res.ok) throw new Error(data.error || "Falha ao excluir");
+    toast("Documento excluído.", "toast-success");
+    loadCatalog();
+  } catch (err) {
+    toast("Erro ao excluir: " + err.message, "toast-error");
+  }
+}
 
-    container.innerHTML = "";
+function replaceDocument(friendlyName, code) {
+  const panel = document.getElementById("upload-panel");
+  const showBtn = document.getElementById("btn-show-upload");
+  if (panel && panel.classList.contains("hidden") && showBtn) showBtn.click();
+  document.getElementById("up-friendly-name").value = friendlyName || "";
+  document.getElementById("up-code").value = code || "";
+  document.getElementById("up-friendly-name").focus();
+}
+
+// --- Listas editáveis (POO: pai genérico, filhos herdam) ---
+class EntityList {
+  constructor(containerId) {
+    this.container = document.getElementById(containerId);
+  }
+  clear() { if (this.container) this.container.innerHTML = ""; }
+  error(message) {
+    if (!this.container) return;
+    this.container.innerHTML = `<div class="empty-state"><p>${escapeHtml(message)}</p></div>`;
+  }
+  async post(path, body) {
+    const res = await apiFetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Falha na operação");
+    return data;
+  }
+}
+
+class GlossaryList extends EntityList {
+  constructor() {
+    super("glossary-container");
+  }
+  render(glossary) {
+    this.clear();
     Object.entries(glossary).forEach(([term, def]) => {
       const card = document.createElement("div");
       card.className = "glossary-card";
+      card.dataset.term = term;
       const termEl = document.createElement("div");
       termEl.className = "glossary-term";
       termEl.textContent = term;
       const defEl = document.createElement("div");
       defEl.className = "glossary-def";
       defEl.textContent = def;
+      const actions = document.createElement("div");
+      actions.className = "glossary-card-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "link-btn";
+      edit.textContent = "Renomear / alterar";
+      edit.addEventListener("click", () => this.startEdit(card, term, def));
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "link-btn link-btn-danger";
+      del.textContent = "Excluir";
+      del.addEventListener("click", () => this.remove(term));
+      actions.appendChild(edit);
+      actions.appendChild(del);
       card.appendChild(termEl);
       card.appendChild(defEl);
-      container.appendChild(card);
+      card.appendChild(actions);
+      this.container.appendChild(card);
     });
-  } catch (err) {
-    container.innerHTML = `<div class="empty-state"><p>Erro ao carregar glossário.</p></div>`;
   }
+  startEdit(card, term, def) {
+    card.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "glossary-edit";
+    const termInput = document.createElement("input");
+    termInput.value = term;
+    termInput.setAttribute("aria-label", "Sigla");
+    termInput.maxLength = 40;
+    const defInput = document.createElement("input");
+    defInput.value = def;
+    defInput.setAttribute("aria-label", "Definição");
+    defInput.maxLength = 500;
+    const actions = document.createElement("div");
+    actions.className = "glossary-card-actions";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "link-btn";
+    save.textContent = "Salvar";
+    save.addEventListener("click", () => this.save(term, termInput.value, defInput.value));
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "link-btn";
+    cancel.textContent = "Cancelar";
+    cancel.addEventListener("click", loadGlossary);
+    actions.appendChild(save);
+    actions.appendChild(cancel);
+    wrap.appendChild(termInput);
+    wrap.appendChild(defInput);
+    wrap.appendChild(actions);
+    card.appendChild(wrap);
+    termInput.focus();
+  }
+  async save(term, newTerm, definition) {
+    try {
+      await this.post("/api/glossary/update", { term, new_term: newTerm, definition });
+      toast("Sigla atualizada.", "toast-success");
+      loadGlossary();
+    } catch (err) {
+      toast("Erro ao atualizar: " + err.message, "toast-error");
+    }
+  }
+  async remove(term) {
+    if (!await confirmDialog(`Excluir a sigla "${term}"?`, "Excluir")) return;
+    try {
+      await this.post("/api/glossary/delete", { term });
+      toast("Sigla excluída.", "toast-success");
+      loadGlossary();
+    } catch (err) {
+      toast("Erro ao excluir: " + err.message, "toast-error");
+    }
+  }
+}
+
+const glossaryList = new GlossaryList();
+
+// --- Glossário operacional ---
+async function loadGlossary() {
+  try {
+    const res = await apiFetch("/api/glossary");
+    const data = await res.json();
+    glossaryList.render(data.glossary || {});
+  } catch (err) {
+    glossaryList.error("Erro ao carregar glossário.");
+  }
+}
+
+function initGlossaryCrud() {
+  const btn = document.getElementById("btn-add-term");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const termInput = document.getElementById("gl-term");
+    const defInput = document.getElementById("gl-def");
+    const term = termInput.value.trim();
+    const def = defInput.value.trim();
+    if (!term || !def) {
+      toast("Informe a sigla e a definição.", "toast-error");
+      return;
+    }
+    try {
+      await glossaryList.post("/api/glossary/add", { term, definition: def });
+      termInput.value = "";
+      defInput.value = "";
+      toast("Sigla adicionada.", "toast-success");
+      loadGlossary();
+    } catch (err) {
+      toast("Erro ao adicionar: " + err.message, "toast-error");
+    }
+  });
+  const pruneBtn = document.getElementById("btn-prune-sessions");
+  if (pruneBtn) {
+    pruneBtn.addEventListener("click", async () => {
+      try {
+        const data = await glossaryList.post("/api/prune-sessions", {});
+        const box = document.getElementById("prune-status-box");
+        box.className = "status-result";
+        box.textContent = data.removed
+          ? `${data.removed} conversa(s) vazia(s) removida(s).`
+          : "Nenhuma conversa vazia encontrada.";
+        box.classList.remove("hidden");
+        loadSessionsList();
+      } catch (err) {
+        toast("Erro na limpeza: " + err.message, "toast-error");
+      }
+    });
+  }
+}
+
+// --- Configurações: IA local editável ---
+function initSettingsIa() {
+  let def = false;
+  try { def = localStorage.getItem("atlas-llm-default") === "on"; } catch (e) { /* ignore */ }
+  const opt = document.getElementById("opt-llm-default");
+  if (opt) {
+    opt.checked = def;
+    opt.addEventListener("change", () => {
+      try { localStorage.setItem("atlas-llm-default", opt.checked ? "on" : "off"); } catch (e) { /* ignore */ }
+      const toggle = document.getElementById("toggle-deep-reasoning");
+      if (toggle && !toggle.disabled) {
+        toggle.checked = opt.checked;
+        toggle.dispatchEvent(new Event("change"));
+      }
+    });
+  }
+  const toggle = document.getElementById("toggle-deep-reasoning");
+  if (toggle && def) toggle.checked = true;
 }
 
 // --- Amostras ---
 async function handleLoadSamples() {
   try {
     await apiFetch("/api/load-samples", { method: "POST" });
-    alert("Documentos de demonstração carregados.");
+    toast("Documentos de demonstração carregados.", "toast-success");
     loadCatalog();
-    startNewChatSession();
+    startLocalChat();
   } catch (err) {
-    alert("Erro ao carregar amostras: " + err.message);
+    toast("Erro ao carregar amostras: " + err.message, "toast-error");
   }
 }
 
