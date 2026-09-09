@@ -30,6 +30,22 @@ class SingleInstance:
             self.handle = None
 
 
+def focus_existing_window() -> bool:
+    """Traz a janela do Atlas já aberta para frente (2ª instância)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, "Atlas")
+        if not hwnd:
+            return False
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except Exception:
+        return False
+
+
 def show_error(message, title="Atlas"):
     if sys.platform == "win32":
         ctypes.windll.user32.MessageBoxW(None, str(message), title, 0x10)
@@ -83,6 +99,8 @@ def main(argv=None):
     configure_logging()
     instance = SingleInstance()
     if not instance.acquire():
+        if focus_existing_window():
+            return 0
         show_error("O Atlas já está em execução.", "Atlas")
         return 1
 
