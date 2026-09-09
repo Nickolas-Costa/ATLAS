@@ -84,6 +84,7 @@ function initTabs() {
       if (activePane) activePane.classList.add("active");
 
       if (target === "docs-view") loadCatalog();
+      if (target === "audit-view") loadAudit();
     });
   });
 }
@@ -276,6 +277,8 @@ function initEventListeners() {
   document.getElementById("btn-copy-decision").addEventListener("click", copyFinalDecision);
   const viewerBack = document.getElementById("btn-viewer-back");
   if (viewerBack) viewerBack.addEventListener("click", closeDocViewer);
+  const auditReload = document.getElementById("btn-reload-audit");
+  if (auditReload) auditReload.addEventListener("click", loadAudit);
   const modelsBtn = document.getElementById("btn-open-models");
   if (modelsBtn) {
     modelsBtn.addEventListener("click", async () => {
@@ -976,14 +979,18 @@ async function handleUploadCategory() {
   progressBox.classList.remove("hidden");
   statusBox.classList.add("hidden");
 
-  progressFill.style.width = "25%";
-  progressText.textContent = "1/4 · Lendo formatação…";
+  // Progresso honesto: o servidor processa em uma etapa só, então a barra é
+  // indeterminada com cronômetro real em vez de etapas simuladas.
+  progressFill.classList.add("indeterminate");
+  progressFill.style.width = "";
+  const startedAt = Date.now();
+  progressText.textContent = "Processando… (0s)";
+  const timer = setInterval(() => {
+    progressText.textContent =
+      `Processando… (${Math.floor((Date.now() - startedAt) / 1000)}s)`;
+  }, 500);
 
-  setTimeout(async () => {
-    progressFill.style.width = "50%";
-    progressText.textContent = "2/4 · Verificando versão anterior da categoria…";
-
-    try {
+  try {
       const payload = {
         friendly_name: friendlyName,
         code: code || friendlyName.toUpperCase().replace(/ /g, "_"),
@@ -1011,36 +1018,76 @@ async function handleUploadCategory() {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Falha na ingestão");
+      clearInterval(timer);
 
-      setTimeout(() => {
-        progressFill.style.width = "100%";
-        progressText.textContent = "4/4 · Concluído";
+      progressFill.classList.remove("indeterminate");
+      progressFill.style.width = "100%";
+      progressText.textContent =
+        `Concluído em ${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
 
-        let msg = `${data.message} (${data.total_chunks} trechos indexados).`;
-        if (data.purged) {
-          msg += ` Versão anterior (${data.purged.old_version_label}) removida.`;
-        }
+      let msg = `${data.message} (${data.total_chunks} trechos indexados).`;
+      if (data.purged) {
+        msg += ` Versão anterior (${data.purged.old_version_label}) removida.`;
+      }
 
-        statusBox.className = "status-result";
-        statusBox.textContent = msg;
-        statusBox.classList.remove("hidden");
-        pendingUploadFile = null;
-        const fileInput = document.getElementById("up-file-input");
-        if (fileInput) fileInput.value = "";
-        const zone = document.getElementById("upload-dropzone");
-        if (zone) zone.classList.remove("has-file");
-        const zoneLabel = document.getElementById("upload-dropzone-label");
-        if (zoneLabel) zoneLabel.textContent = "Clique para escolher (.txt, .pdf, .docx, .xlsx, .zip…) ou arraste o arquivo para qualquer lugar do app";
-        loadCatalog();
-      }, 300);
+      statusBox.className = "status-result";
+      statusBox.textContent = msg;
+      statusBox.classList.remove("hidden");
+      pendingUploadFile = null;
+      const fileInput = document.getElementById("up-file-input");
+      if (fileInput) fileInput.value = "";
+      const zone = document.getElementById("upload-dropzone");
+      if (zone) zone.classList.remove("has-file");
+      const zoneLabel = document.getElementById("upload-dropzone-label");
+      if (zoneLabel) zoneLabel.textContent = "Clique para escolher (.txt, .pdf, .docx, .xlsx, .zip…) ou arraste o arquivo para qualquer lugar do app";
+      loadCatalog();
 
     } catch (err) {
+      clearInterval(timer);
+      progressFill.classList.remove("indeterminate");
       progressText.textContent = "Erro na ingestão";
       statusBox.className = "status-result text-danger";
       statusBox.textContent = "Erro: " + err.message;
       statusBox.classList.remove("hidden");
     }
-  }, 350);
+}
+
+// --- Auditoria (somente leitura) ---
+async function loadAudit() {
+  const tbody = document.getElementById("audit-table-body");
+  if (!tbody) return;
+  try {
+    const res = await apiFetch("/api/audit?limit=100");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Falha ao carregar");
+    const logs = data.logs || [];
+    if (!logs.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center">Nenhuma consulta registrada.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = "";
+    logs.forEach(l => {
+      const tr = document.createElement("tr");
+      const date = document.createElement("td");
+      try {
+        date.textContent = new Date(l.timestamp).toLocaleString([], {
+          day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+        });
+      } catch (e) { date.textContent = l.timestamp || ""; }
+      const q = document.createElement("td");
+      q.textContent = l.query || "";
+      const conf = document.createElement("td");
+      conf.textContent = l.confidence != null ? Math.round(l.confidence * 100) + "%" : "—";
+      const grounded = document.createElement("td");
+      grounded.textContent = l.is_grounded ? "Sim" : "Não";
+      const time = document.createElement("td");
+      time.textContent = l.processing_time_ms != null ? Math.round(l.processing_time_ms) + "ms" : "—";
+      tr.append(date, q, conf, grounded, time);
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">Erro: ${escapeHtml(err.message)}</td></tr>`;
+  }
 }
 
 // --- Biblioteca (Documentos) ---

@@ -611,6 +611,14 @@ body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
 .progress-label { font-size: 12px; font-weight: 500; margin-bottom: 6px; }
 .progress-bar-track { width: 100%; height: 8px; background: var(--surface-3); border-radius: var(--radius-full); overflow: hidden; }
 .progress-bar-fill { width: 0%; height: 100%; background: var(--brand); transition: width var(--motion-ui) ease; }
+.progress-bar-fill.indeterminate {
+  width: 40% !important;
+  animation: atlas-slide 1.1s ease-in-out infinite alternate;
+}
+@keyframes atlas-slide {
+  from { margin-left: 0; }
+  to { margin-left: 60%; }
+}
 .status-result { margin-top: var(--space-3); font-size: 13px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border-subtle); }
 .hidden { display: none !important; }
 
