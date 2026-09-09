@@ -158,22 +158,17 @@
               </div>
 
               <div class="chat-input-wrapper">
-                <div class="input-toolbar">
-                  <div class="input-toolbar-group">
-                    <label class="toolbar-label" for="filter-doc-select">Biblioteca</label>
-                    <select id="filter-doc-select" class="select-filter">
-                      <option value="">Todas as categorias vigentes</option>
-                    </select>
-                  </div>
-                  <div class="input-toolbar-group">
-                    <span class="toolbar-label" id="llm-label">Resposta</span>
-                    <label class="switch" aria-labelledby="llm-label">
-                      <input type="checkbox" id="toggle-deep-reasoning" aria-describedby="llm-status">
-                      <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-                      <span class="switch-text">IA local</span>
-                    </label>
-                    <span class="llm-status" id="llm-status" role="status">Modo extrativo rápido</span>
-                  </div>
+                <div class="input-toolbar input-toolbar-single">
+                  <select id="filter-doc-select" class="select-filter select-compact" title="Filtrar por biblioteca" aria-label="Filtrar por biblioteca">
+                    <option value="">Todas as categorias vigentes</option>
+                  </select>
+                  <span class="topbar-divider" aria-hidden="true"></span>
+                  <label class="switch switch-compact" title="Desmarcado: resposta extrativa rápida. Marcado: raciocínio com modelo local.">
+                    <input type="checkbox" id="toggle-deep-reasoning" aria-describedby="llm-status">
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                    <span class="switch-text">IA local</span>
+                  </label>
+                  <span class="llm-status" id="llm-status" role="status">Modo extrativo rápido</span>
                 </div>
                 <div class="input-box">
                   <label class="visually-hidden" for="user-input">Sua pergunta</label>

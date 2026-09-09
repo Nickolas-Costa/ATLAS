@@ -324,7 +324,20 @@ body {
   background: var(--surface-2); border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md); padding: var(--space-2) var(--space-3);
 }
-.input-toolbar-group { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.input-toolbar-single {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  align-items: center;
+  padding: 6px var(--space-3);
+  gap: var(--space-3);
+}
+.select-compact {
+  font-size: 12px;
+  padding: 4px 8px;
+  max-width: 230px;
+  flex-shrink: 0;
+}
+.input-toolbar-single .llm-status { flex-shrink: 0; }
 .toolbar-label { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
 .select-filter {
   background: var(--input-bg); border: 1px solid var(--border-default);
