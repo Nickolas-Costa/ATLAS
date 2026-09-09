@@ -94,7 +94,8 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
    %, versão, item, página e trecho. Sem resultado: “Nenhum documento aplicável”.
 
 ### Sidebar
-8. **Abas**: Buscar, Documentos, Ferramentas, Configurações. **Nova consulta**,
+8. **Abas**: Buscar, Documentos, Ferramentas, Configurações, **Auditoria**.
+   Nova consulta, sugestões e resultados levam para a Buscar. **Nova consulta**,
    sugestões e resultados de busca **levam para a Buscar** se você estiver
    em outra aba.
 8b. **Recolher sidebar** (seta no topo): vira trilho de ícones (tudo segue
@@ -134,6 +135,10 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
     abre o Explorer direto nela (é só soltar o `.gguf` lá e reiniciar).
 19. **Manutenção local** (veio de Ferramentas): **Excluir conversas vazias**.
 20. **Privacidade e processamento**: modo, rede e versão (sem itens decorativos).
+
+### Aba Auditoria
+21. Tabela somente leitura (data, pergunta, confiança, fundamentada, tempo).
+    Anônimo não registra; botão **Atualizar** recarrega.
 
 ## 3. Massa de teste pronta (copiar e colar no upload)
 

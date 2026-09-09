@@ -35,6 +35,7 @@ Documentacao complementar: [produto](docs/PRODUCT.md),
    **Ver**, **Substituir** e **Excluir** cada documento.
 5. Tema e Anônimo ficam no **topbar**, à direita da busca. A sidebar recolhe
    pela seta no topo (vira trilho de ícones).
+6. A aba **Auditoria** mostra as consultas registradas (anônimas não registram).
 
 Na primeira abertura, os documentos de demonstração são indexados
 automaticamente. Seus dados ficam em `%LOCALAPPDATA%\Atlas` e sobrevivem
