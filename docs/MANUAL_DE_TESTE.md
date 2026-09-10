@@ -7,7 +7,7 @@ os mesmos fluxos.
 ## 1. Testes automatizados (rápido)
 
 ```powershell
-# Todos os 18 testes (RAG + servidor + fluxos + contrato UI)
+# Todos os 29 testes (RAG + servidor + fluxos + contrato UI + sintaxe JS)
 python -m unittest discover -s tests -v
 
 # Só a jornada completa do usuário

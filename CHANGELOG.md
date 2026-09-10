@@ -10,7 +10,7 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
-## [Unreleased] — UX overhaul (branch `feat/ux-overhaul`)
+## [0.3.0] — UX overhaul (branch `release/v0.2.0`)
 
 ### Added (rodada 2)
 - Visualizador de documento dentro do chat (volta p/ chat; citação rola até o trecho).
