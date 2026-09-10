@@ -191,6 +191,33 @@ class AtlasAssistant:
     def match_profession(self, description: str, top_k: int = 3) -> List[Dict[str, Any]]:
         return self.professions.match(description, top_k)
 
+    def normalize_matricula(self, text: str) -> Dict[str, Any]:
+        from core.texttools import normalize_matricula
+
+        return normalize_matricula(text).to_dict()
+
+    def organize_matricula(self, text: str) -> Dict[str, Any]:
+        """Reordena com IA local sem remover informação (com verificação)."""
+        from core.texttools import normalize_matricula, preservation_check
+
+        base = normalize_matricula(text)
+        model = getattr(self.llm_engine, "_llama_model", None)
+        if model is None:
+            raise ValueError("Modelo local ausente — organize exige IA instalada")
+        prompt = (
+            "Reescreva o texto abaixo em ordem lógica (identificação, números, "
+            "datas, demais dados), SEM remover, alterar ou inventar nenhuma "
+            "informação. Responda SOMENTE com o texto reorganizado.\n\n"
+            f"Texto:\n{base.normalized}"
+        )
+        try:
+            output = model(prompt, max_tokens=400, temperature=0.0)
+            organized = output["choices"][0]["text"].strip()
+        except Exception as exc:
+            raise ValueError(f"Falha na organização: {exc}") from exc
+        check = preservation_check(base.normalized, organized)
+        return {"organized": organized, "verification": check}
+
 
 # Alias legado (rebrand CAIXA RAG -> Atlas). Não usar em código novo.
 CaixaRAGAssistant = AtlasAssistant

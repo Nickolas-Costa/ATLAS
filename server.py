@@ -280,6 +280,10 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 str(payload.get("description", "")), payload.get("top_k", 3)
             )
             self._json({"suggestions": suggestions})
+        elif path == "/api/tools/normalize-matricula":
+            self._json(self.assistant.normalize_matricula(str(payload.get("text", ""))))
+        elif path == "/api/tools/organize-matricula":
+            self._json(self.assistant.organize_matricula(str(payload.get("text", ""))))
         elif path == "/api/upload-category":
             self._upload_category(payload)
         elif path == "/api/load-samples":
