@@ -23,7 +23,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import config
-from core.crud import GlossaryManager
+from core.crud import GlossaryManager, ProfessionsManager
 from core.database import DatabaseManager
 from core.vector_store import LocalVectorStore
 from rag.assistant import AtlasAssistant
@@ -71,6 +71,7 @@ class AtlasFlowTests(unittest.TestCase):
         assistant.retriever = HybridRetriever(assistant.db, assistant.vector_store)
         assistant.llm_engine = LocalLLMEngine()
         assistant.glossary = GlossaryManager(assistant.db)
+        assistant.professions = ProfessionsManager(assistant.db)
         self.server = create_server(assistant, self.token, 0)
         self.port = self.server.server_port
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -382,6 +383,59 @@ class AtlasFlowTests(unittest.TestCase):
         self.assertEqual(data["status"], "opened")
         self.assertTrue(opener.called)
         self.assertIn("models", data["path"])
+
+    def test_seletor_de_profissoes(self):
+        # Lista começa vazia; sugerir sem lista rejeita.
+        _, empty = self.api("GET", "/api/professions")
+        self.assertEqual(empty["professions"], [])
+        status, _ = self.api("POST", "/api/professions/match", {"description": "x"})
+        self.assertEqual(status, 400)
+        # Adicionar formal + informal.
+        status, formal = self.api(
+            "POST", "/api/professions/add",
+            {"name": "Pedreiro de teste", "category": "informal",
+             "keywords": "alvenaria construção casas"},
+        )
+        self.assertEqual(status, 200)
+        status, other = self.api(
+            "POST", "/api/professions/add",
+            {"name": "Contador de teste", "category": "formal",
+             "keywords": "contabilidade impostos"},
+        )
+        self.assertEqual(status, 200)
+        # Categoria inválida e duplicada rejeitam.
+        status, _ = self.api(
+            "POST", "/api/professions/add",
+            {"name": "Outro", "category": "alien"},
+        )
+        self.assertEqual(status, 400)
+        status, _ = self.api(
+            "POST", "/api/professions/add",
+            {"name": "Pedreiro de teste", "category": "informal"},
+        )
+        self.assertEqual(status, 400)
+        # Sugestão acerta a mais próxima.
+        status, match = self.api(
+            "POST", "/api/professions/match",
+            {"description": "trabalha com alvenaria e construção de casas"},
+        )
+        self.assertEqual(status, 200)
+        top = match["suggestions"][0]
+        self.assertEqual(top["name"], "Pedreiro de teste")
+        self.assertGreater(top["score"], 0)
+        # Renomear + excluir.
+        status, _ = self.api(
+            "POST", "/api/professions/update",
+            {"prof_id": formal["prof_id"], "name": "Pedreiro de teste",
+             "keywords": "alvenaria"},
+        )
+        self.assertEqual(status, 200)
+        status, _ = self.api(
+            "POST", "/api/professions/delete", {"prof_id": other["prof_id"]}
+        )
+        self.assertEqual(status, 200)
+        _, final = self.api("GET", "/api/professions")
+        self.assertEqual(len(final["professions"]), 1)
 
     def test_sessoes_vazias_sao_podadas(self):
         status, session = self.api("POST", "/api/new-session", {"title": "Vazia"})
