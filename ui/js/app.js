@@ -22,6 +22,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ["upload", initUploadFlow],
     ["glossary", initGlossaryCrud],
     ["professions", initProfessions],
+    ["matricula", initMatricula],
     ["settings-ia", initSettingsIa],
   ];
   bootSteps.forEach(([name, fn]) => {
@@ -1411,6 +1412,78 @@ class ProfessionsList extends EntityList {
 }
 
 const professionsList = new ProfessionsList();
+
+async function postTool(path, body) {
+  const res = await apiFetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Falha na ferramenta");
+  return data;
+}
+
+function initMatricula() {
+  const cleanBtn = document.getElementById("btn-mat-clean");
+  const orgBtn = document.getElementById("btn-mat-organize");
+  const copyBtn = document.getElementById("btn-mat-copy");
+  const box = document.getElementById("mat-result-box");
+  if (!cleanBtn || !orgBtn || !copyBtn) return;
+  const show = (html) => {
+    box.innerHTML = "";
+    const div = document.createElement("div");
+    div.innerHTML = html;
+    box.appendChild(div);
+    box.classList.remove("hidden");
+  };
+  cleanBtn.addEventListener("click", async () => {
+    const text = document.getElementById("mat-input").value;
+    if (!text.trim()) {
+      toast("Cole o texto da matrícula primeiro.", "toast-error");
+      return;
+    }
+    try {
+      const data = await postTool("/api/tools/normalize-matricula", { text });
+      show(`<strong>${escapeHtml(data.normalized)}</strong>`
+        + (data.removed_count
+          ? `<br><span class="prof-result-why">Removidos ${data.removed_count}: ${escapeHtml(data.removed_chars.join(" "))}</span>`
+          : `<br><span class="prof-result-why">Nada a remover.</span>`));
+    } catch (err) {
+      toast("Erro ao limpar: " + err.message, "toast-error");
+    }
+  });
+  orgBtn.addEventListener("click", async () => {
+    const text = document.getElementById("mat-input").value;
+    if (!text.trim()) {
+      toast("Cole o texto da matrícula primeiro.", "toast-error");
+      return;
+    }
+    show("Reorganizando com IA local…");
+    try {
+      const data = await postTool("/api/tools/organize-matricula", { text });
+      const v = data.verification || {};
+      show(`<strong>${escapeHtml(data.organized)}</strong><br>`
+        + `<span class="prof-result-why">Verificação: `
+        + (v.preserved ? "nada perdido." : `ATENÇÃO: ${v.missing || "?"} caractere(s) a menos — confira.`)
+        + `</span>`);
+    } catch (err) {
+      show(`Erro: ${escapeHtml(err.message)}`);
+    }
+  });
+  copyBtn.addEventListener("click", () => {
+    const strong = box.querySelector("strong");
+    if (!strong) {
+      toast("Nada para copiar ainda.", "toast-error");
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(strong.textContent)
+        .then(() => toast("Copiado.", "toast-success"))
+        .catch(() => toast("Erro ao copiar.", "toast-error"));
+    }
+  });
+}
 
 async function loadProfessions() {
   try {

@@ -339,6 +339,20 @@
               <button class="btn btn-secondary btn-sm" id="btn-add-profession" type="button">Adicionar profissão</button>
               <div class="glossary-grid" id="prof-list"></div>
             </div>
+            <div class="panel">
+              <h3>Normalizador de matrícula</h3>
+              <p class="panel-desc">Cole o texto e limpe na hora (determinístico, sem IA) ou reorganize com IA sem perder informação.</p>
+              <div class="form-group">
+                <label for="mat-input">Texto da matrícula</label>
+                <textarea id="mat-input" rows="3" placeholder="Cole aqui o texto da matrícula…"></textarea>
+              </div>
+              <div class="settings-row">
+                <button class="btn btn-secondary btn-sm" id="btn-mat-clean" type="button">Limpar</button>
+                <button class="btn btn-secondary btn-sm" id="btn-mat-organize" type="button" title="Reordena com IA local sem remover nada">Organizar com IA</button>
+                <button class="btn btn-secondary btn-sm" id="btn-mat-copy" type="button">Copiar resultado</button>
+              </div>
+              <div id="mat-result-box" class="status-result hidden" role="status"></div>
+            </div>
           </div>
         </section>
 
