@@ -54,6 +54,7 @@ icon = next((candidate for candidate in icon_candidates if candidate and Path(ca
 datas = [
     (str(ROOT / "ui"), "ui"),
     (str(ROOT / "sample_data"), "sample_data"),
+    (str(ROOT / "seed_data"), "seed_data"),
     (str(ROOT / "VERSION"), "."),
 ]
 binaries = []

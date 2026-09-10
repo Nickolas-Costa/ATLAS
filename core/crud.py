@@ -126,12 +126,46 @@ class ProfessionsManager(BaseManager):
     def list(self) -> List[Dict[str, Any]]:
         return self.db.list_professions()
 
-    def add(self, name: str, category: Any = "formal", keywords: Any = "") -> Dict[str, Any]:
+    def ensure_seeded(self, seed_path) -> int:
+        """Popula a lista oficial uma única vez (nunca toca em lista editada)."""
+        import json
+        from pathlib import Path as _Path
+
+        if self.list():
+            return 0
+        seed_path = _Path(seed_path)
+        if not seed_path.is_file():
+            return 0
+        try:
+            data = json.loads(seed_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return 0
+        added = 0
+        for category in ("formal", "informal"):
+            for entry in data.get(category, []) or []:
+                try:
+                    self.add(
+                        entry.get("name", ""),
+                        category,
+                        keywords="",
+                        code=str(entry.get("code", "")),
+                        synonyms=", ".join(entry.get("synonyms", []) or []),
+                    )
+                    added += 1
+                except CrudError:
+                    continue
+        return added
+
+    def add(self, name: str, category: Any = "formal", keywords: Any = "",
+            code: Any = "", synonyms: Any = "") -> Dict[str, Any]:
         clean_name = self.clean_label(name, "Profissão", self.NAME_LIMIT)
         clean_cat = self._clean_category(category)
         clean_kw = self.clean_text(keywords, "Palavras-chave", 500) if str(keywords or "").strip() else ""
-        prof_id = self.db.add_profession(clean_name, clean_cat, clean_kw)
-        return {"prof_id": prof_id, "name": clean_name, "category": clean_cat, "keywords": clean_kw}
+        clean_code = re.sub(r"[^0-9]", "", str(code or ""))[:20]
+        clean_syn = self.clean_text(synonyms, "Sinônimos", 2000) if str(synonyms or "").strip() else ""
+        prof_id = self.db.add_profession(clean_name, clean_cat, clean_kw, clean_code, clean_syn)
+        return {"prof_id": prof_id, "name": clean_name, "category": clean_cat,
+                "keywords": clean_kw, "code": clean_code, "synonyms": clean_syn}
 
     def update(
         self,
@@ -139,6 +173,8 @@ class ProfessionsManager(BaseManager):
         name: Optional[str] = None,
         category: Optional[Any] = None,
         keywords: Optional[Any] = None,
+        code: Optional[Any] = None,
+        synonyms: Optional[Any] = None,
     ) -> Dict[str, Any]:
         try:
             pid = int(prof_id)
@@ -154,7 +190,16 @@ class ProfessionsManager(BaseManager):
             if keywords is not None
             else (current.get("keywords") or "")
         )
-        return self.db.update_profession(pid, clean_name, clean_cat, clean_kw)
+        clean_code = (
+            re.sub(r"[^0-9]", "", str(code))[:20]
+            if code is not None else (current.get("code") or "")
+        )
+        clean_syn = (
+            self.clean_text(synonyms, "Sinônimos", 2000)
+            if synonyms is not None
+            else (current.get("synonyms") or "")
+        )
+        return self.db.update_profession(pid, clean_name, clean_cat, clean_kw, clean_code, clean_syn)
 
     def delete(self, prof_id: Any) -> bool:
         try:
@@ -179,7 +224,7 @@ class ProfessionsManager(BaseManager):
         words = {w for w in re.findall(r"\w+", text.lower()) if len(w) > 2}
         scored = []
         for entry in entries:
-            hay = f"{entry['name']} {entry.get('keywords') or ''}"
+            hay = f"{entry['name']} {entry.get('keywords') or ''} {entry.get('synonyms') or ''}"
             sim = self._cosine(query_vec, self.embedder.embed_text(hay))
             hay_words = set(re.findall(r"\w+", hay.lower()))
             hits = sorted(words & hay_words)

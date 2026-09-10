@@ -260,6 +260,8 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 str(payload.get("name", "")),
                 str(payload.get("category", "formal")),
                 str(payload.get("keywords", "")),
+                str(payload.get("code", "")),
+                str(payload.get("synonyms", "")),
             )
             self._json({"status": "added", **prof})
         elif path == "/api/professions/update":
@@ -268,6 +270,8 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 str(payload.get("name", "")) or None,
                 str(payload.get("category", "")) or None,
                 str(payload.get("keywords", "")) if "keywords" in payload else None,
+                str(payload.get("code", "")) if "code" in payload else None,
+                str(payload.get("synonyms", "")) if "synonyms" in payload else None,
             )
             self._json({"status": "updated", **prof})
         elif path == "/api/professions/delete":

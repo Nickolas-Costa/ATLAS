@@ -109,6 +109,7 @@ def main(argv=None):
     try:
         config.migrate_legacy_data()
         assistant = AtlasAssistant()
+        assistant.professions.ensure_seeded(config.PROFESSIONS_SEED)
         preload_initial_samples(assistant)
         token = secrets.token_urlsafe(32)
         server = create_server(assistant, token, args.port)
