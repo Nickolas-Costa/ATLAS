@@ -437,6 +437,24 @@ class AtlasFlowTests(unittest.TestCase):
         _, final = self.api("GET", "/api/professions")
         self.assertEqual(len(final["professions"]), 1)
 
+    def test_normalizador_de_matricula(self):
+        status, data = self.api(
+            "POST", "/api/tools/normalize-matricula", {"text": "  abc-123!@# xyz  "}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(data["normalized"], "ABC-123 XYZ")
+        self.assertIn("!", data["removed_chars"])
+        self.assertGreater(data["removed_count"], 0)
+        status, _ = self.api("POST", "/api/tools/normalize-matricula", {"text": "!!!"})
+        self.assertEqual(status, 400)
+
+    def test_organize_matricula_sem_modelo(self):
+        status, data = self.api(
+            "POST", "/api/tools/organize-matricula", {"text": "matricula 123"}
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("Modelo local ausente", data)
+
     def test_sessoes_vazias_sao_podadas(self):
         status, session = self.api("POST", "/api/new-session", {"title": "Vazia"})
         self.assertEqual(status, 200)

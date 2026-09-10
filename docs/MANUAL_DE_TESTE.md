@@ -127,6 +127,9 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
     mostra top-3 com confiança, categoria e motivo + **Copiar nome**.
     Gerencie a lista (formal/informal) com adicionar/renomear/excluir.
     Lista vazia: sugestão avisa para adicionar primeiro.
+15c. **Normalizador de matrícula**: cole o texto → **Limpar** (tira especiais,
+    maiúsculas, mostra o que saiu) ou **Organizar com IA** (reordena sem perder
+    nada, com verificação; exige modelo instalado) → **Copiar resultado**.
 16. Citações têm número **[1][2][3]**, barra de relevância e botão
     **Ver trecho no documento** (abre o visualizador no chat, rolado até o
     trecho, com botão **Chat** para voltar).
