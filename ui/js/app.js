@@ -21,6 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ["decision", initDecisionPanel],
     ["upload", initUploadFlow],
     ["glossary", initGlossaryCrud],
+    ["professions", initProfessions],
     ["settings-ia", initSettingsIa],
   ];
   bootSteps.forEach(([name, fn]) => {
@@ -33,6 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadMeta();
   loadCatalog();
   loadGlossary();
+  loadProfessions();
 });
 
 // --- Toasts e confirmação (sem alert/confirm nativos) ---
@@ -1303,6 +1305,207 @@ class GlossaryList extends EntityList {
 }
 
 const glossaryList = new GlossaryList();
+
+class ProfessionsList extends EntityList {
+  constructor() {
+    super("prof-list");
+  }
+  render(items) {
+    this.clear();
+    (items || []).forEach((p) => {
+      const card = document.createElement("div");
+      card.className = "glossary-card";
+      card.dataset.id = p.prof_id;
+      const termEl = document.createElement("div");
+      termEl.className = "glossary-term";
+      termEl.textContent = p.name;
+      const defEl = document.createElement("div");
+      defEl.className = "glossary-def";
+      defEl.textContent = (p.category === "formal" ? "Formal" : "Informal")
+        + (p.keywords ? " · " + p.keywords : "");
+      const actions = document.createElement("div");
+      actions.className = "glossary-card-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "link-btn";
+      edit.textContent = "Renomear / alterar";
+      edit.addEventListener("click", () => this.startEdit(card, p));
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "link-btn link-btn-danger";
+      del.textContent = "Excluir";
+      del.addEventListener("click", () => this.remove(p.prof_id, p.name));
+      actions.appendChild(edit);
+      actions.appendChild(del);
+      card.appendChild(termEl);
+      card.appendChild(defEl);
+      card.appendChild(actions);
+      this.container.appendChild(card);
+    });
+    if (!this.container.children.length) {
+      this.container.innerHTML = `<div class="empty-state"><p>Lista vazia. Adicione as profissões formais e informais acima.</p></div>`;
+    }
+  }
+  startEdit(card, p) {
+    card.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "glossary-edit";
+    const nameInput = document.createElement("input");
+    nameInput.value = p.name;
+    nameInput.setAttribute("aria-label", "Profissão");
+    nameInput.maxLength = 120;
+    const catSelect = document.createElement("select");
+    catSelect.className = "select-filter";
+    catSelect.setAttribute("aria-label", "Categoria");
+    ["formal", "informal"].forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c;
+      opt.textContent = c === "formal" ? "Formal" : "Informal";
+      if (c === p.category) opt.selected = true;
+      catSelect.appendChild(opt);
+    });
+    const kwInput = document.createElement("input");
+    kwInput.value = p.keywords || "";
+    kwInput.setAttribute("aria-label", "Palavras-chave");
+    kwInput.maxLength = 500;
+    const actions = document.createElement("div");
+    actions.className = "glossary-card-actions";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "link-btn";
+    save.textContent = "Salvar";
+    save.addEventListener("click", () => this.save(p.prof_id, {
+      name: nameInput.value, category: catSelect.value, keywords: kwInput.value
+    }));
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "link-btn";
+    cancel.textContent = "Cancelar";
+    cancel.addEventListener("click", loadProfessions);
+    actions.appendChild(save);
+    actions.appendChild(cancel);
+    wrap.append(nameInput, catSelect, kwInput, actions);
+    card.appendChild(wrap);
+    nameInput.focus();
+  }
+  async save(profId, body) {
+    try {
+      const data = await this.post("/api/professions/update", { prof_id: profId, ...body });
+      if (!data) throw new Error("Falha ao atualizar");
+      toast("Profissão atualizada.", "toast-success");
+      loadProfessions();
+    } catch (err) {
+      toast("Erro ao atualizar: " + err.message, "toast-error");
+    }
+  }
+  async remove(profId, name) {
+    if (!await confirmDialog(`Excluir "${name}" da lista?`, "Excluir")) return;
+    try {
+      await this.post("/api/professions/delete", { prof_id: profId });
+      toast("Profissão excluída.", "toast-success");
+      loadProfessions();
+    } catch (err) {
+      toast("Erro ao excluir: " + err.message, "toast-error");
+    }
+  }
+}
+
+const professionsList = new ProfessionsList();
+
+async function loadProfessions() {
+  try {
+    const res = await apiFetch("/api/professions");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Falha ao carregar");
+    professionsList.render(data.professions || []);
+  } catch (err) {
+    professionsList.error("Erro ao carregar profissões.");
+  }
+}
+
+function initProfessions() {
+  const matchBtn = document.getElementById("btn-match-profession");
+  if (matchBtn) {
+    matchBtn.addEventListener("click", async () => {
+      const query = document.getElementById("prof-query").value.trim();
+      const box = document.getElementById("prof-results");
+      if (!query) {
+        toast("Descreva a ocupação primeiro.", "toast-error");
+        return;
+      }
+      box.innerHTML = `<div class="empty-state"><p>Buscando na lista…</p></div>`;
+      try {
+        const res = await apiFetch("/api/professions/match", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ description: query, top_k: 3 })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha na sugestão");
+        box.innerHTML = "";
+        (data.suggestions || []).forEach((s, idx) => {
+          const card = document.createElement("div");
+          card.className = "prof-result-card";
+          const head = document.createElement("div");
+          head.className = "prof-result-head";
+          const num = document.createElement("span");
+          num.className = "citation-num";
+          num.textContent = String(idx + 1);
+          const name = document.createElement("span");
+          name.textContent = s.name;
+          const cat = document.createElement("span");
+          cat.className = "prof-cat";
+          cat.textContent = s.category === "formal" ? "Formal" : "Informal";
+          head.append(num, name, cat);
+          const why = document.createElement("div");
+          why.className = "prof-result-why";
+          why.textContent = `Confiança ${Math.round(s.score * 100)}%`
+            + (s.matched && s.matched.length ? ` · bateu com: ${s.matched.join(", ")}` : "");
+          const foot = document.createElement("div");
+          foot.className = "prof-result-foot";
+          const copy = document.createElement("button");
+          copy.type = "button";
+          copy.className = "link-btn";
+          copy.textContent = "Copiar nome";
+          copy.addEventListener("click", () => {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(s.name)
+                .then(() => toast("Copiado.", "toast-success"))
+                .catch(() => toast("Erro ao copiar.", "toast-error"));
+            }
+          });
+          foot.appendChild(copy);
+          card.append(head, why, foot);
+          box.appendChild(card);
+        });
+      } catch (err) {
+        box.innerHTML = "";
+        toast("Erro ao sugerir: " + err.message, "toast-error");
+      }
+    });
+  }
+  const addBtn = document.getElementById("btn-add-profession");
+  if (addBtn) {
+    addBtn.addEventListener("click", async () => {
+      const name = document.getElementById("prof-name").value.trim();
+      const category = document.getElementById("prof-category").value;
+      const keywords = document.getElementById("prof-keywords").value.trim();
+      if (!name) {
+        toast("Informe o nome da profissão.", "toast-error");
+        return;
+      }
+      try {
+        await professionsList.post("/api/professions/add", { name, category, keywords });
+        document.getElementById("prof-name").value = "";
+        document.getElementById("prof-keywords").value = "";
+        toast("Profissão adicionada.", "toast-success");
+        loadProfessions();
+      } catch (err) {
+        toast("Erro ao adicionar: " + err.message, "toast-error");
+      }
+    });
+  }
+}
 
 // --- Glossário operacional ---
 async function loadGlossary() {

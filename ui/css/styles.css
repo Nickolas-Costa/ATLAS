@@ -523,6 +523,22 @@ body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
 /* Ferramentas em largura total */
 .tools-grid-full { grid-template-columns: minmax(0, 1fr); }
 
+/* Seletor de profissões */
+.prof-results { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0; }
+.prof-results:empty { margin: 0; }
+.prof-result-card {
+  background: var(--surface-2); border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--brand); border-radius: var(--radius-md);
+  padding: var(--space-3); display: flex; flex-direction: column; gap: 4px;
+}
+.prof-result-head { display: flex; align-items: center; gap: var(--space-2); font-size: 14px; font-weight: 600; }
+.prof-cat {
+  font-size: 11px; font-weight: 500; padding: 2px 8px;
+  border-radius: var(--radius-full); background: var(--surface-3); color: var(--text-secondary);
+}
+.prof-result-why { font-size: 12px; color: var(--text-muted); }
+.prof-result-foot { display: flex; align-items: center; gap: var(--space-2); margin-top: 2px; }
+
 /* Glossário editável */
 .tools-grid-full { grid-template-columns: minmax(0, 1fr); }
 .glossary-add-row { margin: var(--space-3) 0 var(--space-2); }
