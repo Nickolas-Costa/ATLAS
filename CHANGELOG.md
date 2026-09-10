@@ -19,6 +19,8 @@ Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 - Sidebar colapsável (trilho de ícones, persistente); Nova consulta e resultados
   levam para a Buscar; link Hugging Face nas Configurações.
 - Caminho da pasta de modelos clicável (abre o Explorer); `/api/meta` expõe `models_dir`.
+- Seletor de profissões: top-3 offline com lista formal/informal editável in-app.
+- Planos em `docs/ROADMAP_FERRAMENTAS.md` (normalizador, composer, conformidade).
 - Aba Auditoria (somente leitura); upload com progresso honesto (indeterminado +
   cronômetro); 2ª instância foca a janela; CI com unittest no push; ICO/SVGs oficiais.
 - Citações numeradas com barra de relevância; manutenção nas Configurações.

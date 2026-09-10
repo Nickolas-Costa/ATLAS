@@ -123,6 +123,10 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
 15. **Glossário editável** (largura total): **Adicionar sigla** (sigla +
     definição), **Renomear / alterar** inline por cartão, **Excluir** com
     confirmação interna (sem popup nativo).
+15b. **Seletor de profissões**: digite a descrição → **Sugerir profissão**
+    mostra top-3 com confiança, categoria e motivo + **Copiar nome**.
+    Gerencie a lista (formal/informal) com adicionar/renomear/excluir.
+    Lista vazia: sugestão avisa para adicionar primeiro.
 16. Citações têm número **[1][2][3]**, barra de relevância e botão
     **Ver trecho no documento** (abre o visualizador no chat, rolado até o
     trecho, com botão **Chat** para voltar).
