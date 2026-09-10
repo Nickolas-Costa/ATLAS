@@ -400,7 +400,12 @@ body {
 .split-layout.inspector-hidden { grid-template-columns: minmax(0, 1fr); }
 .split-layout.inspector-hidden .inspector-column { display: none; }
 .inspector-header .inspector-collapse-btn { margin-left: auto; }
-#btn-show-inspector { align-self: flex-start; margin-top: var(--space-2); }
+.inspector-fab {
+  position: sticky; left: 0; z-index: 2; flex-shrink: 0;
+  background: var(--surface-3);
+  box-shadow: 8px 0 12px -6px rgba(0,0,0,.45);
+}
+#btn-show-inspector { align-self: center; }
 
 /* Quadro de decisão sob demanda */
 .final-decision-panel.minimized textarea { display: none; }
@@ -469,7 +474,7 @@ body {
 .app-layout.sidebar-collapsed .soon-badge,
 .app-layout.sidebar-collapsed .recents-block,
 .app-layout.sidebar-collapsed .sidebar-footer { display: none; }
-.app-layout.sidebar-collapsed .brand { justify-content: center; }
+.app-layout.sidebar-collapsed .brand { flex-direction: column; gap: var(--space-2); align-items: center; }
 .app-layout.sidebar-collapsed .sidebar-collapse-btn { margin-left: 0; }
 .app-layout.sidebar-collapsed .sidebar-collapse-btn svg { transform: scaleX(-1); }
 .app-layout.sidebar-collapsed .nav-tab { justify-content: center; padding: var(--space-2); }
@@ -536,11 +541,12 @@ body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
 }
 .link-btn:hover { color: var(--text-primary); }
 .link-btn-danger:hover { color: var(--danger); }
-.input-box { display: flex; gap: var(--space-2); }
+.input-box { display: flex; gap: var(--space-2); align-items: flex-end; }
+.btn-send { min-height: 34px; padding: 6px 14px; align-self: flex-end; }
 .input-box textarea {
   flex: 1; background: var(--input-bg); border: 1px solid var(--border-default);
-  border-radius: var(--radius-md); padding: 10px var(--space-3);
-  color: var(--text-primary); font: inherit; font-size: 14px; resize: none; min-height: 44px;
+  border-radius: var(--radius-md); padding: 7px var(--space-3);
+  color: var(--text-primary); font: inherit; font-size: 14px; resize: none; min-height: 34px;
 }
 .input-box textarea:focus { border-color: var(--brand); outline: none; }
 
@@ -642,7 +648,7 @@ body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
 .glossary-def { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
 
 /* Configurações */
-.settings-row { display: flex; gap: var(--space-2); }
+.settings-row { display: flex; gap: var(--space-2); margin-top: var(--space-3); flex-wrap: wrap; }
 .fact-list { list-style: none; display: flex; flex-direction: column; }
 .fact-list li {
   display: flex; justify-content: space-between; gap: var(--space-3);

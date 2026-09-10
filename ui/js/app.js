@@ -5,6 +5,7 @@
 
 let currentSessionId = null;
 let searchDebounceTimer = null;
+let catalogCount = -1;
 const atlasToken = readAtlasToken();
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -132,27 +133,12 @@ function initTheme() {
 // --- Versão e capacidades (fonte única: VERSION via /api/meta) ---
 function updateLlmStatus(available, enabled) {
   const toggle = document.getElementById("toggle-deep-reasoning");
-  const status = document.getElementById("llm-status");
-  const pill = document.getElementById("model-status-pill");
   if (toggle) {
     toggle.disabled = !available;
     toggle.checked = available && enabled;
     toggle.title = available
       ? "Quando ativo, tenta raciocínio com o modelo GGUF local."
-      : "Nenhum modelo GGUF em %LOCALAPPDATA%\\Atlas\\models — resposta extrativa.";
-  }
-  if (status) {
-    if (!available) status.textContent = "Modelo local ausente — extrativo";
-    else status.textContent = enabled ? "IA local solicitada" : "Modo extrativo rápido";
-  }
-  if (pill) {
-    if (!available) {
-      pill.textContent = "Modo extrativo";
-      pill.title = "Nenhum modelo local detectado.";
-    } else {
-      pill.textContent = enabled ? "IA local" : "Modo extrativo";
-      pill.title = enabled ? "Raciocínio local será tentado." : "Resposta extrativa com citações.";
-    }
+      : "Sem modelo instalado — resposta extrativa com citações.";
   }
 }
 
@@ -168,9 +154,11 @@ async function loadMeta() {
     const toggle = document.getElementById("toggle-deep-reasoning");
     updateLlmStatus(data.llm_available === true, toggle ? toggle.checked : false);
     const modelName = document.getElementById("llm-model-name");
-    if (modelName) modelName.textContent = data.llm_model || "Nenhum (.gguf ausente)";
+    if (modelName) modelName.textContent = data.llm_available
+      ? "Modelo instalado"
+      : "Nenhum modelo instalado";
     const modelsPath = document.getElementById("models-dir-path");
-    if (modelsPath && data.models_dir) modelsPath.textContent = data.models_dir;
+    if (modelsPath) modelsPath.textContent = "Abrir pasta de modelos";
     const llmState = document.getElementById("llm-state");
     if (llmState) {
       llmState.textContent = data.llm_available
@@ -597,6 +585,12 @@ async function handleSendQuery() {
   const question = input.value.trim();
 
   if (!question) return;
+
+  if (catalogCount === 0) {
+    toast("Nenhum normativo anexado: abra Documentos → Anexar documento ou Carregar amostras. O app não traz normativos de fábrica.", "toast-error");
+    goToTab("docs-view");
+    return;
+  }
 
   appendMessage("user", question);
   input.value = "";
@@ -1099,6 +1093,7 @@ async function loadCatalog() {
     const res = await apiFetch("/api/catalog?all=false");
     const data = await res.json();
     const docs = data.catalog || [];
+    catalogCount = docs.length;
 
     filterSelect.innerHTML = "";
     const defaultOpt = document.createElement("option");
