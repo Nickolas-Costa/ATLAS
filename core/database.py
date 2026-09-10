@@ -124,6 +124,17 @@ class DatabaseManager:
                 )
             """)
 
+            # Profissões aceitas (lista editável in-app: formal/informal)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS professions (
+                    prof_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE,
+                    category TEXT NOT NULL DEFAULT 'formal',
+                    keywords TEXT DEFAULT '',
+                    created_at TEXT NOT NULL
+                )
+            """)
+
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_doc_friendly ON documents(friendly_name)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_doc_code ON documents(code)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_chunk_active ON chunks(is_active)")
@@ -194,6 +205,62 @@ class DatabaseManager:
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM glossary WHERE term = ?", (term,))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    # --- Profissões aceitas (CRUD) ---
+
+    def list_professions(self) -> List[Dict[str, Any]]:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT prof_id, name, category, keywords FROM professions "
+                "ORDER BY category ASC, name ASC"
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
+    def add_profession(self, name: str, category: str, keywords: str = "") -> int:
+        import sqlite3 as _sqlite3
+        from datetime import datetime
+
+        with self._get_connection() as conn:
+            try:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "INSERT INTO professions (name, category, keywords, created_at) "
+                    "VALUES (?, ?, ?, ?)",
+                    (name, category, keywords, datetime.now().isoformat()),
+                )
+                conn.commit()
+                return int(cursor.lastrowid)
+            except _sqlite3.IntegrityError as exc:
+                raise ValueError(f"Profissão '{name}' já existe") from exc
+
+    def update_profession(
+        self, prof_id: int, name: str, category: str, keywords: str
+    ) -> Dict[str, Any]:
+        import sqlite3 as _sqlite3
+
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT prof_id FROM professions WHERE prof_id = ?", (prof_id,))
+            if cursor.fetchone() is None:
+                raise ValueError("Profissão não encontrada")
+            try:
+                cursor.execute(
+                    "UPDATE professions SET name = ?, category = ?, keywords = ? "
+                    "WHERE prof_id = ?",
+                    (name, category, keywords, prof_id),
+                )
+                conn.commit()
+            except _sqlite3.IntegrityError as exc:
+                raise ValueError(f"Profissão '{name}' já existe") from exc
+            return {"prof_id": prof_id, "name": name, "category": category, "keywords": keywords}
+
+    def delete_profession(self, prof_id: int) -> bool:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM professions WHERE prof_id = ?", (prof_id,))
             conn.commit()
             return cursor.rowcount > 0
 

@@ -6,6 +6,7 @@ herda e implementa apenas o acesso a dados. Novas entidades editaveis
 espalhar validacao pelos handlers.
 """
 
+import math
 import re
 from typing import Any, Dict, List, Optional
 
@@ -87,3 +88,108 @@ class GlossaryManager(BaseManager):
             {"term": term, "definition": definition}
             for term, definition in self.list().items()
         ]
+
+
+class ProfessionsManager(BaseManager):
+    """Filho: profissões aceitas + sugestão da mais próxima (offline)."""
+
+    NAME_LIMIT = 120
+    CATEGORIES = ("formal", "informal")
+
+    def __init__(self, db, embedder=None):
+        super().__init__(db)
+        self._embedder = embedder
+
+    @property
+    def embedder(self):
+        if self._embedder is None:
+            from core.embedder import LocalEmbedder
+
+            self._embedder = LocalEmbedder()
+        return self._embedder
+
+    @staticmethod
+    def _cosine(vec_a: List[float], vec_b: List[float]) -> float:
+        dot = sum(a * b for a, b in zip(vec_a, vec_b))
+        norm_a = math.sqrt(sum(a * a for a in vec_a))
+        norm_b = math.sqrt(sum(b * b for b in vec_b))
+        if norm_a == 0 or norm_b == 0:
+            return 0.0
+        return max(0.0, min(1.0, dot / (norm_a * norm_b)))
+
+    def _clean_category(self, category: Any) -> str:
+        clean = str(category or "formal").strip().lower()
+        if clean not in self.CATEGORIES:
+            raise CrudError("Categoria deve ser 'formal' ou 'informal'")
+        return clean
+
+    def list(self) -> List[Dict[str, Any]]:
+        return self.db.list_professions()
+
+    def add(self, name: str, category: Any = "formal", keywords: Any = "") -> Dict[str, Any]:
+        clean_name = self.clean_label(name, "Profissão", self.NAME_LIMIT)
+        clean_cat = self._clean_category(category)
+        clean_kw = self.clean_text(keywords, "Palavras-chave", 500) if str(keywords or "").strip() else ""
+        prof_id = self.db.add_profession(clean_name, clean_cat, clean_kw)
+        return {"prof_id": prof_id, "name": clean_name, "category": clean_cat, "keywords": clean_kw}
+
+    def update(
+        self,
+        prof_id: Any,
+        name: Optional[str] = None,
+        category: Optional[Any] = None,
+        keywords: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        try:
+            pid = int(prof_id)
+        except (TypeError, ValueError) as exc:
+            raise CrudError("prof_id inválido") from exc
+        current = next((p for p in self.list() if p["prof_id"] == pid), None)
+        if current is None:
+            raise CrudError("Profissão não encontrada")
+        clean_name = self.clean_label(name, "Profissão", self.NAME_LIMIT) if name else current["name"]
+        clean_cat = self._clean_category(category) if category else current["category"]
+        clean_kw = (
+            self.clean_text(keywords, "Palavras-chave", 500)
+            if keywords is not None
+            else (current.get("keywords") or "")
+        )
+        return self.db.update_profession(pid, clean_name, clean_cat, clean_kw)
+
+    def delete(self, prof_id: Any) -> bool:
+        try:
+            pid = int(prof_id)
+        except (TypeError, ValueError) as exc:
+            raise CrudError("prof_id inválido") from exc
+        return self.db.delete_profession(pid)
+
+    def match(self, description: Any, top_k: int = 3) -> List[Dict[str, Any]]:
+        """Sugere as profissões mais próximas da descrição (determinístico)."""
+        text = str(description or "").strip()
+        if not text:
+            raise CrudError("Descreva a profissão/ocupação")
+        entries = self.list()
+        if not entries:
+            raise CrudError("Lista de profissões vazia — adicione primeiro")
+        try:
+            top_k = max(1, min(5, int(top_k or 3)))
+        except (TypeError, ValueError):
+            top_k = 3
+        query_vec = self.embedder.embed_text(text)
+        words = {w for w in re.findall(r"\w+", text.lower()) if len(w) > 2}
+        scored = []
+        for entry in entries:
+            hay = f"{entry['name']} {entry.get('keywords') or ''}"
+            sim = self._cosine(query_vec, self.embedder.embed_text(hay))
+            hay_words = set(re.findall(r"\w+", hay.lower()))
+            hits = sorted(words & hay_words)
+            score = round(max(0.0, min(1.0, sim + min(0.4, 0.1 * len(hits)))), 3)
+            scored.append({
+                "prof_id": entry["prof_id"],
+                "name": entry["name"],
+                "category": entry["category"],
+                "score": score,
+                "matched": hits[:6],
+            })
+        scored.sort(key=lambda item: item["score"], reverse=True)
+        return scored[:top_k]

@@ -6,7 +6,7 @@ Segue docs/DECISIONS.md: IA é capacidade, nunca a fonte (fonte = documento/vers
 import uuid
 from typing import Dict, Any, List, Optional
 from pathlib import Path
-from core.crud import GlossaryManager
+from core.crud import GlossaryManager, ProfessionsManager
 from core.database import DatabaseManager
 from core.vector_store import LocalVectorStore
 from core.models import AssistantResponse
@@ -22,6 +22,7 @@ class AtlasAssistant:
         self.retriever = HybridRetriever(self.db, self.vector_store)
         self.llm_engine = LocalLLMEngine()
         self.glossary = GlossaryManager(self.db)
+        self.professions = ProfessionsManager(self.db)
 
     def ask(
         self,
@@ -171,6 +172,24 @@ class AtlasAssistant:
 
     def delete_glossary_term(self, term: str) -> bool:
         return self.glossary.delete(term)
+
+    def list_professions(self) -> List[Dict[str, Any]]:
+        return self.professions.list()
+
+    def add_profession(self, name: str, category: str = "formal", keywords: str = "") -> Dict[str, Any]:
+        return self.professions.add(name, category, keywords)
+
+    def update_profession(
+        self, prof_id: Any, name: Optional[str] = None,
+        category: Optional[str] = None, keywords: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        return self.professions.update(prof_id, name, category, keywords)
+
+    def delete_profession(self, prof_id: Any) -> bool:
+        return self.professions.delete(prof_id)
+
+    def match_profession(self, description: str, top_k: int = 3) -> List[Dict[str, Any]]:
+        return self.professions.match(description, top_k)
 
 
 # Alias legado (rebrand CAIXA RAG -> Atlas). Não usar em código novo.

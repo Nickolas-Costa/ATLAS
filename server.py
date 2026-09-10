@@ -142,6 +142,8 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             self._json({"logs": self.assistant.get_audit_trail(limit=limit)})
         elif path == "/api/glossary":
             self._json({"glossary": self.assistant.get_glossary_terms()})
+        elif path == "/api/professions":
+            self._json({"professions": self.assistant.list_professions()})
         elif path == "/api/document":
             code = params.get("doc_code", [""])[0][:120]
             self._json(self.assistant.get_document_with_chunks(code))
@@ -253,6 +255,31 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             if not removed:
                 raise ValueError("Sigla não encontrada")
             self._json({"status": "deleted"})
+        elif path == "/api/professions/add":
+            prof = self.assistant.add_profession(
+                str(payload.get("name", "")),
+                str(payload.get("category", "formal")),
+                str(payload.get("keywords", "")),
+            )
+            self._json({"status": "added", **prof})
+        elif path == "/api/professions/update":
+            prof = self.assistant.update_profession(
+                payload.get("prof_id"),
+                str(payload.get("name", "")) or None,
+                str(payload.get("category", "")) or None,
+                str(payload.get("keywords", "")) if "keywords" in payload else None,
+            )
+            self._json({"status": "updated", **prof})
+        elif path == "/api/professions/delete":
+            removed = self.assistant.delete_profession(payload.get("prof_id"))
+            if not removed:
+                raise ValueError("Profissão não encontrada")
+            self._json({"status": "deleted"})
+        elif path == "/api/professions/match":
+            suggestions = self.assistant.match_profession(
+                str(payload.get("description", "")), payload.get("top_k", 3)
+            )
+            self._json({"suggestions": suggestions})
         elif path == "/api/upload-category":
             self._upload_category(payload)
         elif path == "/api/load-samples":
