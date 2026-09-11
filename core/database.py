@@ -128,20 +128,16 @@ class DatabaseManager:
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS professions (
                     prof_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    name TEXT NOT NULL UNIQUE,
+                    name TEXT NOT NULL,
                     category TEXT NOT NULL DEFAULT 'formal',
                     keywords TEXT DEFAULT '',
-                    created_at TEXT NOT NULL
+                    code TEXT DEFAULT '',
+                    synonyms TEXT DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    UNIQUE(name, category)
                 )
             """)
-            for migration in (
-                "ALTER TABLE professions ADD COLUMN code TEXT DEFAULT ''",
-                "ALTER TABLE professions ADD COLUMN synonyms TEXT DEFAULT ''",
-            ):
-                try:
-                    cursor.execute(migration)
-                except Exception:
-                    pass  # coluna já existe em bancos criados após a migração
+            self._migrate_professions_schema(cursor)
 
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_doc_friendly ON documents(friendly_name)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_doc_code ON documents(code)")
@@ -151,6 +147,32 @@ class DatabaseManager:
             conn.commit()
 
         self._seed_glossary()
+
+    def _migrate_professions_schema(self, cursor):
+        """UNIQUE(name) -> UNIQUE(name, category); mesma profissão vale nas duas."""
+        cursor.execute("SELECT sql FROM sqlite_master WHERE name = 'professions'")
+        row = cursor.fetchone()
+        if row and "UNIQUE(name, category)" in (row["sql"] or "").replace('"', ""):
+            return
+        old_cols = [r[1] for r in cursor.execute("PRAGMA table_info(professions)").fetchall()]
+        new_cols = ["prof_id", "name", "category", "keywords", "code", "synonyms", "created_at"]
+        keep = [c for c in new_cols if c in old_cols]
+        cursor.execute("ALTER TABLE professions RENAME TO professions_legacy")
+        cursor.execute("""
+            CREATE TABLE professions (
+                prof_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'formal',
+                keywords TEXT DEFAULT '',
+                code TEXT DEFAULT '',
+                synonyms TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                UNIQUE(name, category)
+            )
+        """)
+        cols = ", ".join(keep)
+        cursor.execute(f"INSERT INTO professions ({cols}) SELECT {cols} FROM professions_legacy")
+        cursor.execute("DROP TABLE professions_legacy")
 
     def _seed_glossary(self):
         with self._get_connection() as conn:

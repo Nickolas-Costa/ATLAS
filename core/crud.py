@@ -31,7 +31,7 @@ class BaseManager:
             raise CrudError(f"{field} não pode ser vazio")
         if len(text) > limit:
             raise CrudError(f"{field} excede o limite de {limit} caracteres")
-        if not re.fullmatch(r"[\w .()\-/À-ÿ]+", text):
+        if not re.fullmatch(r"[\w .()\-/,À-ÿ]+", text):
             raise CrudError(f"{field} contém caracteres inválidos")
         if any(sep in text for sep in ("/", "\\")):
             raise CrudError(f"{field} inválido")
@@ -152,7 +152,7 @@ class ProfessionsManager(BaseManager):
                         synonyms=", ".join(entry.get("synonyms", []) or []),
                     )
                     added += 1
-                except CrudError:
+                except ValueError:
                     continue
         return added
 
@@ -208,6 +208,15 @@ class ProfessionsManager(BaseManager):
             raise CrudError("prof_id inválido") from exc
         return self.db.delete_profession(pid)
 
+    @staticmethod
+    def _common_prefix(a: str, b: str) -> int:
+        count = 0
+        for x, y in zip(a, b):
+            if x != y:
+                break
+            count += 1
+        return count
+
     def match(self, description: Any, top_k: int = 3) -> List[Dict[str, Any]]:
         """Sugere as profissões mais próximas da descrição (determinístico)."""
         text = str(description or "").strip()
@@ -228,13 +237,21 @@ class ProfessionsManager(BaseManager):
             sim = self._cosine(query_vec, self.embedder.embed_text(hay))
             hay_words = set(re.findall(r"\w+", hay.lower()))
             hits = sorted(words & hay_words)
-            score = round(max(0.0, min(1.0, sim + min(0.4, 0.1 * len(hits)))), 3)
+            # Radicais: variante de gênero/plural ("cabeleireira" casa "cabeleireiro").
+            stems = sorted({
+                w for w in words
+                if w not in hay_words and any(
+                    self._common_prefix(w, h) >= 6 for h in hay_words if len(h) > 4
+                )
+            })
+            boost = min(0.4, 0.1 * (len(hits) + len(stems)))
+            score = round(max(0.0, min(1.0, sim + boost)), 3)
             scored.append({
                 "prof_id": entry["prof_id"],
                 "name": entry["name"],
                 "category": entry["category"],
                 "score": score,
-                "matched": hits[:6],
+                "matched": (hits + [s + "…" for s in stems])[:6],
             })
         scored.sort(key=lambda item: item["score"], reverse=True)
         return scored[:top_k]
