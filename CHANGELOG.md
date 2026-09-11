@@ -1,0 +1,121 @@
+# Changelog — Atlas
+
+Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
+`MAJOR.MINOR.PATCH` (ex: `V1.3.4` → tag `v1.3.4`).
+
+- `MAJOR`: quebra de compatibilidade (mudança de API, formato do banco, protocolo).
+- `MINOR`: nova funcionalidade compatível (nova ferramenta, novo formato de documento).
+- `PATCH`: correção compatível (bugfix, ajuste visual, texto).
+
+Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
+Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
+
+## [0.4.0] — Ferramentas: profissões oficiais + matrícula
+
+### Added
+- Seed oficial de profissões (153 formais + 149 informais com códigos) via
+  `seed_data/professions.json`; popula uma vez, sem tocar em lista editada.
+- Sinônimos por grupo (ex: barbeiro → grupo cabeleireiro) no matching e editáveis.
+- Importador `packaging/tools/import_professions.py` para futuras listas.
+
+## [0.3.0] — UX overhaul (branch `release/v0.2.0`)
+
+### Added (rodada 2)
+- Visualizador de documento dentro do chat (volta p/ chat; citação rola até o trecho).
+- Tabela Documentos com Ver/Substituir/Excluir; `POST /api/delete-document`.
+- Upload de PDF com Observações + Palavras-chave (seção citável); erro real exibido.
+- Sidebar colapsável (trilho de ícones, persistente); Nova consulta e resultados
+  levam para a Buscar; link Hugging Face nas Configurações.
+- Caminho da pasta de modelos clicável (abre o Explorer); `/api/meta` expõe `models_dir`.
+- Seletor de profissões: top-3 offline com lista formal/informal editável in-app.
+- Normalizador de matrícula: limpeza determinística + organizar com IA (verificado).
+- Planos em `docs/ROADMAP_FERRAMENTAS.md` (normalizador, composer, conformidade).
+- Aba Auditoria (somente leitura); upload com progresso honesto (indeterminado +
+  cronômetro); 2ª instância foca a janela; CI com unittest no push; ICO/SVGs oficiais.
+- Citações numeradas com barra de relevância; manutenção nas Configurações.
+
+### Added
+- Glossário editável (adicionar, renomear/alterar, excluir) com `GlossaryManager`
+  herdando `BaseManager` (`core/crud.py`) e `GlossaryList` herdando `EntityList` no JS.
+- Upload de arquivo real (base64, extensões e tamanho validados) + arrastar-e-soltar
+  global com overlay; anexo movido para a aba Documentos.
+- Inspetor como gaveta (persistente), quadro de decisão sob demanda e minimizável.
+- Tema e Anônimo no topbar; toasts e modal de confirmação no lugar de `alert`/`confirm`.
+- Configurações com painel IA local editável (modelo detectado + usar-por-padrão).
+- Manutenção local: `POST /api/prune-sessions` + botão Excluir conversas vazias.
+- Sessão nasce na primeira pergunta; consulta vazia nunca salva nem audita.
+- Testes: jornada com 20 passos + contrato UI (22 testes verdes).
+
+### Removed
+- Botões mortos Coleções/Favoritos; linha “Telemetria” das Configurações.
+
+## [0.2.0] — 2026-09-07 — Hardening, packaging e identidade (branch `release/v0.2.0`)
+
+### Security
+- API local com token por execução (`X-Atlas-Token`), validação de `Host` e CSP.
+- Servidor estático sem path traversal; uploads com metadados validados e
+  arquivos temporários isolados em `%LOCALAPPDATA%\Atlas\temp`.
+- Sanitização HTML na UI, sem `onclick` inline; busca com escape.
+- ZIP com proteção contra traversal, links, excesso de arquivos e expansão abusiva.
+- Modo anônimo agora realmente não persiste histórico nem auditoria.
+
+### Fixed
+- RAG aplica `SIMILARITY_THRESHOLD`, confiança em `[0,1]` e sem conclusões fixas.
+- Ingestão valida parsing/chunks antes de substituir; troca transacional no
+  SQLite com rollback do índice JSON; índice com escrita atômica e metadados.
+- Entrada desktop única (`app.py`), instância única, porta dinâmica, readiness
+  real e shutdown limpo; `run.py` mantido como compatibilidade.
+- Dados do usuário em `%LOCALAPPDATA%\Atlas` com migração única do legado;
+  recursos (`ui/`, `sample_data/`, `VERSION`) via `sys._MEIPASS`.
+- Dependências fixadas (`requirements.txt` / `requirements-build.txt`) com `pypdf`.
+
+### Packaging
+- Build `PyInstaller onedir windowed` (`packaging/Atlas.spec`) e instalador
+  por usuário Inno Setup (`Atlas-Setup-<versão>-x64.exe`).
+- Ícone oficial: SVGs da UI seguem `docs/atlas-logo-reference.png`;
+  `packaging/atlas.ico` versionado e embutido no executável, atalhos e instalador.
+- `build_exe.bat` exige `packaging/atlas.ico` e cria `Atlas.lnk` no Desktop;
+  instalador com atalho no Desktop marcado por padrão.
+- `build_exe.bat` (`--app-only` opcional); WebView2 offline incluído apenas se
+  `packaging/redist/MicrosoftEdgeWebView2RuntimeInstallerX64.exe` existir.
+- Workflow `release-windows.yml` com assinatura opcional via secrets.
+
+### UI
+- Tema com controle segmentado sincronizado (sidebar + Configurações),
+  ícones sol/lua e `aria-checked`; sem `●`/`○` improvisados.
+- Entrada de consulta com toolbar agrupada: filtro de biblioteca + switch
+  "IA local" com status honesto (`/api/meta` expõe `llm_available`/`pdf_available`);
+  pílula de modo no topbar ("Modo extrativo" / "IA local").
+
+## [0.1.0] — 2026-09-07 — Rebrand Atlas (branch `redesign/atlas-v1.0.0`)
+
+### Added
+- Identidade Atlas: tokens do `docs/DESIGN.md v1.0` (Atlas Blue `#4C8DFF`,
+  superfícies, raios, Inter, ícones Lucide outline, motion funcional).
+- Assets provisórios da marca em `ui/assets/` (símbolo, mono, ícone de app,
+  favicon). Geometria final ainda pendente — ver `docs/DESIGN.md §32`.
+- Entrada desktop `app.py` + `Atlas.bat` (janela própria via pywebview
+  quando instalado; fallback para navegador local).
+- `VERSION`, `CHANGELOG.md`, `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`.
+- Migração automática do banco legado `caixa_rag.sqlite` → `atlas.sqlite`.
+
+### Changed
+- Rebrand geral `CAIXA RAG` → **Atlas** (código, UI, docs, scripts).
+  `CaixaRAGAssistant` → `AtlasAssistant` (alias legado mantido).
+  `CAIXA_GLOSSARY` → `ATLAS_GLOSSARY` (alias legado mantido).
+- `DOCS/` → `docs/` (minúsculo, conforme `DECISIONS §28`).
+- UX search-first: Atlas Search no topo, Citation Inspector lateral,
+  navegação Início/Buscar/Documentos/Ferramentas/Configurações.
+- Removidos padrões anti-Slop: glow, neon, glassmorphism dominante,
+  gradientes em botões, emojis como linguagem da UI, fontes externas
+  (offline-first: sem Google Fonts).
+- Pasta do projeto unificada em `Atlas/` (eliminado o nível `RAG-CAIXA/`).
+
+### Deprecated
+- `start.bat` (mantido como shim que chama `Atlas.bat`).
+- Nomes `CaixaRAGAssistant`, `CAIXA_GLOSSARY`, `caixa_rag.sqlite`.
+
+### Notes
+- Plano legado `implementation_plan.md` (proposta `Cognitus`, motion
+  decorativo) foi arquivado em `docs/archive/` e está **substituído** pelas
+  decisões do Atlas (`docs/DECISIONS.md` + `docs/DESIGN.md`).

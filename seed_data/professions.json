@@ -1,0 +1,2453 @@
+{
+ "formal": [
+  {
+   "code": "125",
+   "name": "ADMINISTRADOR",
+   "synonyms": [
+    "ADMINISTRADOR"
+   ]
+  },
+  {
+   "code": "131",
+   "name": "ADVOGADO",
+   "synonyms": [
+    "ADVOGADO"
+   ]
+  },
+  {
+   "code": "405",
+   "name": "AGENCIADOR DE PROPAGANDA",
+   "synonyms": [
+    "AGENCIADOR",
+    "PROPAGANDA"
+   ]
+  },
+  {
+   "code": "292",
+   "name": "AGENTE ADMINISTRATIVO",
+   "synonyms": [
+    "ADMINISTRATIVO",
+    "AGENTE"
+   ]
+  },
+  {
+   "code": "595",
+   "name": "AGENTE DE SERVICOS FUNERARIOS E EMBALSAMADOR",
+   "synonyms": [
+    "AGENTE",
+    "EMBALSAMADOR",
+    "FUNERARIOS",
+    "SERVICOS"
+   ]
+  },
+  {
+   "code": "594",
+   "name": "AGENTE DE VIAGEM E GUIA DE TURISMO",
+   "synonyms": [
+    "AGENTE",
+    "GUIA",
+    "TURISMO",
+    "VIAGEM"
+   ]
+  },
+  {
+   "code": "103",
+   "name": "AGRONOMO",
+   "synonyms": [
+    "AGRONOMO"
+   ]
+  },
+  {
+   "code": "591",
+   "name": "ALFAIATE",
+   "synonyms": [
+    "ALFAIATE"
+   ]
+  },
+  {
+   "code": "126",
+   "name": "ANALISTA DE SISTEMAS",
+   "synonyms": [
+    "ANALISTA",
+    "SISTEMAS"
+   ]
+  },
+  {
+   "code": "923",
+   "name": "APOSENTADO EXCETO FUNCIONARIO PUBLICO",
+   "synonyms": [
+    "APOSENTADO",
+    "FUNCIONARIO",
+    "PUBLICO"
+   ]
+  },
+  {
+   "code": "102",
+   "name": "ARQUITETO",
+   "synonyms": [
+    "ARQUITETO"
+   ]
+  },
+  {
+   "code": "134",
+   "name": "ASSISTENTE SOCIAL",
+   "synonyms": [
+    "ASSISTENTE",
+    "SOCIAL"
+   ]
+  },
+  {
+   "code": "128",
+   "name": "ASTRONOMO E METEOROLOGISTA",
+   "synonyms": [
+    "ASTRONOMO",
+    "METEOROLOGISTA"
+   ]
+  },
+  {
+   "code": "168",
+   "name": "ATLETA PROFISSIONAL E TECNICO EM DESPORTOS",
+   "synonyms": [
+    "ATLETA",
+    "DESPORTOS",
+    "TECNICO"
+   ]
+  },
+  {
+   "code": "162",
+   "name": "ATOR E DIRETOR DE ESPETACULOS PUBLICOS",
+   "synonyms": [
+    "ATOR",
+    "DIRETOR",
+    "ESPETACULOS",
+    "PUBLICOS"
+   ]
+  },
+  {
+   "code": "123",
+   "name": "ATUARIO E MATEMATICO",
+   "synonyms": [
+    "ATUARIO",
+    "MATEMATICO"
+   ]
+  },
+  {
+   "code": "394",
+   "name": "AUXILIAR DE ESCRITORIO E ASSEMELHADOS",
+   "synonyms": [
+    "AUXILIAR",
+    "ESCRITORIO"
+   ]
+  },
+  {
+   "code": "596",
+   "name": "AUXILIAR DE LABORATORIO",
+   "synonyms": [
+    "AUXILIAR",
+    "LABORATORIO"
+   ]
+  },
+  {
+   "code": "395",
+   "name": "BANCARIO E ECONOMIARIO",
+   "synonyms": [
+    "BANCARIO",
+    "ECONOMIARIO"
+   ]
+  },
+  {
+   "code": "135",
+   "name": "BIBLIOTECARIO ARQUIVISTA MUSEOLOGO E ARQUEOLOGO",
+   "synonyms": [
+    "ARQUEOLOGO",
+    "ARQUIVISTA",
+    "BIBLIOTECARIO",
+    "MUSEOLOGO"
+   ]
+  },
+  {
+   "code": "116",
+   "name": "BIOLOGO E BIOMEDICO",
+   "synonyms": [
+    "BIOLOGO",
+    "BIOMEDICO"
+   ]
+  },
+  {
+   "code": "931",
+   "name": "BOLSISTA ESTAGIARIO E ASSEMELHADOS",
+   "synonyms": [
+    "BOLSISTA",
+    "ESTAGIARIO"
+   ]
+  },
+  {
+   "code": "544",
+   "name": "BOMBEIRO E INSTALADOR DE GAS AGUA ESGOTO E ASSEMELHADOS",
+   "synonyms": [
+    "AGUA",
+    "BOMBEIRO",
+    "ESGOTO",
+    "GAS",
+    "INSTALADOR"
+   ]
+  },
+  {
+   "code": "511",
+   "name": "CABELEIREIRO BARBEIRO MANICURE PEDICURE MAQUILADOR ESTETICISTA E MASSAGISTA",
+   "synonyms": [
+    "BARBEIRO",
+    "CABELEIREIRO",
+    "ESTETICISTA",
+    "MANICURE",
+    "MAQUILADOR",
+    "MASSAGISTA",
+    "PEDICURE"
+   ]
+  },
+  {
+   "code": "163",
+   "name": "CANTOR E COMPOSITOR",
+   "synonyms": [
+    "CANTOR",
+    "COMPOSITOR"
+   ]
+  },
+  {
+   "code": "907",
+   "name": "CAPITALISTA RECEBENDO RENDIMENTO DE APLICACAO DE CAPITAL EM ATIVOS FINANCEIROS",
+   "synonyms": [
+    "APLICACAO",
+    "ATIVOS",
+    "CAPITAL",
+    "CAPITALISTA",
+    "FINANCEIROS",
+    "RECEBENDO",
+    "RENDIMENTO"
+   ]
+  },
+  {
+   "code": "391",
+   "name": "CHEFE INTERMEDIARIO",
+   "synonyms": [
+    "CHEFE",
+    "INTERMEDIARIO"
+   ]
+  },
+  {
+   "code": "183",
+   "name": "COMANDANTE DE EMBARCACOES",
+   "synonyms": [
+    "COMANDANTE",
+    "EMBARCACOES"
+   ]
+  },
+  {
+   "code": "182",
+   "name": "COMISSARIO DE BORDO",
+   "synonyms": [
+    "BORDO",
+    "COMISSARIO"
+   ]
+  },
+  {
+   "code": "136",
+   "name": "COMUNICOLOGO",
+   "synonyms": [
+    "COMUNICOLOGO"
+   ]
+  },
+  {
+   "code": "124",
+   "name": "CONTADOR",
+   "synonyms": [
+    "CONTADOR"
+   ]
+  },
+  {
+   "code": "533",
+   "name": "CONTRAMESTRE DE EMBARCACOES",
+   "synonyms": [
+    "CONTRAMESTRE",
+    "EMBARCACOES"
+   ]
+  },
+  {
+   "code": "165",
+   "name": "COREOGRAFO E BAILARINO",
+   "synonyms": [
+    "BAILARINO",
+    "COREOGRAFO"
+   ]
+  },
+  {
+   "code": "403",
+   "name": "CORRETOR DE IMOVEIS, SEGUROS, TITULOS E VALORES",
+   "synonyms": [
+    "CORRETOR",
+    "IMOVEIS",
+    "SEGUROS",
+    "TITULOS",
+    "VALORES"
+   ]
+  },
+  {
+   "code": "193",
+   "name": "DECORADOR",
+   "synonyms": [
+    "DECORADOR"
+   ]
+  },
+  {
+   "code": "214",
+   "name": "DELEGADO DE POLICIA",
+   "synonyms": [
+    "DELEGADO",
+    "POLICIA"
+   ]
+  },
+  {
+   "code": "491",
+   "name": "DEMONSTRADOR",
+   "synonyms": [
+    "DEMONSTRADOR"
+   ]
+  },
+  {
+   "code": "192",
+   "name": "DESENHISTA COMERCIAL",
+   "synonyms": [
+    "COMERCIAL",
+    "DESENHISTA"
+   ]
+  },
+  {
+   "code": "105",
+   "name": "DESENHISTA INDUSTRIAL",
+   "synonyms": [
+    "DESENHISTA",
+    "INDUSTRIAL"
+   ]
+  },
+  {
+   "code": "158",
+   "name": "DESENHISTA TECNICO",
+   "synonyms": [
+    "DESENHISTA",
+    "TECNICO"
+   ]
+  },
+  {
+   "code": "593",
+   "name": "DESPACHANTE INCLUSIVE O ADUANEIRO",
+   "synonyms": [
+    "ADUANEIRO",
+    "DESPACHANTE",
+    "INCLUSIVE"
+   ]
+  },
+  {
+   "code": "212",
+   "name": "DIPLOMATA",
+   "synonyms": [
+    "DIPLOMATA"
+   ]
+  },
+  {
+   "code": "301",
+   "name": "DIRETOR DE EMPRESAS",
+   "synonyms": [
+    "DIRETOR",
+    "EMPRESAS"
+   ]
+  },
+  {
+   "code": "144",
+   "name": "DIRETOR DE ESTABELECIMENTO DE ENSINO",
+   "synonyms": [
+    "DIRETOR",
+    "ENSINO",
+    "ESTABELECIMENTO"
+   ]
+  },
+  {
+   "code": "121",
+   "name": "ECONOMISTA",
+   "synonyms": [
+    "ECONOMISTA"
+   ]
+  },
+  {
+   "code": "703",
+   "name": "ELETRICISTA E ASSEMELHADOS",
+   "synonyms": [
+    "ELETRICISTA"
+   ]
+  },
+  {
+   "code": "542",
+   "name": "ELETRICISTA MANUTENCAO VEICULO AUTO MAQ APARELHOS ELETRICO ELETRONICO E TELECOM",
+   "synonyms": [
+    "APARELHOS",
+    "AUTO",
+    "ELETRICISTA",
+    "ELETRICO",
+    "ELETRONICO",
+    "MANUTENCAO",
+    "MAQ",
+    "TELECOM",
+    "VEICULO"
+   ]
+  },
+  {
+   "code": "598",
+   "name": "EMPREGADO DOMESTICO",
+   "synonyms": [
+    "DOMESTICO",
+    "EMPREGADO"
+   ]
+  },
+  {
+   "code": "161",
+   "name": "EMPRESARIO E PRODUTOR DE ESPETACULOS PUBLICOS",
+   "synonyms": [
+    "EMPRESARIO",
+    "ESPETACULOS",
+    "PRODUTOR",
+    "PUBLICOS"
+   ]
+  },
+  {
+   "code": "113",
+   "name": "ENFERMEIRO E NUTRICIONISTA",
+   "synonyms": [
+    "ENFERMEIRO",
+    "NUTRICIONISTA"
+   ]
+  },
+  {
+   "code": "101",
+   "name": "ENGENHEIRO",
+   "synonyms": [
+    "ENGENHEIRO"
+   ]
+  },
+  {
+   "code": "191",
+   "name": "ESCULTOR, PINTOR E ASSEMELHADOS",
+   "synonyms": [
+    "ESCULTOR",
+    "PINTOR"
+   ]
+  },
+  {
+   "code": "949",
+   "name": "ESPOLIO",
+   "synonyms": [
+    "ESPOLIO"
+   ]
+  },
+  {
+   "code": "122",
+   "name": "ESTATISTICO",
+   "synonyms": [
+    "ESTATISTICO"
+   ]
+  },
+  {
+   "code": "597",
+   "name": "ESTIVADOR CARREGADOR EMBALADOR E ASSEMELHADOS",
+   "synonyms": [
+    "CARREGADOR",
+    "EMBALADOR",
+    "ESTIVADOR"
+   ]
+  },
+  {
+   "code": "117",
+   "name": "FARMACEUTICO",
+   "synonyms": [
+    "FARMACEUTICO"
+   ]
+  },
+  {
+   "code": "413",
+   "name": "FEIRANTE",
+   "synonyms": [
+    "FEIRANTE"
+   ]
+  },
+  {
+   "code": "213",
+   "name": "FISCAL",
+   "synonyms": [
+    "FISCAL"
+   ]
+  },
+  {
+   "code": "106",
+   "name": "FISICO",
+   "synonyms": [
+    "FISICO"
+   ]
+  },
+  {
+   "code": "114",
+   "name": "FISIOTERAPEUTA E TERAPEUTA OCUPACIONAL",
+   "synonyms": [
+    "FISIOTERAPEUTA",
+    "OCUPACIONAL",
+    "TERAPEUTA"
+   ]
+  },
+  {
+   "code": "118",
+   "name": "FONOAUDIOLOGO",
+   "synonyms": [
+    "FONOAUDIOLOGO"
+   ]
+  },
+  {
+   "code": "922",
+   "name": "FUNCIONARIO PUBLICO CIVIL APOSENTADO",
+   "synonyms": [
+    "APOSENTADO",
+    "CIVIL",
+    "FUNCIONARIO",
+    "PUBLICO"
+   ]
+  },
+  {
+   "code": "605",
+   "name": "GARIMPEIRO",
+   "synonyms": [
+    "GARIMPEIRO"
+   ]
+  },
+  {
+   "code": "127",
+   "name": "GEOGRAFO",
+   "synonyms": [
+    "GEOGRAFO"
+   ]
+  },
+  {
+   "code": "107",
+   "name": "GEOLOGO",
+   "synonyms": [
+    "GEOLOGO"
+   ]
+  },
+  {
+   "code": "303",
+   "name": "GERENTE",
+   "synonyms": [
+    "GERENTE"
+   ]
+  },
+  {
+   "code": "521",
+   "name": "GOVERNANTA DE HOTEL CAMAREIRO PORTEIRO COZINHEIRO E GARCOM",
+   "synonyms": [
+    "CAMAREIRO",
+    "COZINHEIRO",
+    "GARCOM",
+    "GOVERNANTA",
+    "HOTEL",
+    "PORTEIRO"
+   ]
+  },
+  {
+   "code": "717",
+   "name": "JOALHEIROS E OURIVES",
+   "synonyms": [
+    "JOALHEIROS",
+    "OURIVES"
+   ]
+  },
+  {
+   "code": "412",
+   "name": "JORNALEIRO",
+   "synonyms": [
+    "JORNALEIRO"
+   ]
+  },
+  {
+   "code": "171",
+   "name": "JORNALISTA",
+   "synonyms": [
+    "JORNALISTA"
+   ]
+  },
+  {
+   "code": "543",
+   "name": "LANTERNEIRO E PINTOR DE VEICULOS METALICOS",
+   "synonyms": [
+    "LANTERNEIRO",
+    "METALICOS",
+    "PINTOR",
+    "VEICULOS"
+   ]
+  },
+  {
+   "code": "404",
+   "name": "LEILOEIRO, AVALIADOR E ASSEMELHADOS",
+   "synonyms": [
+    "AVALIADOR",
+    "LEILOEIRO"
+   ]
+  },
+  {
+   "code": "166",
+   "name": "LOCUTOR E COMENTARISTA DE RADIO E TELEVISAO E RADIALISTA",
+   "synonyms": [
+    "COMENTARISTA",
+    "LOCUTOR",
+    "RADIALISTA",
+    "RADIO",
+    "TELEVISAO"
+   ]
+  },
+  {
+   "code": "535",
+   "name": "MAQUINISTA E FOGUISTA DE EMBARCACOES, LOCOMOTIVAS E ASSEMELH",
+   "synonyms": [
+    "ASSEMELH",
+    "EMBARCACOES",
+    "FOGUISTA",
+    "LOCOMOTIVAS",
+    "MAQUINISTA"
+   ]
+  },
+  {
+   "code": "534",
+   "name": "MARINHEIRO E ASSEMELHADOS",
+   "synonyms": [
+    "MARINHEIRO"
+   ]
+  },
+  {
+   "code": "541",
+   "name": "MECANICO DE MANUTENCAO DE VEICULOS AUTOMOTORES E MAQUINAS",
+   "synonyms": [
+    "AUTOMOTORES",
+    "MANUTENCAO",
+    "MAQUINAS",
+    "MECANICO",
+    "VEICULOS"
+   ]
+  },
+  {
+   "code": "702",
+   "name": "MECANICO MANUTENCAO MONTADOR PREPARADOR OPERADOR DE MAQ E APARELHOS PROD INDUST",
+   "synonyms": [
+    "APARELHOS",
+    "INDUST",
+    "MANUTENCAO",
+    "MAQ",
+    "MECANICO",
+    "MONTADOR",
+    "OPERADOR",
+    "PREPARADOR",
+    "PROD"
+   ]
+  },
+  {
+   "code": "111",
+   "name": "MEDICO",
+   "synonyms": [
+    "MEDICO"
+   ]
+  },
+  {
+   "code": "701",
+   "name": "MESTRE E CONTRAMESTRE",
+   "synonyms": [
+    "CONTRAMESTRE",
+    "MESTRE"
+   ]
+  },
+  {
+   "code": "295",
+   "name": "MILITAR EM GERAL",
+   "synonyms": [
+    "MILITAR"
+   ]
+  },
+  {
+   "code": "921",
+   "name": "MILITAR REFORMADO",
+   "synonyms": [
+    "MILITAR",
+    "REFORMADO"
+   ]
+  },
+  {
+   "code": "492",
+   "name": "MODELO DE MODAS",
+   "synonyms": [
+    "MODAS",
+    "MODELO"
+   ]
+  },
+  {
+   "code": "532",
+   "name": "MOTORISTA DE VEICULOS DE TRANSPORTE DE CARGA",
+   "synonyms": [
+    "CARGA",
+    "MOTORISTA",
+    "TRANSPORTE",
+    "VEICULOS"
+   ]
+  },
+  {
+   "code": "531",
+   "name": "MOTORISTA DE VEICULOS DE TRANSPORTE DE PASSAGEIROS",
+   "synonyms": [
+    "MOTORISTA",
+    "PASSAGEIROS",
+    "TRANSPORTE",
+    "VEICULOS"
+   ]
+  },
+  {
+   "code": "164",
+   "name": "MUSICO",
+   "synonyms": [
+    "MUSICO"
+   ]
+  },
+  {
+   "code": "291",
+   "name": "OCUPANTE DE CARGO DE DIRECAO E ASSESSORAMENTO INTERMEDIARIO",
+   "synonyms": [
+    "ASSESSORAMENTO",
+    "CARGO",
+    "DIRECAO",
+    "INTERMEDIARIO",
+    "OCUPANTE"
+   ]
+  },
+  {
+   "code": "215",
+   "name": "OCUPANTE DE CARGO DE DIRECAO E ASSESSORAMENTO SUPERIOR",
+   "synonyms": [
+    "ASSESSORAMENTO",
+    "CARGO",
+    "DIRECAO",
+    "OCUPANTE",
+    "SUPERIOR"
+   ]
+  },
+  {
+   "code": "115",
+   "name": "ODONTOLOGO",
+   "synonyms": [
+    "ODONTOLOGO"
+   ]
+  },
+  {
+   "code": "216",
+   "name": "OFICIAIS DAS FORCAS ARMADAS E FORCAS AUXILIARES",
+   "synonyms": [
+    "ARMADAS",
+    "AUXILIARES",
+    "FORCAS",
+    "OFICIAIS"
+   ]
+  },
+  {
+   "code": "167",
+   "name": "OPERADOR DE CAMERAS DE CINEMA E TELEVISAO",
+   "synonyms": [
+    "CAMERAS",
+    "CINEMA",
+    "OPERADOR",
+    "TELEVISAO"
+   ]
+  },
+  {
+   "code": "145",
+   "name": "OUTROS TRABALHADORES DE NIVEL SUPERIOR LIGADOS AO ENSINO",
+   "synonyms": [
+    "ENSINO",
+    "LIGADOS",
+    "NIVEL",
+    "OUTROS",
+    "SUPERIOR",
+    "TRABALHADORES"
+   ]
+  },
+  {
+   "code": "924",
+   "name": "PENSIONISTA",
+   "synonyms": [
+    "PENSIONISTA"
+   ]
+  },
+  {
+   "code": "181",
+   "name": "PILOTO DE AERONAVES",
+   "synonyms": [
+    "AERONAVES",
+    "PILOTO"
+   ]
+  },
+  {
+   "code": "203",
+   "name": "PODER EXECUTIVO PRESIDENTE MINISTRO GOVERNADOR SECRETARIO E MEMBROS DO MP",
+   "synonyms": [
+    "EXECUTIVO",
+    "GOVERNADOR",
+    "MEMBROS",
+    "MINISTRO",
+    "PODER",
+    "PRESIDENTE",
+    "SECRETARIO"
+   ]
+  },
+  {
+   "code": "205",
+   "name": "PODER JUDICIARIO MINISTRO DE TRIBUNAL SUPERIOR DESEMBARGADOR E JUIZ",
+   "synonyms": [
+    "DESEMBARGADOR",
+    "JUDICIARIO",
+    "JUIZ",
+    "MINISTRO",
+    "PODER",
+    "SUPERIOR",
+    "TRIBUNAL"
+   ]
+  },
+  {
+   "code": "201",
+   "name": "PODER LEGISLATIVO SENADOR DEPUTADO FEDERAL DEPUTADO ESTADUAL E VEREADOR",
+   "synonyms": [
+    "DEPUTADO",
+    "ESTADUAL",
+    "FEDERAL",
+    "LEGISLATIVO",
+    "PODER",
+    "SENADOR",
+    "VEREADOR"
+   ]
+  },
+  {
+   "code": "501",
+   "name": "PORTEIRO DE EDIFICIO ASCENSORISTA GARAGISTA E FAXINEIRO",
+   "synonyms": [
+    "ASCENSORISTA",
+    "EDIFICIO",
+    "FAXINEIRO",
+    "GARAGISTA",
+    "PORTEIRO"
+   ]
+  },
+  {
+   "code": "211",
+   "name": "PROCURADOR E ASSEMELHADOS",
+   "synonyms": [
+    "PROCURADOR"
+   ]
+  },
+  {
+   "code": "143",
+   "name": "PROFESSORES DE ENSINO DE PRIMEIRO E SEGUNDO GRAUS",
+   "synonyms": [
+    "ENSINO",
+    "GRAUS",
+    "PRIMEIRO",
+    "PROFESSORES",
+    "SEGUNDO"
+   ]
+  },
+  {
+   "code": "142",
+   "name": "PROFESSORES DE ENSINO SUPERIOR",
+   "synonyms": [
+    "ENSINO",
+    "PROFESSORES",
+    "SUPERIOR"
+   ]
+  },
+  {
+   "code": "456",
+   "name": "PROFISSAO CRIADA PARA TESTE",
+   "synonyms": [
+    "CRIADA",
+    "PROFISSAO",
+    "TESTE"
+   ]
+  },
+  {
+   "code": "138",
+   "name": "PROFISSIONAIS DE LETRAS E DE ARTES",
+   "synonyms": [
+    "ARTES",
+    "LETRAS"
+   ]
+  },
+  {
+   "code": "901",
+   "name": "PROPRIETARIO DE ESTABELECIMENTO AGRICOLA DA PECUARIA FLORESTAL",
+   "synonyms": [
+    "AGRICOLA",
+    "ESTABELECIMENTO",
+    "FLORESTAL",
+    "PECUARIA",
+    "PROPRIETARIO"
+   ]
+  },
+  {
+   "code": "902",
+   "name": "PROPRIETARIO DE ESTABELECIMENTO COMERCIAL",
+   "synonyms": [
+    "COMERCIAL",
+    "ESTABELECIMENTO",
+    "PROPRIETARIO"
+   ]
+  },
+  {
+   "code": "904",
+   "name": "PROPRIETARIO DE ESTABELECIMENTO DE PRESTACAO DE SERVICOS",
+   "synonyms": [
+    "ESTABELECIMENTO",
+    "PRESTACAO",
+    "PROPRIETARIO",
+    "SERVICOS"
+   ]
+  },
+  {
+   "code": "903",
+   "name": "PROPRIETARIO DE ESTABELECIMENTO INDUSTRIAL",
+   "synonyms": [
+    "ESTABELECIMENTO",
+    "INDUSTRIAL",
+    "PROPRIETARIO"
+   ]
+  },
+  {
+   "code": "906",
+   "name": "PROPRIETARIO DE IMOVEL, RECEBENDO RENDIMENTO DE ALUGUEL",
+   "synonyms": [
+    "ALUGUEL",
+    "IMOVEL",
+    "PROPRIETARIO",
+    "RECEBENDO",
+    "RENDIMENTO"
+   ]
+  },
+  {
+   "code": "905",
+   "name": "PROPRIETARIO DE MICROEMPRESA",
+   "synonyms": [
+    "MICROEMPRESA",
+    "PROPRIETARIO"
+   ]
+  },
+  {
+   "code": "592",
+   "name": "PROTETICO",
+   "synonyms": [
+    "PROTETICO"
+   ]
+  },
+  {
+   "code": "132",
+   "name": "PSICOLOGO",
+   "synonyms": [
+    "PSICOLOGO"
+   ]
+  },
+  {
+   "code": "172",
+   "name": "PUBLICITARIO",
+   "synonyms": [
+    "PUBLICITARIO"
+   ]
+  },
+  {
+   "code": "104",
+   "name": "QUIMICO",
+   "synonyms": [
+    "QUIMICO"
+   ]
+  },
+  {
+   "code": "137",
+   "name": "RELACOES PUBLICAS",
+   "synonyms": [
+    "PUBLICAS",
+    "RELACOES"
+   ]
+  },
+  {
+   "code": "910",
+   "name": "SACERDOTES OU MEMBROS DE ORDENS OU SEITAS RELIGIOSAS",
+   "synonyms": [
+    "MEMBROS",
+    "ORDENS",
+    "RELIGIOSAS",
+    "SACERDOTES",
+    "SEITAS"
+   ]
+  },
+  {
+   "code": "393",
+   "name": "SECRETARIO ESTENOGRAFO DATILOGRAFO RECEPCIONISTA TELEFONISTA E ASSEMELHADOS",
+   "synonyms": [
+    "DATILOGRAFO",
+    "ESTENOGRAFO",
+    "RECEPCIONISTA",
+    "SECRETARIO",
+    "TELEFONISTA"
+   ]
+  },
+  {
+   "code": "396",
+   "name": "SECURITARIO",
+   "synonyms": [
+    "SECURITARIO"
+   ]
+  },
+  {
+   "code": "293",
+   "name": "SERVENTUARIO DE JUSTICA",
+   "synonyms": [
+    "JUSTICA",
+    "SERVENTUARIO"
+   ]
+  },
+  {
+   "code": "297",
+   "name": "SERVIDOR PUBLICO ESTADUAL",
+   "synonyms": [
+    "ESTADUAL",
+    "PUBLICO",
+    "SERVIDOR"
+   ]
+  },
+  {
+   "code": "296",
+   "name": "SERVIDOR PUBLICO FEDERAL",
+   "synonyms": [
+    "FEDERAL",
+    "PUBLICO",
+    "SERVIDOR"
+   ]
+  },
+  {
+   "code": "298",
+   "name": "SERVIDOR PUBLICO MUNICIPAL",
+   "synonyms": [
+    "MUNICIPAL",
+    "PUBLICO",
+    "SERVIDOR"
+   ]
+  },
+  {
+   "code": "133",
+   "name": "SOCIOLOGO",
+   "synonyms": [
+    "SOCIOLOGO"
+   ]
+  },
+  {
+   "code": "401",
+   "name": "SUPERVISOR, INSPETOR E AGENTE DE COMPRAS E VENDAS",
+   "synonyms": [
+    "AGENTE",
+    "COMPRAS",
+    "INSPETOR",
+    "SUPERVISOR",
+    "VENDAS"
+   ]
+  },
+  {
+   "code": "294",
+   "name": "TABELIAO",
+   "synonyms": [
+    "TABELIAO"
+   ]
+  },
+  {
+   "code": "152",
+   "name": "TECNICO DE BIOLOGIA",
+   "synonyms": [
+    "BIOLOGIA",
+    "TECNICO"
+   ]
+  },
+  {
+   "code": "151",
+   "name": "TECNICO DE CONTABILIDADE E DE ESTATISTICA",
+   "synonyms": [
+    "CONTABILIDADE",
+    "ESTATISTICA",
+    "TECNICO"
+   ]
+  },
+  {
+   "code": "156",
+   "name": "TECNICO DE ELETRICIDADE, ELETRONICA E TELECOMUNICACOES",
+   "synonyms": [
+    "ELETRICIDADE",
+    "ELETRONICA",
+    "TECNICO",
+    "TELECOMUNICACOES"
+   ]
+  },
+  {
+   "code": "157",
+   "name": "TECNICO DE LABORATORIO E RAIO X",
+   "synonyms": [
+    "LABORATORIO",
+    "RAIO",
+    "TECNICO"
+   ]
+  },
+  {
+   "code": "155",
+   "name": "TECNICO DE MECANICA",
+   "synonyms": [
+    "MECANICA",
+    "TECNICO"
+   ]
+  },
+  {
+   "code": "154",
+   "name": "TECNICO DE QUIMICA",
+   "synonyms": [
+    "QUIMICA",
+    "TECNICO"
+   ]
+  },
+  {
+   "code": "153",
+   "name": "TECNICO EM AGRONOMIA E AGRIMENSURA",
+   "synonyms": [
+    "AGRIMENSURA",
+    "AGRONOMIA",
+    "TECNICO"
+   ]
+  },
+  {
+   "code": "108",
+   "name": "TECNOLOGO",
+   "synonyms": [
+    "TECNOLOGO"
+   ]
+  },
+  {
+   "code": "601",
+   "name": "TRABALHADOR AGRICOLA",
+   "synonyms": [
+    "AGRICOLA",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "602",
+   "name": "TRABALHADOR DA PECUARIA",
+   "synonyms": [
+    "PECUARIA",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "604",
+   "name": "TRABALHADOR DA PESCA",
+   "synonyms": [
+    "PESCA",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "711",
+   "name": "TRABALHADOR DE ARTES GRAFICAS",
+   "synonyms": [
+    "ARTES",
+    "GRAFICAS",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "709",
+   "name": "TRABALHADOR DE CONSTRUCAO CIVIL",
+   "synonyms": [
+    "CIVIL",
+    "CONSTRUCAO",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "713",
+   "name": "TRABALHADOR DE FABRICACAO DE ARTEFATOS DE MADEIRA",
+   "synonyms": [
+    "ARTEFATOS",
+    "FABRICACAO",
+    "MADEIRA",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "715",
+   "name": "TRABALHADOR DE FABRICACAO DE CALCADOS E ARTEFATOS DE COURO",
+   "synonyms": [
+    "ARTEFATOS",
+    "CALCADOS",
+    "COURO",
+    "FABRICACAO",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "714",
+   "name": "TRABALHADOR DE FABRICACAO DE PAPEL E PAPELAO",
+   "synonyms": [
+    "FABRICACAO",
+    "PAPEL",
+    "PAPELAO",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "716",
+   "name": "TRABALHADOR DE FABRICACAO DE PRODUTOS DE BORRACHA E PLASTICO",
+   "synonyms": [
+    "BORRACHA",
+    "FABRICACAO",
+    "PLASTICO",
+    "PRODUTOS",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "712",
+   "name": "TRABALHADOR DE FABRICACAO DE PRODUTOS TEXTEIS EXCETO ROUPAS",
+   "synonyms": [
+    "FABRICACAO",
+    "PRODUTOS",
+    "ROUPAS",
+    "TEXTEIS",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "705",
+   "name": "TRABALHADOR DE FABRICACAO DE ROUPAS",
+   "synonyms": [
+    "FABRICACAO",
+    "ROUPAS",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "710",
+   "name": "TRABALHADOR DE FABRICACAO E PREPARACAO DE ALIMENTOS E BEBIDA",
+   "synonyms": [
+    "ALIMENTOS",
+    "BEBIDA",
+    "FABRICACAO",
+    "PREPARACAO",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "704",
+   "name": "TRABALHADOR DE INSTALACOES DE PROCESSAMENTO QUIMICO",
+   "synonyms": [
+    "INSTALACOES",
+    "PROCESSAMENTO",
+    "QUIMICO",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "706",
+   "name": "TRABALHADOR DE TRATAMENTO DE FUMO E DE FABRICACAO DE CIGARROS E CHARUTOS",
+   "synonyms": [
+    "CHARUTOS",
+    "CIGARROS",
+    "FABRICACAO",
+    "FUMO",
+    "TRABALHADOR",
+    "TRATAMENTO"
+   ]
+  },
+  {
+   "code": "708",
+   "name": "TRABALHADOR DE USINAGEM DE METAIS",
+   "synonyms": [
+    "METAIS",
+    "TRABALHADOR",
+    "USINAGEM"
+   ]
+  },
+  {
+   "code": "392",
+   "name": "TRABALHADOR DOS SERVICOS DE CONTABILIDADE DE CAIXA E TRABALHADORES ASSEMELHADOS",
+   "synonyms": [
+    "CAIXA",
+    "CONTABILIDADE",
+    "SERVICOS",
+    "TRABALHADOR",
+    "TRABALHADORES"
+   ]
+  },
+  {
+   "code": "603",
+   "name": "TRABALHADOR FLORESTAL",
+   "synonyms": [
+    "FLORESTAL",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "707",
+   "name": "TRABALHADOR METALURGICO E SIDERURGICO",
+   "synonyms": [
+    "METALURGICO",
+    "SIDERURGICO",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "517",
+   "name": "TRABALHADORES DOS SERVICOS DE PROTECAO E SEGURANCA EXCETO MILITAR",
+   "synonyms": [
+    "MILITAR",
+    "PROTECAO",
+    "SEGURANCA",
+    "SERVICOS",
+    "TRABALHADORES"
+   ]
+  },
+  {
+   "code": "411",
+   "name": "VENDEDOR DE COMERCIO VAREJISTA E ATACADISTA",
+   "synonyms": [
+    "ATACADISTA",
+    "COMERCIO",
+    "VAREJISTA",
+    "VENDEDOR"
+   ]
+  },
+  {
+   "code": "402",
+   "name": "VENDEDOR PRACISTA REPRESENTANTE COMERCIAL CAIXEIRO VIAJANTE E ASSEMELHADOS",
+   "synonyms": [
+    "CAIXEIRO",
+    "COMERCIAL",
+    "PRACISTA",
+    "REPRESENTANTE",
+    "VENDEDOR",
+    "VIAJANTE"
+   ]
+  },
+  {
+   "code": "112",
+   "name": "VETERINARIO E ZOOTECNISTA",
+   "synonyms": [
+    "VETERINARIO",
+    "ZOOTECNISTA"
+   ]
+  }
+ ],
+ "informal": [
+  {
+   "code": "187689",
+   "name": "ACOUGUEIRO",
+   "synonyms": [
+    "ACOUGUEIRO"
+   ]
+  },
+  {
+   "code": "72980821",
+   "name": "ACUPUNTURISTA",
+   "synonyms": [
+    "ACUPUNTURISTA"
+   ]
+  },
+  {
+   "code": "72981095",
+   "name": "ADESTRADOR DE ANIMAIS",
+   "synonyms": [
+    "ADESTRADOR",
+    "ANIMAIS"
+   ]
+  },
+  {
+   "code": "72981131",
+   "name": "ADMINISTRADOR",
+   "synonyms": [
+    "ADMINISTRADOR"
+   ]
+  },
+  {
+   "code": "518729",
+   "name": "ADVOGADO",
+   "synonyms": [
+    "ADVOGADO"
+   ]
+  },
+  {
+   "code": "72981142",
+   "name": "AFIADOR",
+   "synonyms": [
+    "AFIADOR"
+   ]
+  },
+  {
+   "code": "187690",
+   "name": "AGRICULTOR",
+   "synonyms": [
+    "AGRICULTOR"
+   ]
+  },
+  {
+   "code": "551315",
+   "name": "AGRONOMO",
+   "synonyms": [
+    "AGRONOMO"
+   ]
+  },
+  {
+   "code": "72981148",
+   "name": "ALAMBIQUEIRO",
+   "synonyms": [
+    "ALAMBIQUEIRO"
+   ]
+  },
+  {
+   "code": "187691",
+   "name": "ALFAIATE",
+   "synonyms": [
+    "ALFAIATE"
+   ]
+  },
+  {
+   "code": "547893",
+   "name": "ANALISTA DE SISTEMA",
+   "synonyms": [
+    "ANALISTA",
+    "SISTEMA"
+   ]
+  },
+  {
+   "code": "530056",
+   "name": "ARQUITETO",
+   "synonyms": [
+    "ARQUITETO"
+   ]
+  },
+  {
+   "code": "72981171",
+   "name": "ARTISTA DE CIRCO",
+   "synonyms": [
+    "ARTISTA",
+    "CIRCO"
+   ]
+  },
+  {
+   "code": "594629",
+   "name": "ARTISTA DE DANÇA",
+   "synonyms": [
+    "ARTISTA",
+    "DANÇA"
+   ]
+  },
+  {
+   "code": "187694",
+   "name": "ARTISTA VISUAL",
+   "synonyms": [
+    "ARTISTA",
+    "VISUAL"
+   ]
+  },
+  {
+   "code": "72981178",
+   "name": "ASTROLOGO E NUMEROLOGO",
+   "synonyms": [
+    "ASTROLOGO",
+    "NUMEROLOGO"
+   ]
+  },
+  {
+   "code": "2885158",
+   "name": "ATIVIDADES RELIGIOSAS",
+   "synonyms": [
+    "ATIVIDADES",
+    "RELIGIOSAS"
+   ]
+  },
+  {
+   "code": "72981183",
+   "name": "ATLETA",
+   "synonyms": [
+    "ATLETA"
+   ]
+  },
+  {
+   "code": "594534",
+   "name": "ATOR",
+   "synonyms": [
+    "ATOR"
+   ]
+  },
+  {
+   "code": "187698",
+   "name": "AUXILIAR GERAL",
+   "synonyms": [
+    "AUXILIAR"
+   ]
+  },
+  {
+   "code": "187699",
+   "name": "BABA",
+   "synonyms": [
+    "BABA"
+   ]
+  },
+  {
+   "code": "187702",
+   "name": "BARBEIRO",
+   "synonyms": [
+    "BARBEIRO"
+   ]
+  },
+  {
+   "code": "72981223",
+   "name": "BIOLOGO",
+   "synonyms": [
+    "BIOLOGO"
+   ]
+  },
+  {
+   "code": "72981229",
+   "name": "BIOMEDICO",
+   "synonyms": [
+    "BIOMEDICO"
+   ]
+  },
+  {
+   "code": "187704",
+   "name": "BORDADOR",
+   "synonyms": [
+    "BORDADOR"
+   ]
+  },
+  {
+   "code": "187705",
+   "name": "BORRACHEIRO",
+   "synonyms": [
+    "BORRACHEIRO"
+   ]
+  },
+  {
+   "code": "187708",
+   "name": "CABELEIREIRO(A)",
+   "synonyms": [
+    "CABELEIREIRO"
+   ]
+  },
+  {
+   "code": "551327",
+   "name": "CAMAREIRO(A)",
+   "synonyms": [
+    "CAMAREIRO"
+   ]
+  },
+  {
+   "code": "187731",
+   "name": "CAMINHONEIRO AUTONOMO",
+   "synonyms": [
+    "AUTONOMO",
+    "CAMINHONEIRO"
+   ]
+  },
+  {
+   "code": "551340",
+   "name": "CANTOR(A)",
+   "synonyms": [
+    "CANTOR"
+   ]
+  },
+  {
+   "code": "187710",
+   "name": "CARPINTEIRO",
+   "synonyms": [
+    "CARPINTEIRO"
+   ]
+  },
+  {
+   "code": "72981250",
+   "name": "CARREGADOR DE MERCADORIAS",
+   "synonyms": [
+    "CARREGADOR",
+    "MERCADORIAS"
+   ]
+  },
+  {
+   "code": "187711",
+   "name": "CARROCEIRO",
+   "synonyms": [
+    "CARROCEIRO"
+   ]
+  },
+  {
+   "code": "594226",
+   "name": "CARTOGRAFO",
+   "synonyms": [
+    "CARTOGRAFO"
+   ]
+  },
+  {
+   "code": "72981272",
+   "name": "CATADORES DE MATERIAL RECICLAVEL",
+   "synonyms": [
+    "CATADORES",
+    "MATERIAL",
+    "RECICLAVEL"
+   ]
+  },
+  {
+   "code": "72981281",
+   "name": "CERAMISTA",
+   "synonyms": [
+    "CERAMISTA"
+   ]
+  },
+  {
+   "code": "72981292",
+   "name": "CHAVEIRO",
+   "synonyms": [
+    "CHAVEIRO"
+   ]
+  },
+  {
+   "code": "187712",
+   "name": "COBRADOR",
+   "synonyms": [
+    "COBRADOR"
+   ]
+  },
+  {
+   "code": "594564",
+   "name": "COMENTARISTA DE RADIO E TELEVISAO",
+   "synonyms": [
+    "COMENTARISTA",
+    "RADIO",
+    "TELEVISAO"
+   ]
+  },
+  {
+   "code": "594668",
+   "name": "COMPOSITOR",
+   "synonyms": [
+    "COMPOSITOR"
+   ]
+  },
+  {
+   "code": "187713",
+   "name": "CONFEITEIRO(A)",
+   "synonyms": [
+    "CONFEITEIRO"
+   ]
+  },
+  {
+   "code": "594320",
+   "name": "CONSERTADOR DE APARELHO ELETRONICO ELETRODOMESTICO",
+   "synonyms": [
+    "APARELHO",
+    "CONSERTADOR",
+    "ELETRODOMESTICO",
+    "ELETRONICO"
+   ]
+  },
+  {
+   "code": "548201",
+   "name": "CONSULTOR",
+   "synonyms": [
+    "CONSULTOR"
+   ]
+  },
+  {
+   "code": "530063",
+   "name": "CONTADOR",
+   "synonyms": [
+    "CONTADOR"
+   ]
+  },
+  {
+   "code": "187714",
+   "name": "CORRETOR",
+   "synonyms": [
+    "CORRETOR"
+   ]
+  },
+  {
+   "code": "187715",
+   "name": "COSTUREIRO(A)",
+   "synonyms": [
+    "COSTUREIRO"
+   ]
+  },
+  {
+   "code": "187717",
+   "name": "COZINHEIRO(A)",
+   "synonyms": [
+    "COZINHEIRO"
+   ]
+  },
+  {
+   "code": "72981314",
+   "name": "CROCHETEIRO A MAO",
+   "synonyms": [
+    "CROCHETEIRO",
+    "MAO"
+   ]
+  },
+  {
+   "code": "72981330",
+   "name": "CUIDADOR DE IDOSOS",
+   "synonyms": [
+    "CUIDADOR",
+    "IDOSOS"
+   ]
+  },
+  {
+   "code": "187718",
+   "name": "DECORADOR(A)",
+   "synonyms": [
+    "DECORADOR"
+   ]
+  },
+  {
+   "code": "187719",
+   "name": "DEDETIZADOR",
+   "synonyms": [
+    "DEDETIZADOR"
+   ]
+  },
+  {
+   "code": "701108",
+   "name": "DEPOSITOS PCI PAI",
+   "synonyms": [
+    "DEPOSITOS",
+    "PAI",
+    "PCI"
+   ]
+  },
+  {
+   "code": "908743",
+   "name": "DESENHISTA",
+   "synonyms": [
+    "DESENHISTA"
+   ]
+  },
+  {
+   "code": "187720",
+   "name": "DESPACHANTE",
+   "synonyms": [
+    "DESPACHANTE"
+   ]
+  },
+  {
+   "code": "187722",
+   "name": "DIGITADOR",
+   "synonyms": [
+    "DIGITADOR"
+   ]
+  },
+  {
+   "code": "551380",
+   "name": "ECONOMISTA",
+   "synonyms": [
+    "ECONOMISTA"
+   ]
+  },
+  {
+   "code": "187724",
+   "name": "ELETRICISTA",
+   "synonyms": [
+    "ELETRICISTA"
+   ]
+  },
+  {
+   "code": "187703",
+   "name": "ENCANADOR",
+   "synonyms": [
+    "ENCANADOR"
+   ]
+  },
+  {
+   "code": "187725",
+   "name": "ENFERMEIRO(A)",
+   "synonyms": [
+    "ENFERMEIRO"
+   ]
+  },
+  {
+   "code": "518730",
+   "name": "ENGENHEIRO",
+   "synonyms": [
+    "ENGENHEIRO"
+   ]
+  },
+  {
+   "code": "72981341",
+   "name": "ENGRAXATE",
+   "synonyms": [
+    "ENGRAXATE"
+   ]
+  },
+  {
+   "code": "72981358",
+   "name": "ESOTERICO E PARANORMAL",
+   "synonyms": [
+    "ESOTERICO",
+    "PARANORMAL"
+   ]
+  },
+  {
+   "code": "72981345",
+   "name": "ESTETICISTA",
+   "synonyms": [
+    "ESTETICISTA"
+   ]
+  },
+  {
+   "code": "187726",
+   "name": "ESTOFADOR",
+   "synonyms": [
+    "ESTOFADOR"
+   ]
+  },
+  {
+   "code": "72981429",
+   "name": "EXTRATIVISTA",
+   "synonyms": [
+    "EXTRATIVISTA"
+   ]
+  },
+  {
+   "code": "72981434",
+   "name": "FARMACEUTICO",
+   "synonyms": [
+    "FARMACEUTICO"
+   ]
+  },
+  {
+   "code": "187727",
+   "name": "FAXINEIRO(A)",
+   "synonyms": [
+    "FAXINEIRO"
+   ]
+  },
+  {
+   "code": "187728",
+   "name": "FEIRANTE",
+   "synonyms": [
+    "FEIRANTE"
+   ]
+  },
+  {
+   "code": "784603",
+   "name": "FISIOTERAPEUTA",
+   "synonyms": [
+    "FISIOTERAPEUTA"
+   ]
+  },
+  {
+   "code": "551383",
+   "name": "FONAUDIOLOGO",
+   "synonyms": [
+    "FONAUDIOLOGO"
+   ]
+  },
+  {
+   "code": "187730",
+   "name": "FOTOGRAFO(A)",
+   "synonyms": [
+    "FOTOGRAFO"
+   ]
+  },
+  {
+   "code": "187737",
+   "name": "FUNILEIRO",
+   "synonyms": [
+    "FUNILEIRO"
+   ]
+  },
+  {
+   "code": "72981475",
+   "name": "GANDULA",
+   "synonyms": [
+    "GANDULA"
+   ]
+  },
+  {
+   "code": "187733",
+   "name": "GARCOM GARCONETE",
+   "synonyms": [
+    "GARCOM",
+    "GARCONETE"
+   ]
+  },
+  {
+   "code": "578245",
+   "name": "GEOLOGO",
+   "synonyms": [
+    "GEOLOGO"
+   ]
+  },
+  {
+   "code": "72981490",
+   "name": "GESSEIRO",
+   "synonyms": [
+    "GESSEIRO"
+   ]
+  },
+  {
+   "code": "72981506",
+   "name": "GUARDADOR DE VEÍCULOS (FLANELINHA)",
+   "synonyms": [
+    "FLANELINHA",
+    "GUARDADOR",
+    "VEÍCULOS"
+   ]
+  },
+  {
+   "code": "187735",
+   "name": "GUIA DE TURISMO",
+   "synonyms": [
+    "GUIA",
+    "TURISMO"
+   ]
+  },
+  {
+   "code": "72981528",
+   "name": "INTERPRETE",
+   "synonyms": [
+    "INTERPRETE"
+   ]
+  },
+  {
+   "code": "187736",
+   "name": "JARDINEIRO",
+   "synonyms": [
+    "JARDINEIRO"
+   ]
+  },
+  {
+   "code": "72981549",
+   "name": "JOALHEIRO E OURIVES",
+   "synonyms": [
+    "JOALHEIRO",
+    "OURIVES"
+   ]
+  },
+  {
+   "code": "72981563",
+   "name": "JORNALEIRO",
+   "synonyms": [
+    "JORNALEIRO"
+   ]
+  },
+  {
+   "code": "551392",
+   "name": "JORNALISTA",
+   "synonyms": [
+    "JORNALISTA"
+   ]
+  },
+  {
+   "code": "72981582",
+   "name": "LADRILHEIRO",
+   "synonyms": [
+    "LADRILHEIRO"
+   ]
+  },
+  {
+   "code": "187738",
+   "name": "LAVADOR DE VEÍCULOS",
+   "synonyms": [
+    "LAVADOR",
+    "VEÍCULOS"
+   ]
+  },
+  {
+   "code": "72981593",
+   "name": "LAVADOR E PASSADOR DE ROUPAS",
+   "synonyms": [
+    "LAVADOR",
+    "PASSADOR",
+    "ROUPAS"
+   ]
+  },
+  {
+   "code": "72981607",
+   "name": "LIMPADOR DE FACHADAS",
+   "synonyms": [
+    "FACHADAS",
+    "LIMPADOR"
+   ]
+  },
+  {
+   "code": "187741",
+   "name": "MANICURE, PEDICURE",
+   "synonyms": [
+    "MANICURE",
+    "PEDICURE"
+   ]
+  },
+  {
+   "code": "72981611",
+   "name": "MANOBRISTA",
+   "synonyms": [
+    "MANOBRISTA"
+   ]
+  },
+  {
+   "code": "187742",
+   "name": "MAQUIADOR",
+   "synonyms": [
+    "MAQUIADOR"
+   ]
+  },
+  {
+   "code": "187745",
+   "name": "MARCENEIRO",
+   "synonyms": [
+    "MARCENEIRO"
+   ]
+  },
+  {
+   "code": "72981622",
+   "name": "MASSAGISTA",
+   "synonyms": [
+    "MASSAGISTA"
+   ]
+  },
+  {
+   "code": "187746",
+   "name": "MECÂNICO",
+   "synonyms": [
+    "MECÂNICO"
+   ]
+  },
+  {
+   "code": "72981634",
+   "name": "MINHOCULTOR",
+   "synonyms": [
+    "MINHOCULTOR"
+   ]
+  },
+  {
+   "code": "578459",
+   "name": "MODELO.",
+   "synonyms": [
+    "MODELO"
+   ]
+  },
+  {
+   "code": "72981649",
+   "name": "MONTADOR DE MÓVEIS",
+   "synonyms": [
+    "MONTADOR",
+    "MÓVEIS"
+   ]
+  },
+  {
+   "code": "187747",
+   "name": "MOTOBOY",
+   "synonyms": [
+    "MOTOBOY"
+   ]
+  },
+  {
+   "code": "187748",
+   "name": "MOTORISTA",
+   "synonyms": [
+    "MOTORISTA"
+   ]
+  },
+  {
+   "code": "532571",
+   "name": "MUSICO",
+   "synonyms": [
+    "MUSICO"
+   ]
+  },
+  {
+   "code": "530049",
+   "name": "MÉDICO",
+   "synonyms": [
+    "MÉDICO"
+   ]
+  },
+  {
+   "code": "552102",
+   "name": "NUTRICIONISTA",
+   "synonyms": [
+    "NUTRICIONISTA"
+   ]
+  },
+  {
+   "code": "532818",
+   "name": "ODONTOLOGO",
+   "synonyms": [
+    "ODONTOLOGO"
+   ]
+  },
+  {
+   "code": "72981662",
+   "name": "OLEIRO (FAB TELHAS E TIJOLOS)",
+   "synonyms": [
+    "FAB",
+    "OLEIRO",
+    "TELHAS",
+    "TIJOLOS"
+   ]
+  },
+  {
+   "code": "594234",
+   "name": "OPERADOR DE CÂMERA",
+   "synonyms": [
+    "CÂMERA",
+    "OPERADOR"
+   ]
+  },
+  {
+   "code": "187749",
+   "name": "PADEIRO",
+   "synonyms": [
+    "PADEIRO"
+   ]
+  },
+  {
+   "code": "187750",
+   "name": "PECUARISTA",
+   "synonyms": [
+    "PECUARISTA"
+   ]
+  },
+  {
+   "code": "187751",
+   "name": "PEDREIRO",
+   "synonyms": [
+    "PEDREIRO"
+   ]
+  },
+  {
+   "code": "559587",
+   "name": "PENSÃO INFORMAL",
+   "synonyms": [
+    "INFORMAL",
+    "PENSÃO"
+   ]
+  },
+  {
+   "code": "188540",
+   "name": "PESCADOR.",
+   "synonyms": [
+    "PESCADOR"
+   ]
+  },
+  {
+   "code": "187753",
+   "name": "PESQUISADOR",
+   "synonyms": [
+    "PESQUISADOR"
+   ]
+  },
+  {
+   "code": "85635245",
+   "name": "PILOTO DE AERONAVE",
+   "synonyms": [
+    "AERONAVE",
+    "PILOTO"
+   ]
+  },
+  {
+   "code": "187754",
+   "name": "PINTOR",
+   "synonyms": [
+    "PINTOR"
+   ]
+  },
+  {
+   "code": "72981675",
+   "name": "PIPOQUEIRO",
+   "synonyms": [
+    "PIPOQUEIRO"
+   ]
+  },
+  {
+   "code": "72981687",
+   "name": "PODÓLOGO",
+   "synonyms": [
+    "PODÓLOGO"
+   ]
+  },
+  {
+   "code": "72981697",
+   "name": "POETA",
+   "synonyms": [
+    "POETA"
+   ]
+  },
+  {
+   "code": "187755",
+   "name": "PORTEIRO, VIGIA",
+   "synonyms": [
+    "PORTEIRO",
+    "VIGIA"
+   ]
+  },
+  {
+   "code": "531800",
+   "name": "PROFESSOR",
+   "synonyms": [
+    "PROFESSOR"
+   ]
+  },
+  {
+   "code": "72981710",
+   "name": "PROFISSIONAL DO SEXO",
+   "synonyms": [
+    "SEXO"
+   ]
+  },
+  {
+   "code": "532425",
+   "name": "PROGRAMADOR",
+   "synonyms": [
+    "PROGRAMADOR"
+   ]
+  },
+  {
+   "code": "594222",
+   "name": "PROMOTOR DE EVENTOS",
+   "synonyms": [
+    "EVENTOS",
+    "PROMOTOR"
+   ]
+  },
+  {
+   "code": "2604654",
+   "name": "PROTÉTICO",
+   "synonyms": [
+    "PROTÉTICO"
+   ]
+  },
+  {
+   "code": "551534",
+   "name": "PSICÓLOGO",
+   "synonyms": [
+    "PSICÓLOGO"
+   ]
+  },
+  {
+   "code": "551586",
+   "name": "PUBLICITÁRIO",
+   "synonyms": [
+    "PUBLICITÁRIO"
+   ]
+  },
+  {
+   "code": "72981722",
+   "name": "QUIROPRAXISTA",
+   "synonyms": [
+    "QUIROPRAXISTA"
+   ]
+  },
+  {
+   "code": "72981731",
+   "name": "RAIZEIRO",
+   "synonyms": [
+    "RAIZEIRO"
+   ]
+  },
+  {
+   "code": "187756",
+   "name": "RELOJOEIRO",
+   "synonyms": [
+    "RELOJOEIRO"
+   ]
+  },
+  {
+   "code": "187759",
+   "name": "REPRESETANTE COMERCIAL",
+   "synonyms": [
+    "COMERCIAL",
+    "REPRESETANTE"
+   ]
+  },
+  {
+   "code": "187783",
+   "name": "SACOLEIRA",
+   "synonyms": [
+    "SACOLEIRA"
+   ]
+  },
+  {
+   "code": "72981740",
+   "name": "SALVA-VIDAS",
+   "synonyms": [
+    "SALVA",
+    "VIDAS"
+   ]
+  },
+  {
+   "code": "187785",
+   "name": "SAPATEIRO",
+   "synonyms": [
+    "SAPATEIRO"
+   ]
+  },
+  {
+   "code": "187788",
+   "name": "SERRALHEIRO",
+   "synonyms": [
+    "SERRALHEIRO"
+   ]
+  },
+  {
+   "code": "187789",
+   "name": "SERVENTE DE OBRAS",
+   "synonyms": [
+    "OBRAS",
+    "SERVENTE"
+   ]
+  },
+  {
+   "code": "187791",
+   "name": "SERVIÇOS GERAIS",
+   "synonyms": [
+    "SERVIÇOS"
+   ]
+  },
+  {
+   "code": "582532",
+   "name": "SOCIO DE EMPRESA",
+   "synonyms": [
+    "EMPRESA",
+    "SOCIO"
+   ]
+  },
+  {
+   "code": "72981890",
+   "name": "SOLDADOR",
+   "synonyms": [
+    "SOLDADOR"
+   ]
+  },
+  {
+   "code": "187792",
+   "name": "TAXISTA",
+   "synonyms": [
+    "TAXISTA"
+   ]
+  },
+  {
+   "code": "72981899",
+   "name": "TELHADOR",
+   "synonyms": [
+    "TELHADOR"
+   ]
+  },
+  {
+   "code": "784607",
+   "name": "TOPÓGRAFO",
+   "synonyms": [
+    "TOPÓGRAFO"
+   ]
+  },
+  {
+   "code": "187721",
+   "name": "TRABALHADOR DOMÉSTICO",
+   "synonyms": [
+    "DOMÉSTICO",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "187695",
+   "name": "TRABALHADOR RURAL",
+   "synonyms": [
+    "RURAL",
+    "TRABALHADOR"
+   ]
+  },
+  {
+   "code": "72981910",
+   "name": "TRADUTOR",
+   "synonyms": [
+    "TRADUTOR"
+   ]
+  },
+  {
+   "code": "187793",
+   "name": "TRATORISTA",
+   "synonyms": [
+    "TRATORISTA"
+   ]
+  },
+  {
+   "code": "72981922",
+   "name": "VASSOUREIRO",
+   "synonyms": [
+    "VASSOUREIRO"
+   ]
+  },
+  {
+   "code": "187692",
+   "name": "VENDEDOR (DOMICÍLIO, AMBULANTES, BANCAS)",
+   "synonyms": [
+    "AMBULANTES",
+    "BANCAS",
+    "DOMICÍLIO",
+    "VENDEDOR"
+   ]
+  },
+  {
+   "code": "552310",
+   "name": "VETERINÁRIO",
+   "synonyms": [
+    "VETERINÁRIO"
+   ]
+  },
+  {
+   "code": "72981927",
+   "name": "VIDRACEIRO",
+   "synonyms": [
+    "VIDRACEIRO"
+   ]
+  },
+  {
+   "code": "187787",
+   "name": "VIGILANTE E GUARDA DE SEGURANÇA",
+   "synonyms": [
+    "GUARDA",
+    "SEGURANÇA",
+    "VIGILANTE"
+   ]
+  },
+  {
+   "code": "187796",
+   "name": "ZELADOR",
+   "synonyms": [
+    "ZELADOR"
+   ]
+  },
+  {
+   "code": "72981936",
+   "name": "ZOOTECNISTA",
+   "synonyms": [
+    "ZOOTECNISTA"
+   ]
+  }
+ ]
+}

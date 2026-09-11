@@ -1,12 +1,12 @@
 """
-Parser Nativo de Arquivos RTF (Rich Text Format) para Normativos CAIXA
+Parser Nativo de Arquivos RTF (Rich Text Format) para Normativos do Atlas
 Suporta caracteres Windows CP1252, unicode \\uN e preservação de numeração hierárquica (ex: 8.1.5).
 """
 
 import re
 from pathlib import Path
 from typing import Dict, Any, List
-from parsers.base import BaseDocumentParser
+from parsers.base import BaseDocumentParser, InvalidDocumentError
 from parsers.text_parser import TextDocumentParser
 
 class RTFDocumentParser(BaseDocumentParser):
@@ -16,6 +16,8 @@ class RTFDocumentParser(BaseDocumentParser):
     def parse(self, file_path: Path) -> Dict[str, Any]:
         with open(file_path, "rb") as f:
             raw_bytes = f.read()
+        if not raw_bytes.lstrip().startswith(b"{\\rtf"):
+            raise InvalidDocumentError(f"Assinatura RTF inválida: {file_path.name}")
 
         text = self._strip_rtf(raw_bytes)
         filename = file_path.stem

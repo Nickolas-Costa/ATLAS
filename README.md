@@ -1,81 +1,161 @@
-# CAIXA RAG & Assistente de Decisões Normativas (100% Offline)
+# Atlas
 
-Sistema autônomo e seguro para consulta, interpretação e emissão de pareceres baseados em normativos internos, manuais e formulários mensais da **Caixa Econômica Federal**.
+Ferramenta desktop local-first para organizar, pesquisar e relacionar
+informacoes de trabalho. O servidor escuta somente em `127.0.0.1`, os dados
+permanecem na maquina e nao ha telemetria.
 
----
+> O sistema nao substitui os sistemas corporativos. Ele reduz o trabalho
+> necessario para usa-los.
 
-## 🚀 Principais Funcionalidades
+Documentacao complementar: [produto](docs/PRODUCT.md),
+[design](docs/DESIGN.md), [arquitetura](docs/ARCHITECTURE.md),
+[decisoes](docs/DECISIONS.md), [termos de uso](docs/TERMOS_DE_USO.md),
+[privacidade](docs/PRIVACIDADE.md), [créditos de terceiros](docs/THIRD_PARTY_NOTICES.md) e
+[manual de teste](docs/MANUAL_DE_TESTE.md).
 
-1. **100% Offline e Air-Gapped (Privacidade Bancária Máxima)**:
-   - Todo o processamento (parsing, geração de vetores, busca híbrida e inferência) roda **exclusivamente na máquina local**.
-   - O servidor local liga-se estritamente à interface de loopback `127.0.0.1`.
-   - Zero telemetria ou envio de dados para nuvem ou servidores externos.
+## O que o Atlas faz
 
-2. **Ingestão em 1-Clique & Sobreposição Automática**:
-   - Ao anexar uma nova versão mensal de um formulário ou circular (ex: `MN_HAB_001_v2_Mar2026`), o sistema identifica o código correspondente e:
-     - Marca a versão anterior como **Sobreposta (`SUPERSEDED`)**.
-     - Desativa os trechos antigos da busca ativa no banco vetorial.
-     - Indexa a nova versão imediatamente mantendo a rastreabilidade histórica.
+- **Atlas Search:** busca instantânea em documentos e itens, com `/` focando a busca pelo teclado.
+- **Respostas com fonte:** toda resposta indica documento, versão e trecho de origem, com inspetor de citações lateral.
+- **Biblioteca local:** cada categoria mantém apenas a versão vigente; a nova versão validada substitui a anterior.
+- **Modo anônimo:** quando ativado, nada é salvo — nem histórico nem auditoria.
+- **IA local opcional:** raciocínio com modelo GGUF na máquina (quando presente em `%LOCALAPPDATA%\Atlas\models`); sem modelo, resposta extrativa rápida com citações.
+- **Ferramentas locais:** glossário editável, seletor de profissões (302 oficiais pré-carregadas, lista e sinônimos editáveis) e normalizador de matrícula. Roteiro em [roadmap de ferramentas](docs/ROADMAP_FERRAMENTAS.md).
+- **100% offline:** sem conta, sem nuvem, sem telemetria.
 
-3. **Recuperação Híbrida & Blindagem Anti-Alucinação**:
-   - Combina **similaridade vetorial densa** com **busca léxica exata (BM25)** e **expansão por glossário CAIXA** (ex: FGTS, SFH, SBPE, LTV, DTI, SIACI, SIGA).
-   - Se uma pergunta não possuir embasamento factual nos documentos cadastrados, o sistema emite o alerta de conformidade padrão: *"Esta informação não consta nos normativos ativos cadastrados"*.
+## Como usar
 
-4. **Interface Moderna com Tela Dividida (*Split-Screen*)**:
-   - **Coluna Esquerda**: Chat conversacional com pareceres estruturados e cópia em 1-clique para e-mails institucionais.
-   - **Coluna Direita**: Auditor de fontes em tempo real com snippets originais, percentual de relevância e página do normativo.
+1. Abra o **Atlas** pelo atalho no Desktop ou no menu Iniciar.
+2. Busque no **Atlas Search** ou pergunte no campo de consulta (`Consultar`).
+   O quadro de decisão só aparece após a primeira resposta.
+3. Confira as fontes no **Inspetor de citações** (ocultável pela seta `>`,
+   reabre pelo botão **Inspetor**). Clique em **Ver trecho no documento**
+   para ler o trecho no visualizador interno (botão **Chat** volta).
+4. Para anexar um documento, vá em **Documentos → Anexar documento**
+   (anexe o arquivo, arraste para o app ou cole o texto). Na tabela dá para
+   **Ver**, **Substituir** e **Excluir** cada documento.
+5. Tema e Anônimo ficam no **topbar**, à direita da busca. A sidebar recolhe
+   pela seta no topo (vira trilho de ícones).
+6. A aba **Auditoria** mostra as consultas registradas (anônimas não registram).
 
-5. **Trilha de Auditoria & Matriz de Versões**:
-   - Registro local de cada consulta realizada, tempo de resposta e fontes citadas.
-   - Catálogo visual com filtros para visualizar normativos vigentes e histórico de versões sobrepostas.
+Na primeira abertura, os documentos de demonstração são indexados
+automaticamente. Seus dados ficam em `%LOCALAPPDATA%\Atlas` e sobrevivem
+a atualizações. Desinstalar **não apaga** seus dados (apague a pasta
+manualmente se desejar).
 
----
+## Tecnologias
 
-## 📂 Estrutura do Projeto
+- **Python 3.14** — backend local (stdlib: `http.server`, `sqlite3`).
+- **pywebview** — janela desktop nativa sobre o WebView2 do Windows.
+- **SQLite + índice vetorial JSON** — biblioteca, histórico e auditoria locais.
+- **Embeddings locais + pypdf** — busca semântica e leitura de PDFs, tudo offline.
+- **PyInstaller (`onedir`, `windowed`, x64, sem UPX)** — executável autocontido.
+- **Inno Setup 6** — instalador por usuário (`Atlas-Setup-<versao>-x64.exe`).
+- **Microsoft Edge WebView2** — motor web da janela; o instalador inclui o
+  runtime oficial e o aplica automaticamente quando a máquina não o possui.
 
-```text
-caixa-rag-assistant/
-├── config.py                 # Configurações centrais, caminhos e glossário CAIXA
-├── run.py                    # Script de inicialização automática
-├── server.py                 # Servidor de API REST local (127.0.0.1)
-├── start.bat                 # Inicializador 1-clique para Windows
-├── core/
-│   ├── models.py             # Schemas (DocumentMetadata, Chunk, Citation, etc.)
-│   ├── database.py           # Gerenciador SQLite relacional de catálogo e auditoria
-│   ├── vector_store.py       # Banco vetorial embutido com filtro de versões
-│   └── embedder.py           # Motor de embeddings local autônomo
-├── parsers/
-│   ├── base.py               # Interface base de parsing
-│   ├── text_parser.py        # Parser de TXT e Markdown com extração de metadados
-│   ├── pdf_parser.py         # Parser de PDFs normativos
-│   ├── docx_parser.py        # Parser nativo de documentos Word DOCX
-│   ├── xlsx_parser.py        # Parser nativo de planilhas Excel e tabelas
-│   └── parser_factory.py     # Roteador universal de arquivos
-├── rag/
-│   ├── chunker.py            # Particionador semântico de documentos e tabelas
-│   ├── versioning.py         # Motor de 1-Clique & Sobreposição atômica
-│   ├── retriever.py          # Busca híbrida (vetores + palavras-chave + glossário)
-│   ├── llm_engine.py         # Motor de inferência local (GGUF / Raciocínio estruturado)
-│   └── assistant.py          # Orquestrador central do RAG
-├── sample_data/              # Documentos de demonstração CAIXA (v1 e v2)
-└── ui/                       # Interface Desktop Web Moderna
-    ├── index.html            # Layout da aplicação
-    ├── css/styles.css        # Design System CAIXA, Dark Theme e Glassmorphism
-    └── js/app.js             # Lógica reativa do chat, inspetor e upload
+## Instalacao
+
+1. Execute `Atlas-Setup-<versao>-x64.exe` (instalação por usuário, sem admin).
+2. Marque **Criar atalho na área de trabalho** (vem marcado por padrão).
+3. Abra pelo atalho **Atlas** — sem terminal, sem Python, sem configuração.
+
+O instalador instala em `%LOCALAPPDATA%\Programs\Atlas`, cria atalho no menu
+Iniciar e registra a desinstalação no Windows. A desinstalação preserva
+`%LOCALAPPDATA%\Atlas` (seus documentos e histórico).
+
+## Desenvolvimento
+
+Requer Python e usa `app.py` como entrypoint:
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python app.py
 ```
 
----
+Opcoes uteis:
 
-## 💻 Como Executar
-
-No Windows, dê dois cliques em:
-```cmd
-start.bat
-```
-Ou via linha de comando no diretório do projeto:
-```bash
-python run.py
+```powershell
+python app.py --browser
+python app.py --no-browser --port 8080
 ```
 
-A interface abrirá automaticamente no navegador no endereço seguro:
-`http://127.0.0.1:8080`
+O Atlas usa uma janela nativa via pywebview. Se ela nao estiver disponivel em
+desenvolvimento, o entrypoint abre o navegador local como fallback.
+
+## Dados e privacidade
+
+Arquivos mutaveis nunca ficam na pasta de instalacao. Banco, documentos,
+modelos, logs e perfil do WebView ficam em `%LOCALAPPDATA%\Atlas` e sobrevivem
+a atualizacoes e desinstalacao. Defina `ATLAS_DATA_DIR` apenas se precisar
+alterar esse local.
+
+O pacote contem somente os recursos imutaveis `ui/**`, `sample_data/**` e
+`VERSION`. A pasta de desenvolvimento `data/**` nunca e incluida.
+
+## Build Windows
+
+O build recomendado e PyInstaller `onedir`, `windowed`, x64 e sem UPX. Use um
+Python x64 em um ambiente limpo e instale as dependencias fixadas:
+
+```powershell
+py -m venv .venv-build
+.venv-build\Scripts\python -m pip install --upgrade pip
+.venv-build\Scripts\python -m pip install -r requirements-build.txt
+.venv-build\Scripts\activate
+build_exe.bat
+```
+
+O script gera `dist\Atlas\` e, com Inno Setup 6 instalado,
+`dist\Atlas-Setup-<versao>-x64.exe`. Para gerar apenas a aplicacao use
+`build_exe.bat --app-only`.
+
+A versao e lida de `VERSION` e aplicada ao executavel e ao instalador. O ICO
+oficial (`packaging/atlas.ico`) e embutido automaticamente no `.exe`, nos
+atalhos e no instalador. Após o build, `build_exe.bat` cria `Atlas.lnk` no
+Desktop apontando para `dist\Atlas\Atlas.exe`; o instalador também cria o
+atalho no Desktop (marcado por padrão).
+
+## WebView2
+
+O instalador inclui o **Microsoft Edge WebView2 Runtime (Evergreen Standalone
+x64, oficial)** e o aplica silenciosamente apenas nas máquinas onde o runtime
+ainda não está instalado. Windows 10/11 normalmente já o possuem, caso em que
+nada é instalado.
+
+Para o build, baixe o instalador na
+[pagina oficial da Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)
+e salve como
+`packaging\redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe`.
+O build avisa se o arquivo estiver ausente.
+
+## Versao
+
+O projeto segue SemVer em `VERSION`, `CHANGELOG.md` e tags `vX.Y.Z`.
+
+## Privacidade (resumo)
+
+100% offline: servidor só em `127.0.0.1`, sem telemetria, sem conta, sem nuvem.
+Dados em `%LOCALAPPDATA%\Atlas`. O Modo anônimo não salva histórico nem
+auditoria. Detalhes em [privacidade](docs/PRIVACIDADE.md).
+
+## Termos de uso (resumo)
+
+Ferramenta independente de produtividade; não substitui sistemas corporativos
+nem possui vínculo institucional. O usuário responde pelos documentos inseridos.
+Software fornecido “como está”, sem garantias. Detalhes em
+[termos de uso](docs/TERMOS_DE_USO.md).
+
+## Créditos de terceiros (resumo)
+
+Python (PSF), pywebview 6.2.1 (BSD), pypdf 6.14.2 (BSD), PyInstaller 6.21.0,
+Inno Setup 6 e WebView2 Runtime (Microsoft). Lista completa com
+versões em [créditos de terceiros](docs/THIRD_PARTY_NOTICES.md).
+
+## Licenca
+
+Licença de código aberto **não-comercial** (source-available): uso pessoal,
+acadêmico e colaboração liberados; venda, SaaS pago e exploração comercial
+exigem autorização escrita. Ver `LICENSE`. Contato comercial:
+**Contact.nickolascosta@gmail.com**.

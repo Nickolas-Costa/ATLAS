@@ -8,6 +8,7 @@ data/
 *.sqlite
 *.sqlite3
 *.json
+!seed_data/*.json
 vector_index.json
 archived_versions/
 
@@ -29,3 +30,8 @@ ENV/
 *.log
 scratch/
 tmp/
+
+# Packaging outputs and optional third-party redistributables
+build/
+dist/
+packaging/redist/*.exe

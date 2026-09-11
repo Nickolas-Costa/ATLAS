@@ -1,0 +1,144 @@
+"""Entrada principal do aplicativo desktop Atlas."""
+
+import argparse
+import ctypes
+import logging
+import secrets
+import sys
+import threading
+import webbrowser
+from pathlib import Path
+
+import config
+from rag.assistant import AtlasAssistant
+from server import create_server, get_version
+
+
+class SingleInstance:
+    def __init__(self):
+        self.handle = None
+
+    def acquire(self):
+        if sys.platform != "win32":
+            return True
+        self.handle = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\AtlasDesktopApp")
+        return bool(self.handle) and ctypes.windll.kernel32.GetLastError() != 183
+
+    def close(self):
+        if self.handle:
+            ctypes.windll.kernel32.CloseHandle(self.handle)
+            self.handle = None
+
+
+def focus_existing_window() -> bool:
+    """Traz a janela do Atlas já aberta para frente (2ª instância)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, "Atlas")
+        if not hwnd:
+            return False
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except Exception:
+        return False
+
+
+def show_error(message, title="Atlas"):
+    if sys.platform == "win32":
+        ctypes.windll.user32.MessageBoxW(None, str(message), title, 0x10)
+    else:
+        print(f"{title}: {message}", file=sys.stderr)
+
+
+def configure_logging():
+    config.LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        filename=config.LOGS_DIR / "atlas.log",
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        encoding="utf-8",
+    )
+
+
+def preload_initial_samples(assistant):
+    if assistant.get_catalog():
+        return
+    samples = [
+        ("MN_HAB_001_v1_Fev2026.txt", "Habitação SBPE", "MN_HAB_001"),
+        ("TAB_TARIFAS_2026_03.txt", "Tabela de Tarifas", "TAB_TARIFAS"),
+    ]
+    for filename, friendly_name, code in samples:
+        source = config.SAMPLE_DATA_DIR / filename
+        if source.exists():
+            assistant.ingest_by_category(source, friendly_name, custom_code=code)
+
+
+def open_app_window(url):
+    try:
+        import webview
+    except ImportError:
+        return False
+    webview.create_window("Atlas", url, width=1280, height=860, min_size=(1024, 640))
+    try:
+        webview.start(private_mode=False, storage_path=str(config.DATA_ROOT / "webview"))
+    except TypeError:
+        webview.start()
+    return True
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Atlas - app desktop local-first")
+    parser.add_argument("--browser", action="store_true")
+    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--port", type=int, default=config.SERVER_PORT)
+    args = parser.parse_args(argv)
+
+    configure_logging()
+    instance = SingleInstance()
+    if not instance.acquire():
+        if focus_existing_window():
+            return 0
+        show_error("O Atlas já está em execução.", "Atlas")
+        return 1
+
+    server = None
+    server_thread = None
+    try:
+        config.migrate_legacy_data()
+        assistant = AtlasAssistant()
+        assistant.professions.ensure_seeded(config.PROFESSIONS_SEED)
+        preload_initial_samples(assistant)
+        token = secrets.token_urlsafe(32)
+        server = create_server(assistant, token, args.port)
+        server_thread = threading.Thread(target=server.serve_forever, name="atlas-http", daemon=True)
+        server_thread.start()
+        url = f"http://{config.SERVER_HOST}:{server.server_port}/?token={token}"
+        logging.info("Atlas %s iniciado na porta %s", get_version(), server.server_port)
+
+        if args.no_browser:
+            print(f"Atlas em {url}")
+            server_thread.join()
+        elif args.browser or not open_app_window(url):
+            webbrowser.open(url)
+            server_thread.join()
+        return 0
+    except KeyboardInterrupt:
+        return 0
+    except Exception as exc:
+        logging.exception("Falha fatal na inicialização")
+        show_error(f"Não foi possível iniciar o Atlas. Consulte o log em:\n{config.LOGS_DIR}\n\n{exc}")
+        return 1
+    finally:
+        if server:
+            server.shutdown()
+            server.server_close()
+        if server_thread and server_thread.is_alive():
+            server_thread.join(timeout=5)
+        instance.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

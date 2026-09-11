@@ -4,6 +4,7 @@ Motor de Inferência e Raciocínio Local com Dupla Perspectiva (Conservador vs N
 
 import time
 import re
+import math
 from typing import List, Dict, Any, Tuple
 import config
 from core.models import Citation, AssistantResponse
@@ -31,22 +32,32 @@ class LocalLLMEngine:
 
     def generate_response(self, query: str, retrieved_chunks: List[Tuple[Dict[str, Any], float]], use_llm: bool = False) -> AssistantResponse:
         start_time = time.time()
+        threshold = getattr(config, "SIMILARITY_THRESHOLD", 0.35)
+        retrieved_chunks = [
+            (meta, max(0.0, min(1.0, float(score))))
+            for meta, score in retrieved_chunks
+            if isinstance(meta, dict)
+            and isinstance(score, (int, float))
+            and math.isfinite(score)
+            and score >= threshold
+            and isinstance(meta.get("content"), str)
+            and meta["content"].strip()
+        ]
 
         # 1. Caso sem chunks relevantes
         if not retrieved_chunks:
             elapsed = (time.time() - start_time) * 1000
             ans = (
-                "### Análise de Conformidade CAIXA\n\n"
-                "**1. Constatação:** Esta situação específica **não se apresenta expressamente** em nenhum dos normativos ativos cadastrados.\n\n"
-                "**2. Perspectiva Conservadora (Risco & Letra da Norma):** Na ausência de previsão expressa, não há autorização automática. Recomenda-se submeter consulta formal à área gestora ou ao Comitê de Agência.\n\n"
-                "**3. Perspectiva Negocial (Operacional):** Não sendo identificada vedação proibitiva explícita, verifique se a operação pode ser enquadrada por analogia aos normativos gerais de crédito ou alçadas."
+                "### Análise de Conformidade Atlas\n\n"
+                "Não foram recuperados trechos com similaridade suficiente para fundamentar uma resposta. "
+                "Isso não demonstra autorização, proibição ou ausência de regra nos documentos cadastrados."
             )
-            dec = f"De acordo com os normativos vigentes consultados, a situação '{query}' não possui regra expressa cadastrada, recomendando-se validação junto ao comitê competente."
+            dec = "Evidência documental insuficiente para emitir conclusão sobre a consulta."
             return AssistantResponse(
                 answer=ans,
                 final_decision=dec,
-                conservative_view="Ausência de regra autorizativa expressa; exige prudência.",
-                business_view="Não havendo proibição explícita, verificar analogia operacional.",
+                conservative_view="Sem trecho recuperado, não é possível afirmar a regra aplicável.",
+                business_view="Sem trecho recuperado, não é possível inferir viabilidade operacional.",
                 citations=[],
                 confidence=0.0,
                 is_grounded=False,
@@ -55,7 +66,7 @@ class LocalLLMEngine:
                 active_normatives_consulted=[]
             )
 
-        best_score = retrieved_chunks[0][1]
+        best_score = max(0.0, min(1.0, retrieved_chunks[0][1]))
 
         # 2. Estruturação das Citações
         citations: List[Citation] = []
@@ -65,7 +76,7 @@ class LocalLLMEngine:
         for meta, score in retrieved_chunks:
             doc_code = meta.get("doc_code", "NORMATIVO")
             f_name = meta.get("friendly_name", doc_code)
-            doc_title = meta.get("doc_title", "Documento CAIXA")
+            doc_title = meta.get("doc_title", "Documento")
             version_label = meta.get("version_label", "v1")
             eff_date = meta.get("effective_date", "")
             page_num = meta.get("page_number", 1)
@@ -84,7 +95,8 @@ class LocalLLMEngine:
                 page_number=page_num,
                 section_title=sec_title,
                 snippet=snippet,
-                score=round(score, 3)
+                score=round(max(0.0, min(1.0, score)), 3),
+                chunk_id=meta.get("chunk_id", "")
             ))
 
             context_blocks.append(
@@ -129,17 +141,14 @@ class LocalLLMEngine:
         sentences = [s.strip() for s in re.split(r'[\n\.]+', content) if len(s.strip()) > 15]
         key_rule = sentences[0] if sentences else content[:160]
 
-        # Visão Conservadora (Letra estrita da norma)
-        cons_view = f"A norma em {sec} estabelece formalmente os parâmetros aplicáveis. Qualquer desvio dos limites requer deliberação de alçada superior."
-        
-        # Visão Negocial (Operacional)
-        bus_view = f"Atendidos os critérios expressos em {sec}, a operação possui respaldo para contratação e prosseguimento no fluxo."
+        # No modo extrativo, não acrescente autorização, vedação ou alçada ausente da fonte.
+        cons_view = f"O trecho recuperado do item {sec} informa: {key_rule}."
+        bus_view = "O trecho deve ser aplicado literalmente; ele não sustenta conclusões operacionais adicionais."
 
         # Texto da Decisão Final (Pronto para copiar)
         final_decision = (
             f"De acordo com o {f_name} ({code}, {ver}, vigência {date}), "
-            f"especificamente no item \"{sec}\", referente à consulta, "
-            f"a regra aplicável estabelece que: {key_rule}."
+            f"o item \"{sec}\" contém o seguinte trecho relacionado à consulta: {key_rule}."
         )
 
         # Montagem do Parecer Estruturado
@@ -166,7 +175,9 @@ class LocalLLMEngine:
     def _generate_with_llama_cpp(self, query: str, context: str, top_cit: Citation) -> (str, str, str, str):
         prompt = (
             "<|im_start|>system\n"
-            "Você é o Assistente Oficial e Auxiliar de Decisões de Normativos da CAIXA ECONÔMICA FEDERAL.\n"
+            "Você é o Atlas, uma ferramenta de trabalho que entende documentos.\n"
+            "Responda com base exclusiva nos trechos citados, indicando documento, versão e item.\n"
+            "Não conclua autorização, proibição, alçada ou viabilidade se isso não estiver textual e explicitamente no contexto.\n"
             "Analise a dúvida sob duas perspectivas:\n"
             "1. Perspectiva Conservadora (Gerente Rígido apegado à regra).\n"
             "2. Perspectiva Negocial (Gerente de Negócios).\n"
@@ -185,7 +196,7 @@ class LocalLLMEngine:
             )
             raw_text = output["choices"][0]["text"].strip()
             dec_match = re.search(r'DECISAO_FINAL:\s*(.*)', raw_text, re.DOTALL)
-            dec_text = dec_match.group(1).strip() if dec_match else f"De acordo com {top_cit.friendly_name} ({top_cit.doc_code}), a regra vigente se aplica conforme fundamentação."
-            return raw_text, dec_text, "Análise normativa restrita.", "Viabilidade conforme regras vigentes."
+            dec_text = dec_match.group(1).strip() if dec_match else "O modelo não produziu uma decisão final explicitamente fundamentada."
+            return raw_text, dec_text, "Análise limitada aos trechos citados.", "Sem inferência além dos trechos citados."
         except Exception as e:
-            return f"Erro: {e}", "Erro na geração", "", ""
+            return f"Falha na geração local: {e}", "Não foi possível gerar uma conclusão.", "", ""

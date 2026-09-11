@@ -1,0 +1,7 @@
+<!-- Atlas — simbolo mono negativo -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Simbolo Atlas">
+  <g fill="none" stroke="#171A1E" stroke-linecap="butt">
+    <path d="M26 84 V47 A15 15 0 0 1 56 47" stroke-width="10"/>
+    <path d="M64 84 V56 A12.5 12.5 0 0 1 89 56" stroke-width="9"/>
+  </g>
+</svg>
