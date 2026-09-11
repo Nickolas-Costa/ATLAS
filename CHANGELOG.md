@@ -10,7 +10,7 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
-## [Unreleased]
+## [0.4.0] — Ferramentas: profissões oficiais + matrícula
 
 ### Added
 - Seed oficial de profissões (153 formais + 149 informais com códigos) via
