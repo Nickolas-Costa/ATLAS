@@ -13,10 +13,22 @@ Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 ## [0.4.0] — Ferramentas: profissões oficiais + matrícula
 
 ### Added
-- Seed oficial de profissões (153 formais + 149 informais com códigos) via
-  `seed_data/professions.json`; popula uma vez, sem tocar em lista editada.
-- Sinônimos por grupo (ex: barbeiro → grupo cabeleireiro) no matching e editáveis.
-- Importador `packaging/tools/import_professions.py` para futuras listas.
+- **Seed oficial de profissões** (153 formais + 149 informais, com códigos do
+  sistema) em `seed_data/professions.json`, embutido no instalador. Na primeira
+  execução popula a tabela; listas já editadas nunca são sobrescritas.
+- **Sinônimos por grupo** (ex: "cabeleireira" casa o grupo cabeleireiro via
+  radical + sinônimos extraídos) incluídos no ranking e editáveis in-app.
+  Códigos numéricos seguem internos (fora da UI).
+- **Importador** `packaging/tools/import_professions.py`: converte TXTs brutos
+  (`<option value="cod">NOME</option>`) para o JSON versionado — base para
+  futuras atualizações da lista oficial.
+- **Normalizador de matrícula** (Ferramentas): botão **Limpar** determinístico
+  (maiúsculas, sem especiais, relata o que saiu) + botão **Organizar com IA**
+  (só com modelo instalado; verificação garante que nada se perdeu) + copiar.
+  Endpoints `POST /api/tools/normalize-matricula` e `/organize-matricula`.
+- **Seletor de profissões** (endpoints): `GET /api/professions`,
+  `POST /api/professions/{add,update,delete,match}` — top-3 com
+  `score`, `matched` e categoria.
 
 ## [0.3.0] — UX overhaul (branch `release/v0.2.0`)
 
@@ -44,7 +56,8 @@ Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 - Configurações com painel IA local editável (modelo detectado + usar-por-padrão).
 - Manutenção local: `POST /api/prune-sessions` + botão Excluir conversas vazias.
 - Sessão nasce na primeira pergunta; consulta vazia nunca salva nem audita.
-- Testes: jornada com 20 passos + contrato UI (22 testes verdes).
+- Testes: jornada completa (consulta, upload, glossário, profissões, matrícula,
+  viewer, segurança) + contrato UI + sintaxe JS (32 testes verdes, isolados).
 
 ### Removed
 - Botões mortos Coleções/Favoritos; linha “Telemetria” das Configurações.
@@ -83,9 +96,11 @@ Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 ### UI
 - Tema com controle segmentado sincronizado (sidebar + Configurações),
   ícones sol/lua e `aria-checked`; sem `●`/`○` improvisados.
-- Entrada de consulta com toolbar agrupada: filtro de biblioteca + switch
-  "IA local" com status honesto (`/api/meta` expõe `llm_available`/`pdf_available`);
-  pílula de modo no topbar ("Modo extrativo" / "IA local").
+- Entrada de consulta em linha única compacta: filtro de biblioteca + switch
+  "IA local" fixo à direita (sem texto de status; tooltip explica).
+  Pílula de modo do topbar removida por redundância com o switch.
+- Botão Inspetor compacto e fixo sobre as sugestões; sidebar com logo
+  alinhada no trilho recolhido; pílulas de versão mantidas.
 
 ## [0.1.0] — 2026-09-07 — Rebrand Atlas (branch `redesign/atlas-v1.0.0`)
 

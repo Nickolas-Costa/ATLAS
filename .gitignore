@@ -31,6 +31,9 @@ ENV/
 scratch/
 tmp/
 
+# Rascunho local de release (nunca vai para o GitHub)
+RELEASE_DRAFT.md
+
 # Packaging outputs and optional third-party redistributables
 build/
 dist/
