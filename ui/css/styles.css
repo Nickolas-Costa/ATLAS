@@ -523,6 +523,31 @@ body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
 /* Ferramentas em largura total */
 .tools-grid-full { grid-template-columns: minmax(0, 1fr); }
 
+/* Seções recolhíveis */
+.collapsible { margin-top: var(--space-3); }
+.collapsible-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  width: 100%; background: var(--surface-2); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); padding: var(--space-2) var(--space-3);
+  color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer;
+}
+.collapsible-head:hover { border-color: var(--border-strong); }
+.collapsible-head[aria-expanded="true"] .collapsible-chevron { transform: rotate(180deg); }
+.collapsible-chevron { transition: transform var(--motion-ui) ease; flex-shrink: 0; }
+.collapsible-body { padding-top: var(--space-2); }
+.collapsible-sub { margin-bottom: var(--space-2); }
+.collapsible-subhead { font-size: 12px; }
+.collapsible-sub .glossary-grid { margin-top: var(--space-2); }
+.input-row { display: flex; gap: var(--space-2); }
+.input-row input[type="text"] {
+  flex: 1; min-width: 0; background: var(--input-bg); border: 1px solid var(--border-default);
+  border-radius: var(--radius-md); padding: 8px 10px;
+  color: var(--text-primary); font: inherit; font-size: 13px;
+}
+.input-row input[type="text"]:focus { border-color: var(--brand); outline: none; }
+#occ-add-form { margin-top: var(--space-3); }
+
 /* Seletor de profissões */
 .prof-results { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0; }
 .prof-results:empty { margin: 0; }

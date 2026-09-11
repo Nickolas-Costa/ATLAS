@@ -311,33 +311,73 @@
               <div class="glossary-grid" id="glossary-container"></div>
             </div>
             <div class="panel">
-              <h3>Seletor de profissões</h3>
-              <p class="panel-desc">Descreva a ocupação e receba as mais próximas da lista aceita. Gerencie a lista (formal/informal) abaixo.</p>
+              <h3>Verificador de ocupação</h3>
+              <p class="panel-desc">Descreva a ocupação e confira a mais próxima da lista aceita.</p>
               <div class="form-group">
-                <label for="prof-query">Descrição da ocupação</label>
-                <input type="text" id="prof-query" placeholder="Ex: trabalha com alvenaria e construção de casas" maxlength="500">
-              </div>
-              <button class="btn btn-secondary btn-sm" id="btn-match-profession" type="button">Sugerir profissão</button>
-              <div id="prof-results" class="prof-results" aria-live="polite"></div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="prof-name">Profissão</label>
-                  <input type="text" id="prof-name" placeholder="Ex: Pedreiro" maxlength="120">
-                </div>
-                <div class="form-group">
-                  <label for="prof-category">Categoria</label>
-                  <select id="prof-category" class="select-filter">
+                <label for="occ-query">Descrição da ocupação</label>
+                <div class="input-row">
+                  <input type="text" id="occ-query" placeholder="Ex: trabalha com alvenaria e construção de casas" maxlength="500">
+                  <select id="occ-match-category" class="select-filter select-compact" title="Buscar em qual lista" aria-label="Buscar em qual lista">
+                    <option value="">Todas</option>
                     <option value="formal">Formal</option>
                     <option value="informal">Informal</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group">
-                <label for="prof-keywords">Palavras-chave (opcional)</label>
-                <input type="text" id="prof-keywords" placeholder="Ex: alvenaria, construção, casas" maxlength="500">
+              <button class="btn btn-secondary btn-sm" id="btn-match-occupation" type="button">Verificar ocupação</button>
+              <div id="occ-results" class="prof-results" aria-live="polite"></div>
+              <div class="collapsible">
+                <button class="collapsible-head" id="btn-toggle-occ-list" type="button" aria-expanded="false" aria-controls="occ-list-body">
+                  <span>Lista de ocupações <span class="pill" id="occ-count">…</span></span>
+                  <svg class="collapsible-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="collapsible-body hidden" id="occ-list-body">
+                  <div class="collapsible-sub">
+                    <button class="collapsible-head collapsible-subhead" id="btn-toggle-occ-formal" type="button" aria-expanded="false" aria-controls="occ-formal-list">
+                      <span>Formais <span class="pill" id="occ-formal-count">…</span></span>
+                      <svg class="collapsible-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                    <div class="glossary-grid hidden" id="occ-formal-list"></div>
+                  </div>
+                  <div class="collapsible-sub">
+                    <button class="collapsible-head collapsible-subhead" id="btn-toggle-occ-informal" type="button" aria-expanded="false" aria-controls="occ-informal-list">
+                      <span>Informais <span class="pill" id="occ-informal-count">…</span></span>
+                      <svg class="collapsible-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                    <div class="glossary-grid hidden" id="occ-informal-list"></div>
+                  </div>
+                  <div class="settings-row">
+                    <button class="btn btn-secondary btn-sm" id="btn-show-occ-add" type="button">Adicionar ocupação</button>
+                    <button class="btn btn-secondary btn-sm" id="btn-restore-occupations" type="button" title="Apaga as suas e repõe as oficiais">Restaurar lista padrão</button>
+                  </div>
+                  <div id="occ-add-form" class="hidden">
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label for="occ-name">Ocupação</label>
+                        <input type="text" id="occ-name" placeholder="Ex: Pedreiro" maxlength="120">
+                      </div>
+                      <div class="form-group">
+                        <label for="occ-category">Categoria</label>
+                        <select id="occ-category" class="select-filter">
+                          <option value="formal">Formal</option>
+                          <option value="informal">Informal</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label for="occ-keywords">Palavras-chave (opcional)</label>
+                        <input type="text" id="occ-keywords" placeholder="Ex: alvenaria, construção" maxlength="500">
+                      </div>
+                      <div class="form-group">
+                        <label for="occ-synonyms">Sinônimos (opcional, vírgula)</label>
+                        <input type="text" id="occ-synonyms" placeholder="Ex: pedreiro, servente" maxlength="2000">
+                      </div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" id="btn-add-occupation" type="button">Salvar ocupação</button>
+                  </div>
+                </div>
               </div>
-              <button class="btn btn-secondary btn-sm" id="btn-add-profession" type="button">Adicionar profissão</button>
-              <div class="glossary-grid" id="prof-list"></div>
             </div>
             <div class="panel">
               <h3>Normalizador de matrícula</h3>

@@ -190,8 +190,13 @@ class AtlasAssistant:
     def delete_profession(self, prof_id: Any) -> bool:
         return self.professions.delete(prof_id)
 
-    def match_profession(self, description: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        return self.professions.match(description, top_k)
+    def match_profession(self, description: str, top_k: int = 3, category: Optional[str] = None) -> List[Dict[str, Any]]:
+        return self.professions.match(description, top_k, category)
+
+    def restore_professions(self) -> Dict[str, Any]:
+        import config
+
+        return self.professions.restore_defaults(config.PROFESSIONS_SEED)
 
     def normalize_matricula(self, text: str) -> Dict[str, Any]:
         from core.texttools import normalize_matricula

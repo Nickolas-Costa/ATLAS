@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ["decision", initDecisionPanel],
     ["upload", initUploadFlow],
     ["glossary", initGlossaryCrud],
-    ["professions", initProfessions],
+    ["occupations", initOccupations],
     ["matricula", initMatricula],
     ["settings-ia", initSettingsIa],
   ];
@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadMeta();
   loadCatalog();
   loadGlossary();
-  loadProfessions();
+  loadOccupations();
 });
 
 // --- Toasts e confirmação (sem alert/confirm nativos) ---
@@ -1307,46 +1307,60 @@ class GlossaryList extends EntityList {
 
 const glossaryList = new GlossaryList();
 
-class ProfessionsList extends EntityList {
+class OccupationsList extends EntityList {
   constructor() {
-    super("prof-list");
+    super("occ-formal-list");
+    this.formalBox = document.getElementById("occ-formal-list");
+    this.informalBox = document.getElementById("occ-informal-list");
   }
-  render(items) {
-    this.clear();
-    (items || []).forEach((p) => {
-      const card = document.createElement("div");
-      card.className = "glossary-card";
-      card.dataset.id = p.prof_id;
-      const termEl = document.createElement("div");
-      termEl.className = "glossary-term";
-      termEl.textContent = p.name;
-      const defEl = document.createElement("div");
-      defEl.className = "glossary-def";
-      defEl.textContent = (p.category === "formal" ? "Formal" : "Informal")
-        + (p.keywords ? " · " + p.keywords : "")
-        + (p.synonyms ? " · sinônimos: " + p.synonyms : "");
-      const actions = document.createElement("div");
-      actions.className = "glossary-card-actions";
-      const edit = document.createElement("button");
-      edit.type = "button";
-      edit.className = "link-btn";
-      edit.textContent = "Renomear / alterar";
-      edit.addEventListener("click", () => this.startEdit(card, p));
-      const del = document.createElement("button");
-      del.type = "button";
-      del.className = "link-btn link-btn-danger";
-      del.textContent = "Excluir";
-      del.addEventListener("click", () => this.remove(p.prof_id, p.name));
-      actions.appendChild(edit);
-      actions.appendChild(del);
-      card.appendChild(termEl);
-      card.appendChild(defEl);
-      card.appendChild(actions);
-      this.container.appendChild(card);
-    });
-    if (!this.container.children.length) {
-      this.container.innerHTML = `<div class="empty-state"><p>Lista vazia. Adicione as profissões formais e informais acima.</p></div>`;
+  renderGrouped(items) {
+    const formal = (items || []).filter(p => p.category === "formal");
+    const informal = (items || []).filter(p => p.category !== "formal");
+    document.getElementById("occ-count").textContent = `${items.length}`;
+    document.getElementById("occ-formal-count").textContent = `${formal.length}`;
+    document.getElementById("occ-informal-count").textContent = `${informal.length}`;
+    this._renderInto(this.formalBox, formal);
+    this._renderInto(this.informalBox, informal);
+  }
+  _renderInto(box, items) {
+    if (!box) return;
+    box.innerHTML = "";
+    items.forEach((p) => box.appendChild(this.card(p)));
+    if (!items.length) {
+      box.innerHTML = `<div class="empty-state"><p>Nenhuma ocupação aqui.</p></div>`;
     }
+  }
+  card(p) {
+    const card = document.createElement("div");
+    card.className = "glossary-card";
+    card.dataset.id = p.prof_id;
+    const termEl = document.createElement("div");
+    termEl.className = "glossary-term";
+    termEl.textContent = p.name;
+    const defEl = document.createElement("div");
+    defEl.className = "glossary-def";
+    defEl.textContent = (p.source === "user" ? "Sua · " : "")
+      + (p.keywords ? p.keywords + (p.synonyms ? " · " : "") : "")
+      + (p.synonyms ? "sinônimos: " + p.synonyms : "");
+    if (!defEl.textContent) defEl.textContent = "—";
+    const actions = document.createElement("div");
+    actions.className = "glossary-card-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "link-btn";
+    edit.textContent = "Renomear / alterar";
+    edit.addEventListener("click", () => this.startEdit(card, p));
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "link-btn link-btn-danger";
+    del.textContent = "Excluir";
+    del.addEventListener("click", () => this.remove(p.prof_id, p.name));
+    actions.appendChild(edit);
+    actions.appendChild(del);
+    card.appendChild(termEl);
+    card.appendChild(defEl);
+    card.appendChild(actions);
+    return card;
   }
   startEdit(card, p) {
     card.innerHTML = "";
@@ -1388,7 +1402,7 @@ class ProfessionsList extends EntityList {
     cancel.type = "button";
     cancel.className = "link-btn";
     cancel.textContent = "Cancelar";
-    cancel.addEventListener("click", loadProfessions);
+    cancel.addEventListener("click", loadOccupations);
     actions.appendChild(save);
     actions.appendChild(cancel);
     wrap.append(nameInput, catSelect, kwInput, synInput, actions);
@@ -1399,8 +1413,8 @@ class ProfessionsList extends EntityList {
     try {
       const data = await this.post("/api/professions/update", { prof_id: profId, ...body });
       if (!data) throw new Error("Falha ao atualizar");
-      toast("Profissão atualizada.", "toast-success");
-      loadProfessions();
+      toast("Ocupação atualizada.", "toast-success");
+      loadOccupations();
     } catch (err) {
       toast("Erro ao atualizar: " + err.message, "toast-error");
     }
@@ -1409,15 +1423,26 @@ class ProfessionsList extends EntityList {
     if (!await confirmDialog(`Excluir "${name}" da lista?`, "Excluir")) return;
     try {
       await this.post("/api/professions/delete", { prof_id: profId });
-      toast("Profissão excluída.", "toast-success");
-      loadProfessions();
+      toast("Ocupação excluída.", "toast-success");
+      loadOccupations();
     } catch (err) {
       toast("Erro ao excluir: " + err.message, "toast-error");
     }
   }
 }
 
-const professionsList = new ProfessionsList();
+const occupationsList = new OccupationsList();
+
+function bindCollapsible(btnId, bodyId) {
+  const btn = document.getElementById(btnId);
+  const body = document.getElementById(bodyId);
+  if (!btn || !body) return;
+  btn.addEventListener("click", () => {
+    const open = body.classList.toggle("hidden");
+    btn.setAttribute("aria-expanded", open ? "false" : "true");
+  });
+  btn.setAttribute("aria-expanded", "false");
+}
 
 async function postTool(path, body) {
   const res = await apiFetch(path, {
@@ -1491,33 +1516,37 @@ function initMatricula() {
   });
 }
 
-async function loadProfessions() {
+async function loadOccupations() {
   try {
     const res = await apiFetch("/api/professions");
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Falha ao carregar");
-    professionsList.render(data.professions || []);
+    occupationsList.renderGrouped(data.professions || []);
   } catch (err) {
-    professionsList.error("Erro ao carregar profissões.");
+    occupationsList.error("Erro ao carregar ocupações.");
   }
 }
 
-function initProfessions() {
-  const matchBtn = document.getElementById("btn-match-profession");
+function initOccupations() {
+  bindCollapsible("btn-toggle-occ-list", "occ-list-body");
+  bindCollapsible("btn-toggle-occ-formal", "occ-formal-list");
+  bindCollapsible("btn-toggle-occ-informal", "occ-informal-list");
+  const matchBtn = document.getElementById("btn-match-occupation");
   if (matchBtn) {
     matchBtn.addEventListener("click", async () => {
-      const query = document.getElementById("prof-query").value.trim();
-      const box = document.getElementById("prof-results");
+      const query = document.getElementById("occ-query").value.trim();
+      const category = document.getElementById("occ-match-category").value || null;
+      const box = document.getElementById("occ-results");
       if (!query) {
         toast("Descreva a ocupação primeiro.", "toast-error");
         return;
       }
-      box.innerHTML = `<div class="empty-state"><p>Buscando na lista…</p></div>`;
+      box.innerHTML = `<div class="empty-state"><p>Verificando na lista…</p></div>`;
       try {
         const res = await apiFetch("/api/professions/match", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ description: query, top_k: 3 })
+          body: JSON.stringify({ description: query, top_k: 3, category })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Falha na sugestão");
@@ -1563,24 +1592,47 @@ function initProfessions() {
       }
     });
   }
-  const addBtn = document.getElementById("btn-add-profession");
+  const showAddBtn = document.getElementById("btn-show-occ-add");
+  if (showAddBtn) {
+    showAddBtn.addEventListener("click", () => {
+      const form = document.getElementById("occ-add-form");
+      const open = form.classList.toggle("hidden");
+      showAddBtn.textContent = open ? "Adicionar ocupação" : "Fechar formulário";
+    });
+  }
+  const addBtn = document.getElementById("btn-add-occupation");
   if (addBtn) {
     addBtn.addEventListener("click", async () => {
-      const name = document.getElementById("prof-name").value.trim();
-      const category = document.getElementById("prof-category").value;
-      const keywords = document.getElementById("prof-keywords").value.trim();
+      const name = document.getElementById("occ-name").value.trim();
+      const category = document.getElementById("occ-category").value;
+      const keywords = document.getElementById("occ-keywords").value.trim();
+      const synonyms = document.getElementById("occ-synonyms").value.trim();
       if (!name) {
-        toast("Informe o nome da profissão.", "toast-error");
+        toast("Informe o nome da ocupação.", "toast-error");
         return;
       }
       try {
-        await professionsList.post("/api/professions/add", { name, category, keywords });
-        document.getElementById("prof-name").value = "";
-        document.getElementById("prof-keywords").value = "";
-        toast("Profissão adicionada.", "toast-success");
-        loadProfessions();
+        await occupationsList.post("/api/professions/add", { name, category, keywords, synonyms });
+        document.getElementById("occ-name").value = "";
+        document.getElementById("occ-keywords").value = "";
+        document.getElementById("occ-synonyms").value = "";
+        toast("Ocupação adicionada.", "toast-success");
+        loadOccupations();
       } catch (err) {
         toast("Erro ao adicionar: " + err.message, "toast-error");
+      }
+    });
+  }
+  const restoreBtn = document.getElementById("btn-restore-occupations");
+  if (restoreBtn) {
+    restoreBtn.addEventListener("click", async () => {
+      if (!await confirmDialog("Apagar suas ocupações e voltar para a lista padrão?", "Restaurar")) return;
+      try {
+        const data = await occupationsList.post("/api/professions/restore", {});
+        toast(`Lista padrão restaurada (+${data.restored_official || 0}, −${data.removed_user || 0} suas).`, "toast-success");
+        loadOccupations();
+      } catch (err) {
+        toast("Erro ao restaurar: " + err.message, "toast-error");
       }
     });
   }
