@@ -125,8 +125,9 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
     confirmação interna (sem popup nativo).
 15b. **Seletor de profissões**: digite a descrição → **Sugerir profissão**
     mostra top-3 com confiança, categoria e motivo + **Copiar nome**.
-    Gerencie a lista (formal/informal) com adicionar/renomear/excluir.
-    Lista vazia: sugestão avisa para adicionar primeiro.
+    Gerencie a lista (formal/informal, palavras-chave, sinônimos) com
+    adicionar/renomear/excluir. A lista oficial (302 itens) vem pré-carregada
+    na primeira execução; edições suas nunca são sobrescritas.
 15c. **Normalizador de matrícula**: cole o texto → **Limpar** (tira especiais,
     maiúsculas, mostra o que saiu) ou **Organizar com IA** (reordena sem perder
     nada, com verificação; exige modelo instalado) → **Copiar resultado**.

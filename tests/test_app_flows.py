@@ -437,6 +437,35 @@ class AtlasFlowTests(unittest.TestCase):
         _, final = self.api("GET", "/api/professions")
         self.assertEqual(len(final["professions"]), 1)
 
+    def test_seed_e_sinonimos_de_profissoes(self):
+        import json
+        import tempfile
+        from pathlib import Path as _Path
+
+        from core.crud import ProfessionsManager
+        from core.database import DatabaseManager
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = DatabaseManager(_Path(tmp) / "seed.sqlite")
+            manager = ProfessionsManager(db)
+            seed = _Path(tmp) / "professions.json"
+            seed.write_text(json.dumps({
+                "formal": [{"code": "511", "name": "CABELEIREIRO BARBEIRO",
+                            "synonyms": ["CABELEIREIRO", "BARBEIRO"]}],
+                "informal": [{"code": "1", "name": "PEDREIRO", "synonyms": ["PEDREIRO"]}],
+            }), encoding="utf-8")
+            # Popula uma vez e nunca sobrescreve lista editada.
+            self.assertEqual(manager.ensure_seeded(seed), 2)
+            self.assertEqual(manager.ensure_seeded(seed), 0)
+            self.assertEqual(len(manager.list()), 2)
+            # Sinônimo resolve nome que não bate literal.
+            top = manager.match("cabeleireira")[0]
+            self.assertIn("CABELEIREIRO", top["name"])
+            # Seed inexistente não quebra.
+            self.assertEqual(
+                manager.ensure_seeded(_Path(tmp) / "ausente.json"), 0
+            )
+
     def test_normalizador_de_matricula(self):
         status, data = self.api(
             "POST", "/api/tools/normalize-matricula", {"text": "  abc-123!@# xyz  "}
