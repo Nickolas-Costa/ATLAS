@@ -34,6 +34,9 @@ tmp/
 # Rascunho local de release (nunca vai para o GitHub)
 RELEASE_DRAFT.md
 
+# Ícone local da pasta no Explorer (cosmético da máquina)
+desktop.ini
+
 # Packaging outputs and optional third-party redistributables
 build/
 dist/
