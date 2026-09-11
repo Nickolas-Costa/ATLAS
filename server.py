@@ -281,9 +281,12 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             self._json({"status": "deleted"})
         elif path == "/api/professions/match":
             suggestions = self.assistant.match_profession(
-                str(payload.get("description", "")), payload.get("top_k", 3)
+                str(payload.get("description", "")), payload.get("top_k", 3),
+                str(payload.get("category", "")) or None,
             )
             self._json({"suggestions": suggestions})
+        elif path == "/api/professions/restore":
+            self._json({"status": "restored", **self.assistant.restore_professions()})
         elif path == "/api/tools/normalize-matricula":
             self._json(self.assistant.normalize_matricula(str(payload.get("text", ""))))
         elif path == "/api/tools/organize-matricula":

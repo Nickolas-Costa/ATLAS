@@ -143,29 +143,63 @@ class ProfessionsManager(BaseManager):
         added = 0
         for category in ("formal", "informal"):
             for entry in data.get(category, []) or []:
-                try:
-                    self.add(
-                        entry.get("name", ""),
-                        category,
-                        keywords="",
-                        code=str(entry.get("code", "")),
-                        synonyms=", ".join(entry.get("synonyms", []) or []),
-                    )
-                    added += 1
-                except ValueError:
-                    continue
+                    try:
+                        self.add(
+                            entry.get("name", ""),
+                            category,
+                            keywords="",
+                            code=str(entry.get("code", "")),
+                            synonyms=", ".join(entry.get("synonyms", []) or []),
+                            source="official",
+                        )
+                        added += 1
+                    except ValueError:
+                        continue
         return added
 
     def add(self, name: str, category: Any = "formal", keywords: Any = "",
-            code: Any = "", synonyms: Any = "") -> Dict[str, Any]:
+            code: Any = "", synonyms: Any = "", source: str = "user") -> Dict[str, Any]:
         clean_name = self.clean_label(name, "Profissão", self.NAME_LIMIT)
         clean_cat = self._clean_category(category)
         clean_kw = self.clean_text(keywords, "Palavras-chave", 500) if str(keywords or "").strip() else ""
         clean_code = re.sub(r"[^0-9]", "", str(code or ""))[:20]
         clean_syn = self.clean_text(synonyms, "Sinônimos", 2000) if str(synonyms or "").strip() else ""
-        prof_id = self.db.add_profession(clean_name, clean_cat, clean_kw, clean_code, clean_syn)
+        clean_source = "official" if source == "official" else "user"
+        prof_id = self.db.add_profession(clean_name, clean_cat, clean_kw, clean_code, clean_syn, clean_source)
         return {"prof_id": prof_id, "name": clean_name, "category": clean_cat,
-                "keywords": clean_kw, "code": clean_code, "synonyms": clean_syn}
+                "keywords": clean_kw, "code": clean_code, "synonyms": clean_syn,
+                "source": clean_source}
+
+    def restore_defaults(self, seed_path) -> Dict[str, int]:
+        """Remove as do usuário e repõe as oficiais faltantes."""
+        removed = self.db.restore_professions_official().get("removed_user", 0)
+        have = {(p["name"], p["category"]) for p in self.list()}
+        import json
+        from pathlib import Path as _Path
+
+        added = 0
+        seed_path = _Path(seed_path)
+        if seed_path.is_file():
+            try:
+                data = json.loads(seed_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = {}
+            for category in ("formal", "informal"):
+                for entry in data.get(category, []) or []:
+                    key = (str(entry.get("name", "")).strip().upper(), category)
+                    if key in have:
+                        continue
+                    try:
+                        self.add(
+                            entry.get("name", ""), category, keywords="",
+                            code=str(entry.get("code", "")),
+                            synonyms=", ".join(entry.get("synonyms", []) or []),
+                            source="official",
+                        )
+                        added += 1
+                    except ValueError:
+                        continue
+        return {"removed_user": removed, "restored_official": added}
 
     def update(
         self,
@@ -217,14 +251,17 @@ class ProfessionsManager(BaseManager):
             count += 1
         return count
 
-    def match(self, description: Any, top_k: int = 3) -> List[Dict[str, Any]]:
-        """Sugere as profissões mais próximas da descrição (determinístico)."""
+    def match(self, description: Any, top_k: int = 3, category: Any = None) -> List[Dict[str, Any]]:
+        """Sugere as ocupações mais próximas (determinístico; filtra por categoria)."""
         text = str(description or "").strip()
         if not text:
             raise CrudError("Descreva a profissão/ocupação")
         entries = self.list()
+        wanted = str(category or "").strip().lower()
+        if wanted in ("formal", "informal"):
+            entries = [e for e in entries if e["category"] == wanted]
         if not entries:
-            raise CrudError("Lista de profissões vazia — adicione primeiro")
+            raise CrudError("Lista de ocupações vazia — adicione primeiro")
         try:
             top_k = max(1, min(5, int(top_k or 3)))
         except (TypeError, ValueError):
