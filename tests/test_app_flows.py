@@ -437,6 +437,29 @@ class AtlasFlowTests(unittest.TestCase):
         _, final = self.api("GET", "/api/professions")
         self.assertEqual(len(final["professions"]), 1)
 
+    def test_ocupacoes_filtro_e_restaurar(self):
+        self.api("POST", "/api/professions/add",
+                 {"name": "Teste Formal", "category": "formal"})
+        self.api("POST", "/api/professions/add",
+                 {"name": "Teste Informal", "category": "informal"})
+        # Filtro por categoria no match.
+        status, match = self.api(
+            "POST", "/api/professions/match",
+            {"description": "teste", "category": "formal"},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(all(s["category"] == "formal" for s in match["suggestions"]))
+        # Restaurar apaga as do usuário e repõe as oficiais do seed real.
+        status, restored = self.api("POST", "/api/professions/restore", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(restored["removed_user"], 2)
+        self.assertGreater(restored["restored_official"], 300)
+        _, final = self.api("GET", "/api/professions")
+        names = [p["name"] for p in final["professions"]]
+        self.assertNotIn("Teste Formal", names)
+        self.assertNotIn("Teste Informal", names)
+        self.assertTrue(all(p["source"] == "official" for p in final["professions"]))
+
     def test_seed_e_sinonimos_de_profissoes(self):
         import json
         import tempfile
