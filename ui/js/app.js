@@ -1323,7 +1323,8 @@ class ProfessionsList extends EntityList {
       const defEl = document.createElement("div");
       defEl.className = "glossary-def";
       defEl.textContent = (p.category === "formal" ? "Formal" : "Informal")
-        + (p.keywords ? " · " + p.keywords : "");
+        + (p.keywords ? " · " + p.keywords : "")
+        + (p.synonyms ? " · sinônimos: " + p.synonyms : "");
       const actions = document.createElement("div");
       actions.className = "glossary-card-actions";
       const edit = document.createElement("button");
@@ -1369,6 +1370,10 @@ class ProfessionsList extends EntityList {
     kwInput.value = p.keywords || "";
     kwInput.setAttribute("aria-label", "Palavras-chave");
     kwInput.maxLength = 500;
+    const synInput = document.createElement("input");
+    synInput.value = p.synonyms || "";
+    synInput.setAttribute("aria-label", "Sinônimos (separados por vírgula)");
+    synInput.maxLength = 2000;
     const actions = document.createElement("div");
     actions.className = "glossary-card-actions";
     const save = document.createElement("button");
@@ -1376,7 +1381,8 @@ class ProfessionsList extends EntityList {
     save.className = "link-btn";
     save.textContent = "Salvar";
     save.addEventListener("click", () => this.save(p.prof_id, {
-      name: nameInput.value, category: catSelect.value, keywords: kwInput.value
+      name: nameInput.value, category: catSelect.value,
+      keywords: kwInput.value, synonyms: synInput.value
     }));
     const cancel = document.createElement("button");
     cancel.type = "button";
@@ -1385,7 +1391,7 @@ class ProfessionsList extends EntityList {
     cancel.addEventListener("click", loadProfessions);
     actions.appendChild(save);
     actions.appendChild(cancel);
-    wrap.append(nameInput, catSelect, kwInput, actions);
+    wrap.append(nameInput, catSelect, kwInput, synInput, actions);
     card.appendChild(wrap);
     nameInput.focus();
   }

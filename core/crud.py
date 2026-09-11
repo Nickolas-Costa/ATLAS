@@ -31,7 +31,7 @@ class BaseManager:
             raise CrudError(f"{field} não pode ser vazio")
         if len(text) > limit:
             raise CrudError(f"{field} excede o limite de {limit} caracteres")
-        if not re.fullmatch(r"[\w .()\-/À-ÿ]+", text):
+        if not re.fullmatch(r"[\w .()\-/,À-ÿ]+", text):
             raise CrudError(f"{field} contém caracteres inválidos")
         if any(sep in text for sep in ("/", "\\")):
             raise CrudError(f"{field} inválido")
@@ -126,12 +126,46 @@ class ProfessionsManager(BaseManager):
     def list(self) -> List[Dict[str, Any]]:
         return self.db.list_professions()
 
-    def add(self, name: str, category: Any = "formal", keywords: Any = "") -> Dict[str, Any]:
+    def ensure_seeded(self, seed_path) -> int:
+        """Popula a lista oficial uma única vez (nunca toca em lista editada)."""
+        import json
+        from pathlib import Path as _Path
+
+        if self.list():
+            return 0
+        seed_path = _Path(seed_path)
+        if not seed_path.is_file():
+            return 0
+        try:
+            data = json.loads(seed_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return 0
+        added = 0
+        for category in ("formal", "informal"):
+            for entry in data.get(category, []) or []:
+                try:
+                    self.add(
+                        entry.get("name", ""),
+                        category,
+                        keywords="",
+                        code=str(entry.get("code", "")),
+                        synonyms=", ".join(entry.get("synonyms", []) or []),
+                    )
+                    added += 1
+                except ValueError:
+                    continue
+        return added
+
+    def add(self, name: str, category: Any = "formal", keywords: Any = "",
+            code: Any = "", synonyms: Any = "") -> Dict[str, Any]:
         clean_name = self.clean_label(name, "Profissão", self.NAME_LIMIT)
         clean_cat = self._clean_category(category)
         clean_kw = self.clean_text(keywords, "Palavras-chave", 500) if str(keywords or "").strip() else ""
-        prof_id = self.db.add_profession(clean_name, clean_cat, clean_kw)
-        return {"prof_id": prof_id, "name": clean_name, "category": clean_cat, "keywords": clean_kw}
+        clean_code = re.sub(r"[^0-9]", "", str(code or ""))[:20]
+        clean_syn = self.clean_text(synonyms, "Sinônimos", 2000) if str(synonyms or "").strip() else ""
+        prof_id = self.db.add_profession(clean_name, clean_cat, clean_kw, clean_code, clean_syn)
+        return {"prof_id": prof_id, "name": clean_name, "category": clean_cat,
+                "keywords": clean_kw, "code": clean_code, "synonyms": clean_syn}
 
     def update(
         self,
@@ -139,6 +173,8 @@ class ProfessionsManager(BaseManager):
         name: Optional[str] = None,
         category: Optional[Any] = None,
         keywords: Optional[Any] = None,
+        code: Optional[Any] = None,
+        synonyms: Optional[Any] = None,
     ) -> Dict[str, Any]:
         try:
             pid = int(prof_id)
@@ -154,7 +190,16 @@ class ProfessionsManager(BaseManager):
             if keywords is not None
             else (current.get("keywords") or "")
         )
-        return self.db.update_profession(pid, clean_name, clean_cat, clean_kw)
+        clean_code = (
+            re.sub(r"[^0-9]", "", str(code))[:20]
+            if code is not None else (current.get("code") or "")
+        )
+        clean_syn = (
+            self.clean_text(synonyms, "Sinônimos", 2000)
+            if synonyms is not None
+            else (current.get("synonyms") or "")
+        )
+        return self.db.update_profession(pid, clean_name, clean_cat, clean_kw, clean_code, clean_syn)
 
     def delete(self, prof_id: Any) -> bool:
         try:
@@ -162,6 +207,15 @@ class ProfessionsManager(BaseManager):
         except (TypeError, ValueError) as exc:
             raise CrudError("prof_id inválido") from exc
         return self.db.delete_profession(pid)
+
+    @staticmethod
+    def _common_prefix(a: str, b: str) -> int:
+        count = 0
+        for x, y in zip(a, b):
+            if x != y:
+                break
+            count += 1
+        return count
 
     def match(self, description: Any, top_k: int = 3) -> List[Dict[str, Any]]:
         """Sugere as profissões mais próximas da descrição (determinístico)."""
@@ -179,17 +233,25 @@ class ProfessionsManager(BaseManager):
         words = {w for w in re.findall(r"\w+", text.lower()) if len(w) > 2}
         scored = []
         for entry in entries:
-            hay = f"{entry['name']} {entry.get('keywords') or ''}"
+            hay = f"{entry['name']} {entry.get('keywords') or ''} {entry.get('synonyms') or ''}"
             sim = self._cosine(query_vec, self.embedder.embed_text(hay))
             hay_words = set(re.findall(r"\w+", hay.lower()))
             hits = sorted(words & hay_words)
-            score = round(max(0.0, min(1.0, sim + min(0.4, 0.1 * len(hits)))), 3)
+            # Radicais: variante de gênero/plural ("cabeleireira" casa "cabeleireiro").
+            stems = sorted({
+                w for w in words
+                if w not in hay_words and any(
+                    self._common_prefix(w, h) >= 6 for h in hay_words if len(h) > 4
+                )
+            })
+            boost = min(0.4, 0.1 * (len(hits) + len(stems)))
+            score = round(max(0.0, min(1.0, sim + boost)), 3)
             scored.append({
                 "prof_id": entry["prof_id"],
                 "name": entry["name"],
                 "category": entry["category"],
                 "score": score,
-                "matched": hits[:6],
+                "matched": (hits + [s + "…" for s in stems])[:6],
             })
         scored.sort(key=lambda item: item["score"], reverse=True)
         return scored[:top_k]

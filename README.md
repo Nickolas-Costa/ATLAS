@@ -20,7 +20,7 @@ Documentacao complementar: [produto](docs/PRODUCT.md),
 - **Biblioteca local:** cada categoria mantém apenas a versão vigente; a nova versão validada substitui a anterior.
 - **Modo anônimo:** quando ativado, nada é salvo — nem histórico nem auditoria.
 - **IA local opcional:** raciocínio com modelo GGUF na máquina (quando presente em `%LOCALAPPDATA%\Atlas\models`); sem modelo, resposta extrativa rápida com citações.
-- **Ferramentas locais:** glossário editável, seletor de profissões (lista formal/informal editável) e normalizador de matrícula. Roteiro em [roadmap de ferramentas](docs/ROADMAP_FERRAMENTAS.md).
+- **Ferramentas locais:** glossário editável, seletor de profissões (302 oficiais pré-carregadas, lista e sinônimos editáveis) e normalizador de matrícula. Roteiro em [roadmap de ferramentas](docs/ROADMAP_FERRAMENTAS.md).
 - **100% offline:** sem conta, sem nuvem, sem telemetria.
 
 ## Como usar

@@ -176,14 +176,16 @@ class AtlasAssistant:
     def list_professions(self) -> List[Dict[str, Any]]:
         return self.professions.list()
 
-    def add_profession(self, name: str, category: str = "formal", keywords: str = "") -> Dict[str, Any]:
-        return self.professions.add(name, category, keywords)
+    def add_profession(self, name: str, category: str = "formal", keywords: str = "",
+                       code: str = "", synonyms: str = "") -> Dict[str, Any]:
+        return self.professions.add(name, category, keywords, code, synonyms)
 
     def update_profession(
         self, prof_id: Any, name: Optional[str] = None,
         category: Optional[str] = None, keywords: Optional[str] = None,
+        code: Optional[str] = None, synonyms: Optional[str] = None,
     ) -> Dict[str, Any]:
-        return self.professions.update(prof_id, name, category, keywords)
+        return self.professions.update(prof_id, name, category, keywords, code, synonyms)
 
     def delete_profession(self, prof_id: Any) -> bool:
         return self.professions.delete(prof_id)

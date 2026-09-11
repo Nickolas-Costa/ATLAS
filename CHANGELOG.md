@@ -10,6 +10,14 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.4.0] — Ferramentas: profissões oficiais + matrícula
+
+### Added
+- Seed oficial de profissões (153 formais + 149 informais com códigos) via
+  `seed_data/professions.json`; popula uma vez, sem tocar em lista editada.
+- Sinônimos por grupo (ex: barbeiro → grupo cabeleireiro) no matching e editáveis.
+- Importador `packaging/tools/import_professions.py` para futuras listas.
+
 ## [0.3.0] — UX overhaul (branch `release/v0.2.0`)
 
 ### Added (rodada 2)

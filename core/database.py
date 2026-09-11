@@ -128,12 +128,16 @@ class DatabaseManager:
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS professions (
                     prof_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    name TEXT NOT NULL UNIQUE,
+                    name TEXT NOT NULL,
                     category TEXT NOT NULL DEFAULT 'formal',
                     keywords TEXT DEFAULT '',
-                    created_at TEXT NOT NULL
+                    code TEXT DEFAULT '',
+                    synonyms TEXT DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    UNIQUE(name, category)
                 )
             """)
+            self._migrate_professions_schema(cursor)
 
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_doc_friendly ON documents(friendly_name)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_doc_code ON documents(code)")
@@ -143,6 +147,32 @@ class DatabaseManager:
             conn.commit()
 
         self._seed_glossary()
+
+    def _migrate_professions_schema(self, cursor):
+        """UNIQUE(name) -> UNIQUE(name, category); mesma profissão vale nas duas."""
+        cursor.execute("SELECT sql FROM sqlite_master WHERE name = 'professions'")
+        row = cursor.fetchone()
+        if row and "UNIQUE(name, category)" in (row["sql"] or "").replace('"', ""):
+            return
+        old_cols = [r[1] for r in cursor.execute("PRAGMA table_info(professions)").fetchall()]
+        new_cols = ["prof_id", "name", "category", "keywords", "code", "synonyms", "created_at"]
+        keep = [c for c in new_cols if c in old_cols]
+        cursor.execute("ALTER TABLE professions RENAME TO professions_legacy")
+        cursor.execute("""
+            CREATE TABLE professions (
+                prof_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'formal',
+                keywords TEXT DEFAULT '',
+                code TEXT DEFAULT '',
+                synonyms TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                UNIQUE(name, category)
+            )
+        """)
+        cols = ", ".join(keep)
+        cursor.execute(f"INSERT INTO professions ({cols}) SELECT {cols} FROM professions_legacy")
+        cursor.execute("DROP TABLE professions_legacy")
 
     def _seed_glossary(self):
         with self._get_connection() as conn:
@@ -214,12 +244,16 @@ class DatabaseManager:
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT prof_id, name, category, keywords FROM professions "
-                "ORDER BY category ASC, name ASC"
+                "SELECT prof_id, name, category, keywords, "
+                "COALESCE(code, '') AS code, COALESCE(synonyms, '') AS synonyms "
+                "FROM professions ORDER BY category ASC, name ASC"
             )
             return [dict(row) for row in cursor.fetchall()]
 
-    def add_profession(self, name: str, category: str, keywords: str = "") -> int:
+    def add_profession(
+        self, name: str, category: str, keywords: str = "",
+        code: str = "", synonyms: str = "",
+    ) -> int:
         import sqlite3 as _sqlite3
         from datetime import datetime
 
@@ -227,9 +261,9 @@ class DatabaseManager:
             try:
                 cursor = conn.cursor()
                 cursor.execute(
-                    "INSERT INTO professions (name, category, keywords, created_at) "
-                    "VALUES (?, ?, ?, ?)",
-                    (name, category, keywords, datetime.now().isoformat()),
+                    "INSERT INTO professions (name, category, keywords, code, synonyms, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (name, category, keywords, code, synonyms, datetime.now().isoformat()),
                 )
                 conn.commit()
                 return int(cursor.lastrowid)
@@ -237,7 +271,8 @@ class DatabaseManager:
                 raise ValueError(f"Profissão '{name}' já existe") from exc
 
     def update_profession(
-        self, prof_id: int, name: str, category: str, keywords: str
+        self, prof_id: int, name: str, category: str, keywords: str,
+        code: str = "", synonyms: str = "",
     ) -> Dict[str, Any]:
         import sqlite3 as _sqlite3
 
@@ -248,14 +283,15 @@ class DatabaseManager:
                 raise ValueError("Profissão não encontrada")
             try:
                 cursor.execute(
-                    "UPDATE professions SET name = ?, category = ?, keywords = ? "
-                    "WHERE prof_id = ?",
-                    (name, category, keywords, prof_id),
+                    "UPDATE professions SET name = ?, category = ?, keywords = ?, "
+                    "code = ?, synonyms = ? WHERE prof_id = ?",
+                    (name, category, keywords, code, synonyms, prof_id),
                 )
                 conn.commit()
             except _sqlite3.IntegrityError as exc:
                 raise ValueError(f"Profissão '{name}' já existe") from exc
-            return {"prof_id": prof_id, "name": name, "category": category, "keywords": keywords}
+            return {"prof_id": prof_id, "name": name, "category": category,
+                    "keywords": keywords, "code": code, "synonyms": synonyms}
 
     def delete_profession(self, prof_id: int) -> bool:
         with self._get_connection() as conn:
