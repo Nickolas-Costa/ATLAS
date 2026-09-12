@@ -13,11 +13,14 @@ run.py                →  shim de compatibilidade (chama app.main)
 server.py             →  ThreadingHTTPServer stdlib, só loopback 127.0.0.1,
                          auth por X-Atlas-Token, validação de Host, sem CORS amplo,
                          sem telemetria
-  GET  /api/meta (versão + llm_available/pdf_available) /api/catalog
-       /api/instant-search (Atlas Search) /api/chat-sessions
-       /api/chat-messages /api/audit /api/glossary
-  POST /api/query /api/new-session /api/delete-session /api/upload-category
-       /api/load-samples
+  GET  /api/meta (versão + llm_available/pdf_available + models_dir)
+       /api/catalog /api/instant-search (Atlas Search) /api/chat-sessions
+       /api/chat-messages /api/audit /api/glossary /api/professions /api/document
+  POST /api/query /api/new-session /api/delete-session /api/prune-sessions
+       /api/upload-category /api/load-samples /api/delete-document
+       /api/glossary/{add,update,delete} /api/professions/{add,update,delete,match,restore}
+       /api/tools/{normalize-matricula,organize-matricula}
+       /api/open-models-{page,folder}
 rag/assistant.py    →  AtlasAssistant (orquestrador; alias legado CaixaRAGAssistant)
 rag/                →  chunker, versioning (substituição validada e transacional),
                         retriever (similaridade de cosseno + boost textual +
@@ -25,10 +28,13 @@ rag/                →  chunker, versioning (substituição validada e transaci
                         (GGUF local ou resposta extrativa; IA desacoplada)
 core/               →  models, database (SQLite atlas.sqlite; migra do legado
                         caixa_rag.sqlite; WAL/FK/busy_timeout), vector_store
-                        (índice JSON atômico, com modelo/dimensão), embedder local
+                        (índice JSON atômico, com modelo/dimensão), embedder local,
+                        crud (BaseManager + Glossary/Professions), texttools
 parsers/            →  txt/md, rtf, pdf (via pypdf), docx, xlsx/csv, zip
                         (todos offline; ZIP com limites anti-traversal/bomb)
 ui/                 →  HTML/CSS/JS estáticos + assets/ (identidade oficial)
+seed_data/          →  professions.json (seed idempotente, embutido no build)
+tests/              →  unittest isolados (jornada, segurança, UI, sintaxe JS)
 data do usuário     →  %LOCALAPPDATA%\Atlas (gitignored; migra uma vez do legado)
                         documents/, atlas.sqlite, vector_index.json, models/,
                         logs/, webview/

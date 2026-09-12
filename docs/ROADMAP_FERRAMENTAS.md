@@ -10,9 +10,10 @@ primeiro, IA só com justificativa, nada vira outro sistema.
   (adicionar, renomear, excluir). Matching por embedding local + boost textual,
   determinístico e offline. **Pendente do usuário:** enviar a lista oficial
   formal/informal para popular (hoje começa vazia).
-- **Normalizador de matrícula** (Ferramentas): botão **Limpar** determinístico
-  (sem IA) com relatório do que saiu + botão **Organizar com IA** (exige modelo;
-  verificação de preservação) + copiar.
+- **Ajeitar texto** (Ferramentas): botão **Ajeitar** (translitera acentos,
+  preserva caixa e pontuação padrão, relata removidos) + **Organizar com IA**
+  (exige modelo; verificação de preservação) + copiar + limpar campos.
+  OCR de imagens: ver `docs/adr/0001-ocr-imagens.md` (proposta).
 
 ## Plano: Normalizador de matrícula (próximo)
 

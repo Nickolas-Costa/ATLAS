@@ -7,7 +7,7 @@ os mesmos fluxos.
 ## 1. Testes automatizados (rápido)
 
 ```powershell
-# Todos os 29 testes (RAG + servidor + fluxos + contrato UI + sintaxe JS)
+# Todos os 33 testes (RAG + servidor + fluxos + contrato UI + sintaxe JS)
 python -m unittest discover -s tests -v
 
 # Só a jornada completa do usuário
@@ -129,9 +129,9 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
     contagem); formulário de adição atrás de botão; **Restaurar lista padrão**
     apaga só as suas e repõe as oficiais. A lista oficial (302 itens) vem
     pré-carregada na primeira execução.
-15c. **Normalizador de matrícula**: cole o texto → **Limpar** (tira especiais,
-    maiúsculas, mostra o que saiu) ou **Organizar com IA** (reordena sem perder
-    nada, com verificação; exige modelo instalado) → **Copiar resultado**.
+15c. **Ajeitar texto**: cole → **Ajeitar** (translitera acentos, mantém caixa
+    e pontuação padrão, mostra o que saiu), **Organizar com IA** (exige modelo),
+    **Copiar resultado** ou **Limpar campos** (apaga tudo).
 16. Citações têm número **[1][2][3]**, barra de relevância e botão
     **Ver trecho no documento** (abre o visualizador no chat, rolado até o
     trecho, com botão **Chat** para voltar).
