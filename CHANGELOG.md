@@ -10,6 +10,18 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.4.1] — Ajeitar texto + glossário recolhível + docs de agentes
+
+### Changed
+- Normalizador virou **Ajeitar texto**: translitera acentos (`ç→c`, `á→a`,
+  `º→O`), preserva caixa original e pontuação padrão, só remove o que quebra.
+  Botões **Ajeitar** / Organizar com IA / Copiar / **Limpar campos**.
+- Glossário com lista recolhida (contagem) e formulário atrás de botão.
+
+### Added
+- `docs/adr/` com ADR-001 (OCR de imagens, proposta) e `agents/AGENTS.md`
+  operacional para agentes (regras, mapa, contratos, comandos, fluxo).
+
 ## [0.4.0] — Ferramentas: profissões oficiais + matrícula
 
 ### Added
