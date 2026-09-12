@@ -494,10 +494,17 @@ class AtlasFlowTests(unittest.TestCase):
             "POST", "/api/tools/normalize-matricula", {"text": "  abc-123!@# xyz  "}
         )
         self.assertEqual(status, 200)
-        self.assertEqual(data["normalized"], "ABC-123 XYZ")
-        self.assertIn("!", data["removed_chars"])
+        self.assertEqual(data["normalized"], "abc-123! xyz")
+        self.assertIn("@", data["removed_chars"])
         self.assertGreater(data["removed_count"], 0)
-        status, _ = self.api("POST", "/api/tools/normalize-matricula", {"text": "!!!"})
+        # Transliteração sem forçar maiúscula, pontuação padrão preservada.
+        status, data = self.api(
+            "POST", "/api/tools/normalize-matricula",
+            {"text": "São Paulo Nº 42º, Av. Brasil 100."},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(data["normalized"], "Sao Paulo NO 42O, Av. Brasil 100")
+        status, _ = self.api("POST", "/api/tools/normalize-matricula", {"text": "@@@"})
         self.assertEqual(status, 400)
 
     def test_organize_matricula_sem_modelo(self):
