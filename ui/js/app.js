@@ -1459,8 +1459,16 @@ function initMatricula() {
   const cleanBtn = document.getElementById("btn-mat-clean");
   const orgBtn = document.getElementById("btn-mat-organize");
   const copyBtn = document.getElementById("btn-mat-copy");
+  const clearBtn = document.getElementById("btn-mat-clear");
   const box = document.getElementById("mat-result-box");
   if (!cleanBtn || !orgBtn || !copyBtn) return;
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      document.getElementById("mat-input").value = "";
+      box.innerHTML = "";
+      box.classList.add("hidden");
+    });
+  }
   const show = (html) => {
     box.innerHTML = "";
     const div = document.createElement("div");
@@ -1471,7 +1479,7 @@ function initMatricula() {
   cleanBtn.addEventListener("click", async () => {
     const text = document.getElementById("mat-input").value;
     if (!text.trim()) {
-      toast("Cole o texto da matrícula primeiro.", "toast-error");
+      toast("Cole o texto primeiro.", "toast-error");
       return;
     }
     try {
@@ -1481,13 +1489,13 @@ function initMatricula() {
           ? `<br><span class="prof-result-why">Removidos ${data.removed_count}: ${escapeHtml(data.removed_chars.join(" "))}</span>`
           : `<br><span class="prof-result-why">Nada a remover.</span>`));
     } catch (err) {
-      toast("Erro ao limpar: " + err.message, "toast-error");
+      toast("Erro ao ajeitar: " + err.message, "toast-error");
     }
   });
   orgBtn.addEventListener("click", async () => {
     const text = document.getElementById("mat-input").value;
     if (!text.trim()) {
-      toast("Cole o texto da matrícula primeiro.", "toast-error");
+      toast("Cole o texto primeiro.", "toast-error");
       return;
     }
     show("Reorganizando com IA local…");
@@ -1644,12 +1652,23 @@ async function loadGlossary() {
     const res = await apiFetch("/api/glossary");
     const data = await res.json();
     glossaryList.render(data.glossary || {});
+    const count = document.getElementById("glossary-count");
+    if (count) count.textContent = `${Object.keys(data.glossary || {}).length}`;
   } catch (err) {
     glossaryList.error("Erro ao carregar glossário.");
   }
 }
 
 function initGlossaryCrud() {
+  bindCollapsible("btn-toggle-glossary-list", "glossary-list-body");
+  const showAdd = document.getElementById("btn-show-glossary-add");
+  if (showAdd) {
+    showAdd.addEventListener("click", () => {
+      const form = document.getElementById("glossary-add-form");
+      const open = form.classList.toggle("hidden");
+      showAdd.textContent = open ? "Adicionar sigla" : "Fechar formulário";
+    });
+  }
   const btn = document.getElementById("btn-add-term");
   if (!btn) return;
   btn.addEventListener("click", async () => {
