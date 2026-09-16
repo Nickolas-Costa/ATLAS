@@ -10,15 +10,12 @@
 ## 1. O que é (em 30 segundos)
 
 Ferramenta desktop Windows, local-first e 100% offline, que organiza, encontra
-e relaciona informação de trabalho **sem substituir os sistemas corporativos**
-(OSYNC/SIOPI/Rauzee executam; o Atlas prepara). Python + `http.server` em
-`127.0.0.1` + pywebview + SQLite + índice vetorial JSON próprio. Busca textual
-(LIKE) + cosseno com boost, limiar `SIMILARITY_THRESHOLD`. IA (GGUF local) é
-**capacidade, nunca fonte**: toda resposta cita documento/versão/trecho.
+e relaciona informação de trabalho **sem substituir os sistemas corporativos**. Python + `http.server` em `127.0.0.1` + pywebview + SQLite + índice vetorial JSON próprio. 
+Busca textual (LIKE) + cosseno com boost, limiar `SIMILARITY_THRESHOLD`. IA (GGUF local) é **capacidade, não opção principal nem ativada por padrão**: toda resposta cita documento/versão/trecho sem inventar.
 
 ## 2. Regras inegociáveis
 
-1. **A IA nunca é a fonte** (DECISIONS §5). Sem LLM, nada de conclusões fixas.
+1. **A IA nunca é a fonte** (DECISIONS §5). Sem LLM, nada de conclusões sem fundamento.
 2. **Local-first e zero telemetria** (§6): sem rede, sem CDN/fonts, sem subida
    de dados. Exceções só explícitas (ex: botão que abre Hugging Face).
 3. **Sem dependência nova sem necessidade concreta** (§26). Sem framework JS.
@@ -90,5 +87,4 @@ build_exe.bat --app-only                  # exe; feche o Atlas.exe antes
 3. Docs (`MANUAL_DE_TESTE`, `README`, `CHANGELOG`) junto do código.
 4. Bump SemVer (`VERSION` + `CHANGELOG`), rebuild + smoke
    (`--no-browser` + `ATLAS_DATA_DIR` temporário + TCP), atalho recriado.
-5. Push só com aprovação; tag `vX.Y.Z` local; release via texto de
-   `RELEASE_DRAFT.md` (arquivo local, fora do git).
+5. Push só com aprovação (mas sempre confirme se já pode.); tag `vX.Y.Z` local; release via texto de `RELEASE_DRAFT.md` (arquivo local, fora do git) bumps geralmente com alteração em 0.0.1, 0.1.0 ou 1.0.0 de acordo com a complexidade e tamanho das alterações. 

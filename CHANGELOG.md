@@ -10,6 +10,31 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.5.1] — Carregamento dinâmico de IA local, barra de ferramentas em Ajeitar Texto e expurgo de amostras
+
+### Fixed
+- **Carregamento Dinâmico do Modelo GGUF (IA Local)**: Corrigida falha onde modelos `.gguf` adicionados após a inicialização do app não eram reconhecidos ou causavam erro de modelo ausente no `organize_matricula` / respostas. O motor `LocalLLMEngine` agora faz verificações dinâmicas e lazy-loading, mantendo `/api/meta` 100% em sintonia com o motor.
+
+### Changed
+- **Barra de Ações Compacta em "Ajeitar texto"**: Substituição dos botões grandes por uma barra de ferramentas integrada (`.mat-toolbar`) com botões compactos (`Ajeitar`, `Organizar com IA`) e botões de ícone com tooltip (`Copiar resultado`, `Limpar campos`).
+- **Grade Responsiva e Rolagem Interna**: Listas de ocupações, glossário e resultados agora utilizam rolagem interna com contenção de altura (`max-height`), evitando distorção vertical das telas.
+- **Padronização Visual de Painéis**: Uniformização visual do cartão "Manutenção de fábrica" ao padrão Grafite Escuro unificado (`.panel`).
+
+### Added
+- **Expurgo de Documentos de Demonstração**: Botão `Remover amostras` (`#btn-purge-samples`) na biblioteca de Documentos e endpoint HTTP `POST /api/purge-samples` para exclusão completa de amostras de teste do banco relacional, vetorial e disco.
+
+## [0.5.0] — MVP Release: Visualizador de PDF, layout responsivo e gestão de histórico
+
+### Added
+- **Visualizador de PDF integrado e vinculado aos trechos (Chunks)**: Novo endpoint `/api/document-file` para servir os arquivos fonte com validação estrita de segurança e traversal. Renderização via iframe com salto direto de página (`#page=N`) e alternância entre PDF e trechos de texto.
+- **Botões de gestão do histórico na barra lateral**: Botão de limpeza de conversas vazias e botão de exclusão de todas as conversas dispostos lado a lado.
+- **Exclusão completa de sessões de chat**: Endpoint `POST /api/delete-all-sessions`.
+
+### Changed
+- **Grid CSS responsivo e dinâmico** em Ferramentas e Configurações (`repeat(auto-fit, minmax(320px, 1fr))`), resolvendo bugs de espaçamento e lacunas desproporcionais.
+- **Limpeza visual de marca**: Remoção do subtítulo "Orientação em meio à informação" e remoção de textos redundantes das Configurações.
+- **Automação do build standalone**: Executável e instalador independentes gerados via PyInstaller e atualização automática do atalho `.lnk` no Desktop do usuário.
+
 ## [0.4.1] — Ajeitar texto + glossário recolhível + docs de agentes
 
 ### Changed

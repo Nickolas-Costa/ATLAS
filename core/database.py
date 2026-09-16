@@ -542,6 +542,15 @@ class DatabaseManager:
             cursor.execute("DELETE FROM chat_sessions WHERE session_id = ?", (session_id,))
             conn.commit()
 
+    def delete_all_chat_sessions(self) -> int:
+        """Remove absolutamente todas as mensagens e sessões de chat."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM chat_messages")
+            cursor.execute("DELETE FROM chat_sessions")
+            conn.commit()
+            return cursor.rowcount
+
     def prune_empty_sessions(self) -> int:
         """Remove sessões sem nenhuma mensagem (consultas vazias nunca salvas)."""
         with self._get_connection() as conn:

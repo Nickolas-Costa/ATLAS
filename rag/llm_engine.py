@@ -15,20 +15,36 @@ class LocalLLMEngine:
         self._init_llama_cpp()
 
     def _init_llama_cpp(self):
+        self.get_model()
+
+    def get_model(self):
+        """Retorna o modelo GGUF carregado; tenta carregar dinamicamente se novos arquivos surgirem."""
+        if self._llama_model is not None:
+            return self._llama_model
+
         try:
             gguf_files = list(config.MODELS_DIR.glob("*.gguf"))
             if gguf_files:
                 from llama_cpp import Llama
+                import os
+
                 model_file = str(gguf_files[0])
                 print(f"[LLMEngine] Carregando modelo GGUF local: {model_file}")
+                threads = min(4, max(2, (os.cpu_count() or 2) - 1))
                 self._llama_model = Llama(
                     model_path=model_file,
-                    n_ctx=2048, # Otimizado para 4GB RAM
-                    n_threads=2, # Otimizado para CPU i3
-                    verbose=False
+                    n_ctx=2048,  # Otimizado para 4GB RAM
+                    n_threads=threads,
+                    verbose=False,
                 )
         except Exception as e:
-            print(f"[LLMEngine] Executando com motor analítico estruturado: {e}")
+            print(f"[LLMEngine] Motor analítico estruturado ativo (sem GGUF ou falha ao carregar): {e}")
+            self._llama_model = None
+
+        return self._llama_model
+
+    def is_available(self) -> bool:
+        return self.get_model() is not None
 
     def generate_response(self, query: str, retrieved_chunks: List[Tuple[Dict[str, Any], float]], use_llm: bool = False) -> AssistantResponse:
         start_time = time.time()
@@ -107,7 +123,8 @@ class LocalLLMEngine:
         full_context = "\n\n".join(context_blocks)
 
         # 3. Geração da Resposta com Dupla Perspectiva e Decisão Final (Rápido vs LLM)
-        if use_llm and self._llama_model:
+        model = self.get_model()
+        if use_llm and model is not None:
             ans, dec, cons, bus = self._generate_with_llama_cpp(query, full_context, citations[0])
         else:
             ans, dec, cons, bus = self._generate_dual_perspective_answer(query, retrieved_chunks)

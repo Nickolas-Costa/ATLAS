@@ -13,24 +13,42 @@ def main() -> int:
     if not TARGET.is_file():
         print(f"ERRO: {TARGET} nao encontrado; compile antes.", file=sys.stderr)
         return 1
+
     try:
         from win32com.client import Dispatch
-    except ImportError as exc:
-        print(f"AVISO: pywin32 indisponivel ({exc}); atalho nao criado.", file=sys.stderr)
-        return 0
-    try:
         shell = Dispatch("WScript.Shell")
         desktop = shell.SpecialFolders("Desktop")
-        link_path = os.path.join(desktop, "Atlas.lnk")
-        shortcut = shell.CreateShortCut(link_path)
-        shortcut.TargetPath = str(TARGET)
-        shortcut.WorkingDirectory = str(WORKDIR)
-        shortcut.IconLocation = str(TARGET)
-        shortcut.save()
-    except Exception as exc:  # noqa: BLE001 - melhor avisar do que quebrar o build
+        if os.path.isdir(desktop):
+            link_path = os.path.join(desktop, "Atlas.lnk")
+            shortcut = shell.CreateShortCut(link_path)
+            shortcut.TargetPath = str(TARGET)
+            shortcut.WorkingDirectory = str(WORKDIR)
+            shortcut.IconLocation = str(TARGET)
+            shortcut.save()
+            print(f"Atalho criado/atualizado em {link_path} (via win32com)")
+            return 0
+    except Exception:
+        pass
+
+    # Fallback nativo via PowerShell (detecta Desktop do OneDrive ou perfil local)
+    try:
+        import subprocess
+        ps_cmd = (
+            f"$d = [Environment]::GetFolderPath('Desktop'); "
+            f"$p = Join-Path $d 'Atlas.lnk'; "
+            f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut($p); "
+            f"$s.TargetPath = '{TARGET}'; $s.WorkingDirectory = '{WORKDIR}'; "
+            f"$s.IconLocation = '{TARGET}'; $s.Save(); Write-Host $p"
+        )
+        res = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True)
+        if res.returncode == 0:
+            link_out = res.stdout.strip()
+            print(f"Atalho criado/atualizado no Desktop do usuario em {link_out} (via PowerShell)")
+            return 0
+        else:
+            print(f"AVISO: falha ao criar atalho no Desktop: {res.stderr}", file=sys.stderr)
+    except Exception as exc:
         print(f"AVISO: nao foi possivel criar o atalho no Desktop: {exc}", file=sys.stderr)
-        return 0
-    print(f"Atalho criado em {link_path}")
     return 0
 
 

@@ -21,7 +21,6 @@
         <img class="brand-mark" src="assets/atlas-symbol.svg" alt="Símbolo Atlas" width="24" height="24">
         <div class="brand-text">
           <span class="brand-title">ATLAS</span>
-          <span class="brand-subtitle">Orientação em meio à informação</span>
         </div>
         <button class="icon-btn icon-btn-sm sidebar-collapse-btn" id="btn-toggle-sidebar" type="button" title="Recolher barra lateral" aria-label="Recolher barra lateral" aria-expanded="true">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
@@ -52,9 +51,19 @@
       </nav>
 
       <div class="recents-block">
-        <div class="block-label">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-          <span>Recentes</span>
+        <div class="block-header">
+          <div class="block-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span>Recentes</span>
+          </div>
+          <div class="recents-actions">
+            <button class="icon-btn icon-btn-xs" id="btn-prune-empty-chats" type="button" title="Excluir conversas vazias" aria-label="Excluir conversas vazias">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><line x1="9" y1="10" x2="15" y2="10"></line></svg>
+            </button>
+            <button class="icon-btn icon-btn-xs icon-btn-danger" id="btn-delete-all-chats" type="button" title="Excluir todas as conversas" aria-label="Excluir todas as conversas">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            </button>
+          </div>
         </div>
         <div class="sessions-list" id="sessions-container" role="list"></div>
         <button class="btn btn-secondary btn-block btn-sm" id="btn-new-chat" type="button">
@@ -115,8 +124,17 @@
                     <strong id="viewer-title">Documento</strong>
                     <span id="viewer-meta"></span>
                   </div>
+                  <div class="segmented segmented-sm" id="viewer-mode-selector">
+                    <button class="segmented-btn active" id="btn-view-pdf" type="button">PDF</button>
+                    <button class="segmented-btn" id="btn-view-text" type="button">Trechos</button>
+                  </div>
                 </div>
-                <div class="doc-viewer-body" id="viewer-body"></div>
+                <div class="doc-viewer-content">
+                  <div class="doc-viewer-pdf-pane" id="viewer-pdf-pane">
+                    <iframe class="viewer-pdf-frame" id="viewer-pdf-frame" src="about:blank" title="Visualizador de PDF no Atlas"></iframe>
+                  </div>
+                  <div class="doc-viewer-body hidden" id="viewer-body"></div>
+                </div>
               </div>
               <div class="chat-suggestions" aria-label="Sugestões">
                 <button class="btn btn-secondary btn-sm inspector-fab hidden" id="btn-show-inspector" type="button" title="Mostrar inspetor de citações">
@@ -209,6 +227,9 @@
             <div class="view-header-actions">
               <button class="btn btn-secondary btn-sm" id="btn-load-samples" type="button" title="Carrega documentos de demonstração">
                 Carregar amostras
+              </button>
+              <button class="btn btn-secondary btn-sm" id="btn-purge-samples" type="button" title="Remove os documentos de demonstração">
+                Remover amostras
               </button>
               <button class="btn btn-primary btn-sm" id="btn-show-upload" type="button">Anexar documento</button>
             </div>
@@ -396,14 +417,26 @@
               <h3>Ajeitar texto</h3>
               <p class="panel-desc">Tira acentos e caracteres problemáticos na hora (sem IA) ou reorganiza com IA sem perder informação.</p>
               <div class="form-group">
-                <label for="mat-input">Texto original</label>
+                <div class="mat-toolbar">
+                  <label for="mat-input">Texto original</label>
+                  <div class="mat-actions">
+                    <button class="btn btn-secondary btn-xs" id="btn-mat-clean" type="button" title="Ajeitar / Normalizar texto (sem IA)">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                      <span>Ajeitar</span>
+                    </button>
+                    <button class="btn btn-secondary btn-xs" id="btn-mat-organize" type="button" title="Organizar com IA local (reordena dados)">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect></svg>
+                      <span>Organizar com IA</span>
+                    </button>
+                    <button class="icon-btn icon-btn-sm" id="btn-mat-copy" type="button" title="Copiar resultado" aria-label="Copiar resultado">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    </button>
+                    <button class="icon-btn icon-btn-sm icon-btn-danger" id="btn-mat-clear" type="button" title="Limpar campos" aria-label="Limpar campos">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    </button>
+                  </div>
+                </div>
                 <textarea id="mat-input" rows="3" placeholder="Cole aqui o texto…"></textarea>
-              </div>
-              <div class="settings-row">
-                <button class="btn btn-secondary btn-sm" id="btn-mat-clean" type="button" title="Normaliza o texto acima">Ajeitar</button>
-                <button class="btn btn-secondary btn-sm" id="btn-mat-organize" type="button" title="Reordena com IA local sem remover nada">Organizar com IA</button>
-                <button class="btn btn-secondary btn-sm" id="btn-mat-copy" type="button">Copiar resultado</button>
-                <button class="btn btn-secondary btn-sm" id="btn-mat-clear" type="button" title="Apaga o texto e o resultado">Limpar campos</button>
               </div>
               <div id="mat-result-box" class="status-result hidden" role="status"></div>
             </div>
@@ -449,19 +482,10 @@
               </div>
             </div>
             <div class="panel">
-              <h3>Manutenção local</h3>
-              <p class="panel-desc">Limpeza segura: remove apenas conversas vazias (sem mensagens).</p>
-              <button class="btn btn-secondary btn-sm" id="btn-prune-sessions" type="button">Excluir conversas vazias</button>
-              <div id="prune-status-box" class="status-result hidden" role="status"></div>
-            </div>
-            <div class="panel">
-              <h3>Privacidade e processamento</h3>
-              <ul class="fact-list">
-                <li><span>Modo</span><strong>Local-first · 100% offline</strong></li>
-                <li><span>Rede</span><strong>Loopback 127.0.0.1</strong></li>
-                <li><span>Versão</span><strong id="settings-version">…</strong></li>
-              </ul>
-              <p class="panel-desc">Decisões de produto, visual e arquitetura vivem em <span class="mono">docs/</span> (DECISIONS, DESIGN, PRODUCT, ARCHITECTURE).</p>
+              <h3>Manutenção de fábrica</h3>
+              <p class="panel-desc">Restaura os padrões de fábrica da interface e limpa o armazenamento local em caso de erros ou instabilidades.</p>
+              <button class="btn btn-secondary btn-sm" id="btn-factory-reset" type="button">Restaurar padrões de fábrica</button>
+              <div id="factory-reset-status-box" class="status-result hidden" role="status"></div>
             </div>
           </div>
         </section>

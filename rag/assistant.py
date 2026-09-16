@@ -128,6 +128,9 @@ class AtlasAssistant:
     def delete_chat_session(self, session_id: str):
         self.db.delete_chat_session(session_id)
 
+    def delete_all_chat_sessions(self) -> int:
+        return self.db.delete_all_chat_sessions()
+
     def get_catalog(self, include_superseded: bool = False) -> List[Dict[str, Any]]:
         return self.db.list_documents(include_superseded=include_superseded)
 
@@ -158,6 +161,17 @@ class AtlasAssistant:
         self.vector_store.purge_document_vectors(doc_id.strip())
         self.db.purge_document_and_chunks(doc_id.strip())
         return True
+
+    def purge_sample_documents(self) -> Dict[str, Any]:
+        """Remove todos os documentos de demonstração (amostras)."""
+        sample_codes = {"MO_43000", "MN_RENDAS_002", "CO_CONSIGNADO_010", "MN_HAB_001"}
+        docs = self.db.list_documents(include_superseded=True)
+        purged_count = 0
+        for doc in docs:
+            if doc.get("code") in sample_codes:
+                self.delete_document(doc["doc_id"])
+                purged_count += 1
+        return {"status": "samples_purged", "purged_count": purged_count}
 
     def get_glossary_terms(self) -> Dict[str, str]:
         return self.glossary.list()
@@ -208,7 +222,7 @@ class AtlasAssistant:
         from core.texttools import normalize_matricula, preservation_check
 
         base = normalize_matricula(text)
-        model = getattr(self.llm_engine, "_llama_model", None)
+        model = self.llm_engine.get_model() if hasattr(self.llm_engine, "get_model") else getattr(self.llm_engine, "_llama_model", None)
         if model is None:
             raise ValueError("Modelo local ausente — organize exige IA instalada")
         prompt = (

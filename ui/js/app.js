@@ -152,8 +152,6 @@ async function loadMeta() {
     const label = "v" + (data.version || "…");
     const pill = document.getElementById("app-version");
     if (pill) pill.textContent = label;
-    const settings = document.getElementById("settings-version");
-    if (settings) settings.textContent = label + " · " + (data.app || "Atlas");
     const toggle = document.getElementById("toggle-deep-reasoning");
     updateLlmStatus(data.llm_available === true, toggle ? toggle.checked : false);
     const modelName = document.getElementById("llm-model-name");
@@ -263,7 +261,19 @@ function initEventListeners() {
   });
 
   document.getElementById("btn-new-chat").addEventListener("click", () => startNewChatSession());
+  const btnPruneEmpty = document.getElementById("btn-prune-empty-chats");
+  if (btnPruneEmpty) btnPruneEmpty.addEventListener("click", pruneEmptySessions);
+  const btnDeleteAll = document.getElementById("btn-delete-all-chats");
+  if (btnDeleteAll) btnDeleteAll.addEventListener("click", deleteAllSessions);
+  const btnViewPdf = document.getElementById("btn-view-pdf");
+  const btnViewText = document.getElementById("btn-view-text");
+  if (btnViewPdf && btnViewText) {
+    btnViewPdf.addEventListener("click", () => switchViewerMode("pdf"));
+    btnViewText.addEventListener("click", () => switchViewerMode("text"));
+  }
   document.getElementById("btn-load-samples").addEventListener("click", handleLoadSamples);
+  const btnPurgeSamples = document.getElementById("btn-purge-samples");
+  if (btnPurgeSamples) btnPurgeSamples.addEventListener("click", handlePurgeSamples);
   document.getElementById("btn-submit-upload").addEventListener("click", handleUploadCategory);
   document.getElementById("btn-copy-decision").addEventListener("click", copyFinalDecision);
   const viewerBack = document.getElementById("btn-viewer-back");
@@ -460,6 +470,32 @@ async function deleteSession(sessionId) {
     }
   } catch (err) {
     toast("Erro ao excluir conversa: " + err.message, "toast-error");
+  }
+}
+
+async function pruneEmptySessions() {
+  try {
+    const res = await apiFetch("/api/prune-sessions", { method: "POST" });
+    const data = await res.json();
+    const count = data.removed || 0;
+    toast(count > 0 ? `${count} conversa(s) vazia(s) removida(s).` : "Nenhuma conversa vazia encontrada.", count > 0 ? "toast-success" : "toast-info");
+    await loadSessionsList();
+  } catch (err) {
+    toast("Erro ao excluir conversas vazias: " + err.message, "toast-error");
+  }
+}
+
+async function deleteAllSessions() {
+  const ok = await confirmDialog("Deseja apagar TODO o histórico de conversas?", "Apagar Tudo");
+  if (!ok) return;
+  try {
+    const res = await apiFetch("/api/delete-all-sessions", { method: "POST" });
+    const data = await res.json();
+    toast(`${data.removed || 0} conversa(s) removida(s).`, "toast-success");
+    startLocalChat();
+    await loadSessionsList();
+  } catch (err) {
+    toast("Erro ao excluir todas as conversas: " + err.message, "toast-error");
   }
 }
 
@@ -775,28 +811,67 @@ function renderInspectorCitations(data) {
 }
 
 // --- Visualizador de documento dentro do chat ---
+let currentViewerDocCode = null;
+
+function switchViewerMode(mode) {
+  const pdfPane = document.getElementById("viewer-pdf-pane");
+  const textPane = document.getElementById("viewer-body");
+  const btnPdf = document.getElementById("btn-view-pdf");
+  const btnText = document.getElementById("btn-view-text");
+  if (!pdfPane || !textPane) return;
+  if (mode === "pdf") {
+    pdfPane.classList.remove("hidden");
+    textPane.classList.add("hidden");
+    if (btnPdf) btnPdf.classList.add("active");
+    if (btnText) btnText.classList.remove("active");
+  } else {
+    pdfPane.classList.add("hidden");
+    textPane.classList.remove("hidden");
+    if (btnText) btnText.classList.add("active");
+    if (btnPdf) btnPdf.classList.remove("active");
+  }
+}
+
+function getDocumentFileUrl(docCode, pageNumber) {
+  let url = `/api/document-file?doc_code=${encodeURIComponent(docCode || "")}`;
+  if (atlasToken) {
+    url += `&token=${encodeURIComponent(atlasToken)}`;
+  }
+  if (pageNumber) {
+    url += `#page=${pageNumber}`;
+  }
+  return url;
+}
+
 async function openDocViewer(docCode, targetChunkId) {
   const viewer = document.getElementById("doc-viewer");
   const column = viewer.closest(".chat-column");
   const body = document.getElementById("viewer-body");
+  const iframe = document.getElementById("viewer-pdf-frame");
+  currentViewerDocCode = docCode;
   body.innerHTML = `<div class="empty-state"><p>Carregando documento…</p></div>`;
   viewer.classList.remove("hidden");
   column.classList.add("viewing-doc");
+
   try {
     const res = await apiFetch(`/api/document?doc_code=${encodeURIComponent(docCode || "")}`);
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Falha ao carregar");
     const doc = data.document;
-    document.getElementById("viewer-title").textContent =
-      `${doc.friendly_name} [${doc.code}]`;
+    document.getElementById("viewer-title").textContent = `${doc.friendly_name} [${doc.code}]`;
     document.getElementById("viewer-meta").textContent =
       `${doc.version_label} · vigência ${doc.effective_date} · ${doc.total_chunks} trechos`;
+
+    let targetPage = 1;
     body.innerHTML = "";
     (data.chunks || []).forEach((ch) => {
       const div = document.createElement("div");
       const isTarget = targetChunkId && ch.chunk_id === targetChunkId;
+      if (isTarget) {
+        div.id = "viewer-target-chunk";
+        targetPage = ch.page_number || 1;
+      }
       div.className = "doc-chunk" + (isTarget ? " doc-chunk-target" : "");
-      if (isTarget) div.id = "viewer-target-chunk";
       const head = document.createElement("div");
       head.className = "doc-chunk-head";
       const left = document.createElement("span");
@@ -806,8 +881,27 @@ async function openDocViewer(docCode, targetChunkId) {
       p.textContent = ch.content || "";
       div.appendChild(head);
       div.appendChild(p);
+
+      div.addEventListener("click", () => {
+        const page = ch.page_number || 1;
+        if (iframe) iframe.src = getDocumentFileUrl(docCode, page);
+        switchViewerMode("pdf");
+      });
+
       body.appendChild(div);
     });
+
+    const isPdf = (doc.file_type || "").toLowerCase() === ".pdf";
+    if (iframe) {
+      iframe.src = getDocumentFileUrl(docCode, targetPage);
+    }
+
+    if (isPdf) {
+      switchViewerMode("pdf");
+    } else {
+      switchViewerMode("text");
+    }
+
     const target = document.getElementById("viewer-target-chunk");
     if (target) target.scrollIntoView({ block: "center" });
   } catch (err) {
@@ -1690,20 +1784,24 @@ function initGlossaryCrud() {
       toast("Erro ao adicionar: " + err.message, "toast-error");
     }
   });
-  const pruneBtn = document.getElementById("btn-prune-sessions");
-  if (pruneBtn) {
-    pruneBtn.addEventListener("click", async () => {
+  const factoryResetBtn = document.getElementById("btn-factory-reset");
+  if (factoryResetBtn) {
+    factoryResetBtn.addEventListener("click", async () => {
+      const ok = await confirmDialog("Deseja restaurar os padrões de fábrica da interface?", "Restaurar Padrões");
+      if (!ok) return;
       try {
-        const data = await glossaryList.post("/api/prune-sessions", {});
-        const box = document.getElementById("prune-status-box");
-        box.className = "status-result";
-        box.textContent = data.removed
-          ? `${data.removed} conversa(s) vazia(s) removida(s).`
-          : "Nenhuma conversa vazia encontrada.";
-        box.classList.remove("hidden");
-        loadSessionsList();
+        try { localStorage.clear(); } catch (e) { /* ignore */ }
+        await apiFetch("/api/prune-sessions", { method: "POST" });
+        const box = document.getElementById("factory-reset-status-box");
+        if (box) {
+          box.className = "status-result";
+          box.textContent = "Padrões de fábrica restaurados. Recarregando aplicação...";
+          box.classList.remove("hidden");
+        }
+        toast("Configurações de fábrica restauradas.", "toast-success");
+        setTimeout(() => window.location.reload(), 1000);
       } catch (err) {
-        toast("Erro na limpeza: " + err.message, "toast-error");
+        toast("Erro ao restaurar fábrica: " + err.message, "toast-error");
       }
     });
   }
@@ -1738,6 +1836,20 @@ async function handleLoadSamples() {
     startLocalChat();
   } catch (err) {
     toast("Erro ao carregar amostras: " + err.message, "toast-error");
+  }
+}
+
+async function handlePurgeSamples() {
+  const ok = await confirmDialog("Remover todos os documentos de demonstração e manter apenas os seus?", "Remover Amostras");
+  if (!ok) return;
+  try {
+    const res = await apiFetch("/api/purge-samples", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Falha ao remover amostras");
+    toast(`Removido(s) ${data.purged_count || 0} documento(s) de demonstração.`, "toast-success");
+    loadCatalog();
+  } catch (err) {
+    toast("Erro ao remover amostras: " + err.message, "toast-error");
   }
 }
 

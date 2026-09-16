@@ -220,6 +220,17 @@ class AtlasFlowTests(unittest.TestCase):
         self.assertEqual(len(after_messages["messages"]), len(before_messages["messages"]))
         self.assertEqual(len(after_audit["logs"]), len(before_audit["logs"]))
 
+        # 14. Purge de amostras: remove amostras padrão e preserva o do usuário.
+        status, purge = self.api("POST", "/api/purge-samples", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(purge["status"], "samples_purged")
+        self.assertGreaterEqual(purge["purged_count"], 3)
+        status, catalog_after = self.api("GET", "/api/catalog?all=false")
+        remaining_names = {item["friendly_name"] for item in catalog_after["catalog"]}
+        self.assertIn("Manual de Teste Zebra", remaining_names)
+        self.assertNotIn("Habitação SBPE", remaining_names)
+        self.assertNotIn("Normativo Rendas", remaining_names)
+
         # 14. Excluir conversa (✕ em Recentes).
         status, _ = self.api("POST", "/api/delete-session", {"session_id": session_id})
         self.assertEqual(status, 200)

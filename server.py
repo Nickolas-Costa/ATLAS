@@ -48,7 +48,7 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-            "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+            "script-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'",
         )
         self.end_headers()
 
@@ -61,14 +61,21 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         port = self.server.server_port
         return host in {f"127.0.0.1:{port}", f"localhost:{port}"}
 
-    def _authorized(self):
-        return self.headers.get("X-Atlas-Token", "") == self.server.api_token
+    def _authorized(self, params=None):
+        header_token = self.headers.get("X-Atlas-Token", "")
+        if header_token == self.server.api_token:
+            return True
+        if params and isinstance(params, dict):
+            url_token = params.get("token", [""])[0]
+            if url_token and url_token == self.server.api_token:
+                return True
+        return False
 
-    def _guard_api(self):
+    def _guard_api(self, params=None):
         if not self._valid_host():
             self._json({"error": "Host inválido"}, 403)
             return False
-        if not self._authorized():
+        if not self._authorized(params):
             self._json({"error": "Acesso não autorizado"}, 401)
             return False
         return True
@@ -96,10 +103,11 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path.startswith("/api/"):
-            if not self._guard_api():
+            params = parse_qs(parsed.query)
+            if not self._guard_api(params):
                 return
             try:
-                self._dispatch_get_api(parsed.path, parse_qs(parsed.query))
+                self._dispatch_get_api(parsed.path, params)
             except (ValueError, TypeError) as exc:
                 self._json({"error": str(exc)}, 400)
             except Exception:
@@ -118,11 +126,17 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 gguf_name = ggufs[0].name if ggufs else None
             except OSError:
                 gguf_name = None
+            llm_avail = False
+            if gguf_name:
+                try:
+                    llm_avail = self.assistant.llm_engine.is_available()
+                except Exception:
+                    llm_avail = False
             self._json(
                 {
                     "app": "Atlas",
                     "version": get_version(),
-                    "llm_available": gguf_name is not None,
+                    "llm_available": llm_avail,
                     "llm_model": gguf_name,
                     "models_dir": str(config.MODELS_DIR),
                     "pdf_available": importlib.util.find_spec("pypdf") is not None,
@@ -147,6 +161,25 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         elif path == "/api/document":
             code = params.get("doc_code", [""])[0][:120]
             self._json(self.assistant.get_document_with_chunks(code))
+        elif path == "/api/document-file":
+            code = params.get("doc_code", [""])[0][:120]
+            doc = self.assistant.db.get_document_by_code(code)
+            if not doc or not doc.file_path:
+                self._json({"error": "Documento não encontrado"}, 404)
+                return
+            file_path = Path(doc.file_path).resolve()
+            docs_dir = config.DOCS_DIR.resolve()
+            try:
+                file_path.relative_to(docs_dir)
+            except (OSError, ValueError):
+                self._json({"error": "Acesso não permitido"}, 403)
+                return
+            if not file_path.is_file():
+                self._json({"error": "Arquivo não encontrado no disco"}, 404)
+                return
+            mime_type = mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
+            self._headers(200, mime_type)
+            self.wfile.write(file_path.read_bytes())
         else:
             self._json({"error": "Endpoint não encontrado"}, 404)
 
@@ -217,6 +250,9 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 raise ValueError("doc_id obrigatório")
             self.assistant.delete_document(doc_id)
             self._json({"status": "deleted"})
+        elif path == "/api/purge-samples":
+            res = self.assistant.purge_sample_documents()
+            self._json(res)
         elif path == "/api/open-models-page":
             import webbrowser
 
@@ -237,6 +273,9 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         elif path == "/api/prune-sessions":
             removed = self.assistant.prune_empty_sessions()
             self._json({"status": "pruned", "removed": removed})
+        elif path == "/api/delete-all-sessions":
+            removed = self.assistant.delete_all_chat_sessions()
+            self._json({"status": "deleted_all", "removed": removed})
         elif path == "/api/glossary/add":
             term = self.assistant.add_glossary_term(
                 str(payload.get("term", "")),
