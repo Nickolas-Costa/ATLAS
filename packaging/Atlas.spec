@@ -67,6 +67,7 @@ hiddenimports = [
     "pythonnet",
     "webview.platforms.edgechromium",
     "webview.platforms.winforms",
+    "webview.platforms.mshtml",
 ]
 
 # pywebview loads its Windows backend dynamically; pythonnet/clr_loader also

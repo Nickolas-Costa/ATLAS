@@ -3,6 +3,7 @@
 import argparse
 import ctypes
 import logging
+import os
 import secrets
 import sys
 import threading
@@ -77,16 +78,33 @@ def preload_initial_samples(assistant):
 
 
 def open_app_window(url):
+    if getattr(sys, "frozen", False):
+        try:
+            meipass = Path(getattr(sys, "_MEIPASS", sys.executable)).resolve()
+            if meipass.is_file():
+                meipass = meipass.parent
+            pydll = list(meipass.glob("python3*.dll"))
+            if pydll and "PYTHONNET_PYDLL" not in os.environ:
+                os.environ["PYTHONNET_PYDLL"] = str(pydll[0])
+        except Exception as err:
+            logging.debug("Não foi possível pré-configurar PYTHONNET_PYDLL: %s", err)
+
     try:
         import webview
-    except ImportError:
+    except Exception as err:
+        logging.warning("pywebview indisponível (%s); alternando para navegador padrão.", err)
         return False
-    webview.create_window("Atlas", url, width=1280, height=860, min_size=(1024, 640))
+
     try:
-        webview.start(private_mode=False, storage_path=str(config.DATA_ROOT / "webview"))
-    except TypeError:
-        webview.start()
-    return True
+        webview.create_window("Atlas", url, width=1280, height=860, min_size=(1024, 640))
+        try:
+            webview.start(private_mode=False, storage_path=str(config.DATA_ROOT / "webview"))
+        except TypeError:
+            webview.start()
+        return True
+    except Exception as exc:
+        logging.warning("Falha ao abrir janela pywebview (%s); alternando para navegador padrão.", exc)
+        return False
 
 
 def main(argv=None):

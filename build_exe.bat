@@ -36,6 +36,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
+echo Construindo Atlas %ATLAS_VERSION% em modo unico executavel (Standalone single-file)...
+python -m PyInstaller --noconfirm "packaging\Atlas-OneFile.spec"
+if errorlevel 1 (
+  popd
+  exit /b 1
+)
+
 echo Criando atalho no Desktop para teste local...
 python "packaging\tools\create_shortcut.py"
 if errorlevel 1 (
@@ -43,7 +50,7 @@ if errorlevel 1 (
 )
 
 if "%BUILD_INSTALLER%"=="0" (
-  echo Aplicacao criada em dist\Atlas.
+  echo Aplicacao criada em dist\Atlas e executavel unico em dist\Atlas-Standalone.exe.
   popd
   exit /b 0
 )
