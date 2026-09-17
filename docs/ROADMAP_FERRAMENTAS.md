@@ -3,7 +3,13 @@
 Pequenas utilidades de produtividade (DECISIONS §3.3/§11). Regra: determinístico
 primeiro, IA só com justificativa, nada vira outro sistema.
 
+## Prioridade 1 (Próxima Ação)
+
+- **Indexação Paralela Multithreaded**: Paralelização do fatiamento (chunking) e geração de vetores semânticos com `ThreadPoolExecutor` para processamento ultra-rápido de PDFs grandes (100 a 200+ páginas), mantendo a barra de progresso honesta.
+- **Prompt Universal GGUF & Isolamento de Decisão**: Formatação de instrução neutra em `llm_engine.py` (compatível com Gemma 3, ChatML e Llama 3) para evitar eco de prompt do sistema e isolamento correto da `DECISAO_FINAL:`.
+
 ## Implementado
+
 
 - **Seletor de profissões** (Ferramentas): descreve a ocupação → top-3 da lista
   aceita (formal/informal) com confiança e motivo. Lista 100% editável in-app
