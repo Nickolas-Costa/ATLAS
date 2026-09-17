@@ -96,7 +96,7 @@ def open_app_window(url):
         return False
 
     try:
-        webview.create_window("Atlas", url, width=1280, height=860, min_size=(1024, 640))
+        webview.create_window("Atlas", url, width=1280, height=860, min_size=(1024, 640), maximized=True)
         try:
             webview.start(private_mode=False, storage_path=str(config.DATA_ROOT / "webview"))
         except TypeError:
