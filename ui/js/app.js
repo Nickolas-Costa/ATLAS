@@ -24,6 +24,8 @@ document.addEventListener("DOMContentLoaded", () => {
     ["occupations", initOccupations],
     ["matricula", initMatricula],
     ["settings-ia", initSettingsIa],
+    ["llm-modal", initLlmModal],
+    ["converter", initDocumentConverter],
   ];
   bootSteps.forEach(([name, fn]) => {
     try {
@@ -134,14 +136,56 @@ function initTheme() {
 }
 
 // --- Versão e capacidades (fonte única: VERSION via /api/meta) ---
+let isLlmAvailable = false;
+
+function showLlmMissingModal() {
+  const modal = document.getElementById("llm-modal");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function hideLlmMissingModal() {
+  const modal = document.getElementById("llm-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+function initLlmModal() {
+  const modal = document.getElementById("llm-modal");
+  const closeBtn = document.getElementById("btn-modal-llm-close");
+  const openPageBtn = document.getElementById("btn-modal-open-models-page");
+  const openFolderBtn = document.getElementById("btn-modal-open-models-folder");
+
+  if (closeBtn && modal) {
+    closeBtn.addEventListener("click", hideLlmMissingModal);
+  }
+  if (openPageBtn) {
+    openPageBtn.addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/open-models-page", { method: "POST" });
+      } catch (err) {
+        toast("Erro ao abrir página de modelos: " + err.message, "toast-error");
+      }
+    });
+  }
+  if (openFolderBtn) {
+    openFolderBtn.addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/open-models-folder", { method: "POST" });
+      } catch (err) {
+        toast("Erro ao abrir pasta de modelos: " + err.message, "toast-error");
+      }
+    });
+  }
+}
+
 function updateLlmStatus(available, enabled) {
+  isLlmAvailable = available;
   const toggle = document.getElementById("toggle-deep-reasoning");
   if (toggle) {
-    toggle.disabled = !available;
+    toggle.disabled = false;
     toggle.checked = available && enabled;
     toggle.title = available
       ? "Quando ativo, tenta raciocínio com o modelo GGUF local."
-      : "Sem modelo instalado — resposta extrativa com citações.";
+      : "Clique para ver opções de modelos de IA local.";
   }
 }
 
@@ -152,21 +196,38 @@ async function loadMeta() {
     const label = "v" + (data.version || "…");
     const pill = document.getElementById("app-version");
     if (pill) pill.textContent = label;
+
+    isLlmAvailable = data.llm_available === true;
     const toggle = document.getElementById("toggle-deep-reasoning");
-    updateLlmStatus(data.llm_available === true, toggle ? toggle.checked : false);
+    const optDefault = document.getElementById("opt-llm-default");
+
+    if (!isLlmAvailable) {
+      if (toggle) toggle.checked = false;
+      if (optDefault) optDefault.checked = false;
+    }
+
+    updateLlmStatus(isLlmAvailable, toggle ? toggle.checked : false);
+
     const modelName = document.getElementById("llm-model-name");
-    if (modelName) modelName.textContent = data.llm_available
-      ? "Modelo instalado"
-      : "Nenhum modelo instalado";
+    if (modelName) {
+      if (data.llm_available) {
+        modelName.textContent = data.llm_model ? `${data.llm_model} (Ativo)` : "Modelo instalado (Ativo)";
+      } else if (data.llm_model) {
+        modelName.textContent = `${data.llm_model} (Requer llama-cpp-python)`;
+      } else {
+        modelName.textContent = "Nenhum modelo instalado";
+      }
+    }
     const modelsPath = document.getElementById("models-dir-path");
     if (modelsPath) modelsPath.textContent = "Abrir pasta de modelos";
     const llmState = document.getElementById("llm-state");
     if (llmState) {
       llmState.textContent = data.llm_available
-        ? "Detectado — switch IA local liberado"
-        : "Ausente — respostas extrativas";
+        ? "Detectado — inferência local ativa"
+        : (data.llm_model ? "GGUF encontrado (dependência pendente)" : "Ausente — respostas extrativas");
     }
   } catch (err) {
+    isLlmAvailable = false;
     updateLlmStatus(false, false);
   }
 }
@@ -1069,78 +1130,118 @@ async function handleUploadCategory() {
 
   progressBox.classList.remove("hidden");
   statusBox.classList.add("hidden");
+  progressFill.classList.remove("indeterminate");
+  progressFill.style.width = "5%";
 
-  // Progresso honesto: o servidor processa em uma etapa só, então a barra é
-  // indeterminada com cronômetro real em vez de etapas simuladas.
-  progressFill.classList.add("indeterminate");
-  progressFill.style.width = "";
   const startedAt = Date.now();
-  progressText.textContent = "Processando… (0s)";
-  const timer = setInterval(() => {
-    progressText.textContent =
-      `Processando… (${Math.floor((Date.now() - startedAt) / 1000)}s)`;
-  }, 500);
+  progressText.textContent = "5% — Iniciando processamento… (0s)";
 
   try {
-      const payload = {
-        friendly_name: friendlyName,
-        code: code || friendlyName.toUpperCase().replace(/ /g, "_"),
-        version_label: versionLabel || "v1 · Vigente",
-        effective_date: effDate
-      };
-      if (pendingUploadFile) {
-        payload.filename = pendingUploadFile.name;
-        payload.content_b64 = await fileToBase64(pendingUploadFile);
-        const notesEl = document.getElementById("up-notes");
-        const kwEl = document.getElementById("up-keywords");
-        if (notesEl && notesEl.value.trim()) payload.notes = notesEl.value.trim();
-        if (kwEl && kwEl.value.trim()) payload.keywords = kwEl.value.trim();
-      } else {
-        payload.content = content;
-      }
-      const res = await apiFetch("/api/upload-category", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      progressFill.style.width = "85%";
-      progressText.textContent = "3/4 · Indexando trechos…";
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Falha na ingestão");
-      clearInterval(timer);
-
-      progressFill.classList.remove("indeterminate");
-      progressFill.style.width = "100%";
-      progressText.textContent =
-        `Concluído em ${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
-
-      let msg = `${data.message} (${data.total_chunks} trechos indexados).`;
-      if (data.purged) {
-        msg += ` Versão anterior (${data.purged.old_version_label}) removida.`;
-      }
-
-      statusBox.className = "status-result";
-      statusBox.textContent = msg;
-      statusBox.classList.remove("hidden");
-      pendingUploadFile = null;
-      const fileInput = document.getElementById("up-file-input");
-      if (fileInput) fileInput.value = "";
-      const zone = document.getElementById("upload-dropzone");
-      if (zone) zone.classList.remove("has-file");
-      const zoneLabel = document.getElementById("upload-dropzone-label");
-      if (zoneLabel) zoneLabel.textContent = "Clique para escolher (.txt, .pdf, .docx, .xlsx, .zip…) ou arraste o arquivo para qualquer lugar do app";
-      loadCatalog();
-
-    } catch (err) {
-      clearInterval(timer);
-      progressFill.classList.remove("indeterminate");
-      progressText.textContent = "Erro na ingestão";
-      statusBox.className = "status-result text-danger";
-      statusBox.textContent = "Erro: " + err.message;
-      statusBox.classList.remove("hidden");
+    const payload = {
+      friendly_name: friendlyName,
+      code: code || friendlyName.toUpperCase().replace(/ /g, "_"),
+      version_label: versionLabel || "v1 · Vigente",
+      effective_date: effDate,
+      async: true
+    };
+    if (pendingUploadFile) {
+      payload.filename = pendingUploadFile.name;
+      payload.content_b64 = await fileToBase64(pendingUploadFile);
+      const notesEl = document.getElementById("up-notes");
+      const kwEl = document.getElementById("up-keywords");
+      if (notesEl && notesEl.value.trim()) payload.notes = notesEl.value.trim();
+      if (kwEl && kwEl.value.trim()) payload.keywords = kwEl.value.trim();
+    } else {
+      payload.content = content;
     }
+
+    const res = await apiFetch("/api/upload-category", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    const initData = await res.json();
+    if (!res.ok) throw new Error(initData.error || "Falha na solicitação");
+
+    const jobId = initData.job_id;
+    if (!jobId) throw new Error("ID de job não retornado pelo servidor");
+
+    const cancelBtn = document.getElementById("btn-cancel-upload");
+    if (cancelBtn) {
+      cancelBtn.classList.remove("hidden");
+      cancelBtn.onclick = async () => {
+        try {
+          await apiFetch("/api/cancel-upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ job_id: jobId })
+          });
+          toast("Cancelamento solicitado...", "toast-info");
+        } catch (e) {
+          console.error("Erro ao cancelar job:", e);
+        }
+      };
+    }
+
+    // Polling do progresso real
+    await new Promise((resolve, reject) => {
+      const pollTimer = setInterval(async () => {
+        try {
+          const pollRes = await apiFetch(`/api/upload-progress?job_id=${encodeURIComponent(jobId)}`);
+          const job = await pollRes.json();
+          if (!pollRes.ok) {
+            clearInterval(pollTimer);
+            if (cancelBtn) cancelBtn.classList.add("hidden");
+            return reject(new Error(job.error || "Falha ao consultar progresso"));
+          }
+
+          const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+          const pct = Math.max(5, Math.min(100, job.percent || 5));
+          const msg = job.message || "Processando...";
+          progressFill.style.width = pct + "%";
+          progressText.textContent = `${pct}% — ${msg} (${elapsed}s)`;
+
+          if (job.status === "completed") {
+            clearInterval(pollTimer);
+            if (cancelBtn) cancelBtn.classList.add("hidden");
+            const data = job.result || {};
+            let msgText = `${data.message || 'Indexado com sucesso!'} (${data.total_chunks || 0} trechos indexados).`;
+            if (data.purged) {
+              msgText += ` Versão anterior (${data.purged.old_version_label}) removida.`;
+            }
+            statusBox.className = "status-result";
+            statusBox.textContent = msgText;
+            statusBox.classList.remove("hidden");
+            pendingUploadFile = null;
+            const fileInput = document.getElementById("up-file-input");
+            if (fileInput) fileInput.value = "";
+            const zone = document.getElementById("upload-dropzone");
+            if (zone) zone.classList.remove("has-file");
+            const zoneLabel = document.getElementById("upload-dropzone-label");
+            if (zoneLabel) zoneLabel.textContent = "Clique para escolher (.doc, .docx, .docm, .dot, .dotx, .dotm, .odt, .rtf, .pdf, .txt, .xlsx, .zip…) ou arraste o arquivo";
+            loadCatalog();
+            resolve();
+          } else if (job.status === "failed" || job.status === "cancelled") {
+            clearInterval(pollTimer);
+            if (cancelBtn) cancelBtn.classList.add("hidden");
+            reject(new Error(job.error || "Processamento cancelado pelo usuário"));
+          }
+        } catch (err) {
+          clearInterval(pollTimer);
+          if (cancelBtn) cancelBtn.classList.add("hidden");
+          reject(err);
+        }
+      }, 200);
+    });
+
+  } catch (err) {
+    progressFill.style.width = "100%";
+    progressText.textContent = "Erro na ingestão";
+    statusBox.className = "status-result text-danger";
+    statusBox.textContent = "Erro: " + err.message;
+    statusBox.classList.remove("hidden");
+  }
 }
 
 // --- Auditoria (somente leitura) ---
@@ -1204,6 +1305,17 @@ async function loadCatalog() {
       filterSelect.appendChild(opt);
     });
 
+    const convDocSelect = document.getElementById("conv-doc-select");
+    if (convDocSelect) {
+      convDocSelect.innerHTML = `<option value="">Cole o texto abaixo ou escolha um documento...</option>`;
+      docs.forEach(d => {
+        const opt = document.createElement("option");
+        opt.value = d.code;
+        opt.textContent = `${d.friendly_name} [${d.code}]`;
+        convDocSelect.appendChild(opt);
+      });
+    }
+
     if (!docs.length) {
       tbody.innerHTML = `<tr><td colspan="8" class="text-center">Nenhum documento. Use “Carregar amostras”.</td></tr>`;
       return;
@@ -1245,6 +1357,12 @@ async function loadCatalog() {
       replaceBtn.textContent = "Substituir";
       replaceBtn.title = "Anexar nova versão desta categoria";
       replaceBtn.addEventListener("click", () => replaceDocument(d.friendly_name, d.code));
+      const convertBtn = document.createElement("button");
+      convertBtn.type = "button";
+      convertBtn.className = "link-btn";
+      convertBtn.textContent = "Converter";
+      convertBtn.title = "Salvar / converter este documento para outro formato";
+      convertBtn.addEventListener("click", () => promptConvertDocument(d.code, d.friendly_name));
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "link-btn link-btn-danger";
@@ -1253,6 +1371,7 @@ async function loadCatalog() {
       delBtn.addEventListener("click", () => deleteDocument(d.doc_id, d.friendly_name));
       actions.appendChild(viewBtn);
       actions.appendChild(replaceBtn);
+      actions.appendChild(convertBtn);
       actions.appendChild(delBtn);
       tr.appendChild(actions);
       tbody.appendChild(tr);
@@ -1587,6 +1706,11 @@ function initMatricula() {
     }
   });
   orgBtn.addEventListener("click", async () => {
+    if (!isLlmAvailable) {
+      showLlmMissingModal();
+      show("Erro: Modelo de IA local ausente ou não reconhecido na pasta de modelos.");
+      return;
+    }
     const text = document.getElementById("mat-input").value;
     if (!text.trim()) {
       toast("Cole o texto primeiro.", "toast-error");
@@ -1813,18 +1937,183 @@ function initSettingsIa() {
   try { def = localStorage.getItem("atlas-llm-default") === "on"; } catch (e) { /* ignore */ }
   const opt = document.getElementById("opt-llm-default");
   if (opt) {
-    opt.checked = def;
-    opt.addEventListener("change", () => {
+    opt.checked = isLlmAvailable && def;
+    opt.addEventListener("click", (e) => {
+      if (!isLlmAvailable) {
+        e.preventDefault();
+        opt.checked = false;
+        try { localStorage.setItem("atlas-llm-default", "off"); } catch (err) {}
+        showLlmMissingModal();
+        return;
+      }
       try { localStorage.setItem("atlas-llm-default", opt.checked ? "on" : "off"); } catch (e) { /* ignore */ }
       const toggle = document.getElementById("toggle-deep-reasoning");
-      if (toggle && !toggle.disabled) {
+      if (toggle) {
         toggle.checked = opt.checked;
-        toggle.dispatchEvent(new Event("change"));
       }
     });
   }
+
   const toggle = document.getElementById("toggle-deep-reasoning");
-  if (toggle && def) toggle.checked = true;
+  if (toggle) {
+    toggle.checked = isLlmAvailable && def;
+    toggle.addEventListener("click", (e) => {
+      if (!isLlmAvailable) {
+        e.preventDefault();
+        toggle.checked = false;
+        showLlmMissingModal();
+      }
+    });
+  }
+
+  const openModelsBtn = document.getElementById("btn-open-models");
+  if (openModelsBtn) {
+    openModelsBtn.addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/open-models-page", { method: "POST" });
+      } catch (err) {
+        toast("Erro ao abrir página de modelos: " + err.message, "toast-error");
+      }
+    });
+  }
+
+  const openModelsFolderBtn = document.getElementById("btn-open-models-folder");
+  if (openModelsFolderBtn) {
+    openModelsFolderBtn.addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/open-models-folder", { method: "POST" });
+      } catch (err) {
+        toast("Erro ao abrir pasta de modelos: " + err.message, "toast-error");
+      }
+    });
+  }
+}
+
+// --- Conversor e Exportador de Documentos ---
+async function downloadConvertedDocument({ docCode, text, title, format, content_b64, filename }) {
+  try {
+    toast(`Gerando arquivo ${(format || "pdf").toUpperCase()}...`, "toast-info");
+    const payload = { format: format || "pdf" };
+    if (docCode) payload.doc_code = docCode;
+    if (text) payload.content = text;
+    if (title) payload.title = title;
+    if (content_b64) payload.content_b64 = content_b64;
+    if (filename) payload.filename = filename;
+
+    const res = await apiFetch("/api/convert-document", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      let errText = "Falha ao converter";
+      try {
+        const errJson = await res.json();
+        errText = errJson.error || errText;
+      } catch (e) {}
+      throw new Error(errText);
+    }
+
+    const blob = await res.blob();
+    const disposition = res.headers.get("Content-Disposition") || "";
+    let outFilename = `documento.${format}`;
+    const match = disposition.match(/filename="([^"]+)"/);
+    if (match && match[1]) {
+      outFilename = match[1];
+    } else if (title) {
+      outFilename = `${title.replace(/[^A-Za-z0-9_.\-]/g, "_")}.${format}`;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = outFilename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast(`Arquivo ${outFilename} baixado com sucesso!`, "toast-success");
+  } catch (err) {
+    toast("Erro ao converter documento: " + err.message, "toast-error");
+  }
+}
+
+async function promptConvertDocument(docCode, friendlyName) {
+  const choices = ["pdf", "docx", "txt", "rtf", "odt", "html"];
+  const fmt = prompt(`Escolha o formato final para salvar/converter "${friendlyName}":\n\nOpções: pdf, docx, txt, rtf, odt, html`, "pdf");
+  if (!fmt) return;
+  const cleanFmt = fmt.trim().toLowerCase().replace(".", "");
+  if (!choices.includes(cleanFmt)) {
+    toast("Formato inválido. Escolha entre: pdf, docx, txt, rtf, odt, html", "toast-error");
+    return;
+  }
+  downloadConvertedDocument({ docCode, title: friendlyName, format: cleanFmt });
+}
+
+function initDocumentConverter() {
+  const viewerSelect = document.getElementById("viewer-export-select");
+  if (viewerSelect) {
+    viewerSelect.addEventListener("change", () => {
+      const val = viewerSelect.value;
+      if (!val) return;
+      if (!currentViewerDocCode) {
+        toast("Nenhum documento aberto para exportar.", "toast-error");
+        viewerSelect.selectedIndex = 0;
+        return;
+      }
+      const title = document.getElementById("viewer-title").textContent || "Documento";
+      downloadConvertedDocument({ docCode: currentViewerDocCode, title, format: val });
+      viewerSelect.selectedIndex = 0;
+    });
+  }
+
+  const btnConvertNow = document.getElementById("btn-convert-now");
+  if (btnConvertNow) {
+    btnConvertNow.addEventListener("click", () => {
+      const docSelect = document.getElementById("conv-doc-select");
+      const fmtSelect = document.getElementById("conv-target-format");
+      const textInput = document.getElementById("conv-text-input");
+
+      const docCode = docSelect ? docSelect.value : "";
+      const format = fmtSelect ? fmtSelect.value : "pdf";
+      const text = textInput ? textInput.value.trim() : "";
+
+      if (!docCode && !text) {
+        toast("Selecione um documento da biblioteca ou cole o texto a ser convertido.", "toast-error");
+        return;
+      }
+
+      downloadConvertedDocument({ docCode, text, title: "Documento_Convertido", format });
+    });
+  }
+
+  const btnConvertAttached = document.getElementById("btn-convert-attached-file");
+  if (btnConvertAttached) {
+    btnConvertAttached.addEventListener("click", async () => {
+      const format = (document.getElementById("up-convert-target-format") || {}).value || "pdf";
+      const friendlyName = (document.getElementById("up-friendly-name") || {}).value || "";
+      const contentText = (document.getElementById("up-content") || {}).value || "";
+
+      if (pendingUploadFile) {
+        const b64 = await fileToBase64(pendingUploadFile);
+        downloadConvertedDocument({
+          filename: pendingUploadFile.name,
+          content_b64: b64,
+          title: friendlyName.trim() || pendingUploadFile.name,
+          format: format
+        });
+      } else if (contentText.trim()) {
+        downloadConvertedDocument({
+          text: contentText.trim(),
+          title: friendlyName.trim() || "Documento",
+          format: format
+        });
+      } else {
+        toast("Anexe um arquivo ou digite um conteúdo para converter.", "toast-error");
+      }
+    });
+  }
 }
 
 // --- Amostras ---

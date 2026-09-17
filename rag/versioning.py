@@ -32,9 +32,10 @@ class VersioningManager:
         custom_effective_date: Optional[str] = None,
         notes: Optional[str] = None,
         keywords: Optional[str] = None,
+        progress_callback: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """
-        Processa um novo arquivo (RTF, PDF, DOCX, XLSX):
+        Processa um novo arquivo (RTF, PDF, DOCX, XLSX, ODT, DOC, etc):
         1. Identifica ou recebe a Categoria / Nome Amigável (ex: "Normativo Rendas").
         2. Valida parsing, chunks e embeddings antes de alterar a versão vigente.
         3. Substitui banco e índice com rollback compensatório em caso de falha.
@@ -42,6 +43,9 @@ class VersioningManager:
         file_path = Path(file_path)
         if not friendly_name or not friendly_name.strip():
             raise ValueError("friendly_name não pode ser vazio")
+
+        if progress_callback:
+            progress_callback(15, f"Lendo e extraindo conteúdo de {file_path.name}...")
 
         # Parsing e chunking terminam antes de qualquer alteração da versão vigente.
         parsed = DocumentParserFactory.parse_file(file_path)
@@ -111,14 +115,23 @@ class VersioningManager:
             total_pages=parsed.get("total_pages", 1)
         )
 
+        if progress_callback:
+            progress_callback(35, "Fragmentando documento em trechos semânticos...")
+
         chunks = self.chunker.chunk_document(doc_meta, parsed)
         if not chunks or any(not chunk.content or not chunk.content.strip() for chunk in chunks):
             raise ValueError("Documento não gerou chunks válidos e não pode substituir a versão vigente")
         doc_meta.total_chunks = len(chunks)
 
+        if progress_callback:
+            progress_callback(60, f"Gerando vetores de busca para {len(chunks)} trechos...")
+
         old_doc_id = existing_doc.doc_id if existing_doc else ""
         new_vector_state = self.vector_store.prepare_replacement(old_doc_id, chunks)
         old_vector_state = self.vector_store.snapshot()
+
+        if progress_callback:
+            progress_callback(85, "Gravando arquivo e atualizando banco de dados...")
 
         temp_path = None
         index_committed = [False]
@@ -167,6 +180,9 @@ class VersioningManager:
                     old_path.unlink()
                 except OSError as exc:
                     print(f"[Versioning] Aviso ao remover arquivo substituído: {exc}")
+
+        if progress_callback:
+            progress_callback(100, "Concluído com sucesso!")
 
         return {
             "status": "success",

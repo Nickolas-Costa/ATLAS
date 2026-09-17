@@ -10,18 +10,21 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
-## [0.5.1] — Carregamento dinâmico de IA local, barra de ferramentas em Ajeitar Texto e expurgo de amostras
-
-### Fixed
-- **Carregamento Dinâmico do Modelo GGUF (IA Local)**: Corrigida falha onde modelos `.gguf` adicionados após a inicialização do app não eram reconhecidos ou causavam erro de modelo ausente no `organize_matricula` / respostas. O motor `LocalLLMEngine` agora faz verificações dinâmicas e lazy-loading, mantendo `/api/meta` 100% em sintonia com o motor.
-
-### Changed
-- **Barra de Ações Compacta em "Ajeitar texto"**: Substituição dos botões grandes por uma barra de ferramentas integrada (`.mat-toolbar`) com botões compactos (`Ajeitar`, `Organizar com IA`) e botões de ícone com tooltip (`Copiar resultado`, `Limpar campos`).
-- **Grade Responsiva e Rolagem Interna**: Listas de ocupações, glossário e resultados agora utilizam rolagem interna com contenção de altura (`max-height`), evitando distorção vertical das telas.
-- **Padronização Visual de Painéis**: Uniformização visual do cartão "Manutenção de fábrica" ao padrão Grafite Escuro unificado (`.panel`).
+## [0.5.1] — Suporte a múltiplos formatos de documentos, IA local gerativa embarcada, modal de aviso e refinamento de layout
 
 ### Added
-- **Expurgo de Documentos de Demonstração**: Botão `Remover amostras` (`#btn-purge-samples`) na biblioteca de Documentos e endpoint HTTP `POST /api/purge-samples` para exclusão completa de amostras de teste do banco relacional, vetorial e disco.
+- **Conversor de Documentos & Suporte Multi-Formato**: Suporte amplo para arquivos `.docx`, `.docm`, `.dotx`, `.dotm`, `.doc`, `.dot`, `.rtf`, `.odt`, `.pdf`, `.txt`, `.md`, `.xlsx`, `.csv`, `.zip`. Módulo `DocumentConverter` para conversão e exportação entre PDF, Word, Texto, RTF, ODT e HTML.
+- **Progresso Real de Ingestão & Botão de Cancelamento**: Indicador percentual honesto de ingestão com rota `POST /api/cancel-upload` e botão de cancelamento imediato.
+- **Modal de Aviso para IA Local Ausente/Indisponível**: Modal `#llm-modal` acionado quando o usuário tenta ativar a IA local sem modelo `.gguf` válido ou sem biblioteca ativa, oferecendo opções de **Baixar modelo (.gguf)** e **Abrir pasta de modelos**.
+- **Empacotamento Completo do `llama-cpp-python`**: Inclusão de DLLs binárias nativas de C++ do `llama_cpp` na compilação do PyInstaller (`packaging/Atlas.spec` e `packaging/Atlas-OneFile.spec`).
+- **Expurgo de Documentos de Demonstração**: Botão `Remover amostras` (`#btn-purge-samples`) e rota `POST /api/purge-samples` para exclusão completa de amostras fictícias.
+
+### Fixed
+- **Deslocamento e Esmagamento de Inputs no Verificador de Ocupação**: Ajuste do CSS `.input-row` para evitar que o select "Todas" esmague o campo de texto.
+- **Pareamento e Grid de Painéis**: Reorganização dos painéis em Ferramentas para pareamento simétrico de cartões por altura, eliminando espaços fantasmas verticais.
+
+### Changed
+- **Barra de Ações Compacta em "Ajeitar texto"**: Substituição dos botões grandes por uma barra de ferramentas integrada (`.mat-toolbar`) com botões compactos (`Ajeitar`, `Organizar com IA`) e ícones de atalho (`Copiar`, `Limpar`).
 
 ## [0.5.0] — MVP Release: Visualizador de PDF, layout responsivo e gestão de histórico
 

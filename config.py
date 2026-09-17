@@ -37,6 +37,24 @@ LEGACY_DATA_DIR = LEGACY_DATA_CANDIDATES[0]
 for folder in [DATA_DIR, DOCS_DIR, ARCHIVE_DIR, MODELS_DIR, LOGS_DIR, TEMP_DIR]:
     folder.mkdir(parents=True, exist_ok=True)
 
+def get_gguf_models() -> list[Path]:
+    """Retorna lista de arquivos .gguf encontrados nas pastas de modelos (AppData e diretório da aplicação)."""
+    candidates = []
+    folders = [MODELS_DIR, SOURCE_DIR / "models", APP_DIR / "models"]
+    seen = set()
+    for folder in folders:
+        if folder.exists():
+            for gguf in folder.glob("*.gguf"):
+                try:
+                    resolved = gguf.resolve()
+                    if resolved not in seen:
+                        seen.add(resolved)
+                        candidates.append(gguf)
+                except OSError:
+                    pass
+    return sorted(candidates, key=lambda p: p.name)
+
+
 def migrate_legacy_data() -> bool:
     """Copia uma instalação antiga uma única vez, sem remover a origem."""
     if DB_PATH.exists():
@@ -74,7 +92,10 @@ ALLOW_EXTERNAL_CONNECTIONS = False
 ENABLE_TELEMETRY = False
 MAX_REQUEST_BYTES = 10 * 1024 * 1024
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
-UPLOAD_ALLOWED_EXTS = frozenset({".txt", ".md", ".rtf", ".pdf", ".docx", ".xlsx", ".csv", ".zip"})
+UPLOAD_ALLOWED_EXTS = frozenset({
+    ".txt", ".md", ".rtf", ".pdf", ".docx", ".docm", ".dotx", ".dotm",
+    ".doc", ".dot", ".odt", ".xlsx", ".csv", ".zip"
+})
 
 # Configurações do RAG & Chunking
 CHUNK_SIZE = 600           # Tamanho do chunk em caracteres

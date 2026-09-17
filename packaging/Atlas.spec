@@ -62,6 +62,7 @@ hiddenimports = [
     "bottle",
     "clr",
     "clr_loader",
+    "llama_cpp",
     "proxy_tools",
     "pypdf",
     "pythonnet",
@@ -70,13 +71,17 @@ hiddenimports = [
     "webview.platforms.mshtml",
 ]
 
-# pywebview loads its Windows backend dynamically; pythonnet/clr_loader also
-# carry managed assemblies and runtime data that static analysis cannot see.
-for package in ("webview", "pythonnet", "clr_loader"):
-    package_datas, package_binaries, package_hiddenimports = collect_all(package)
-    datas += package_datas
-    binaries += package_binaries
-    hiddenimports += package_hiddenimports
+# pywebview loads its Windows backend dynamically; pythonnet/clr_loader/llama_cpp also
+# carry managed assemblies, C++ binaries and runtime data that static analysis cannot see.
+for package in ("webview", "pythonnet", "clr_loader", "llama_cpp"):
+    try:
+        package_datas, package_binaries, package_hiddenimports = collect_all(package)
+        datas += package_datas
+        binaries += package_binaries
+        hiddenimports += package_hiddenimports
+    except Exception as e:
+        print(f"Aviso ao coletar {package}: {e}")
+
 
 a = Analysis(
     [str(ROOT / "app.py")],

@@ -10,10 +10,14 @@ from typing import List
 import config
 
 class LocalEmbedder:
+    _PREFIX_RE = re.compile(r'^(mn|co|or|rh|hab|\d+)', re.IGNORECASE)
+    _TOKEN_RE = re.compile(r'\b\w+\b')
+
     def __init__(self, dim: int = config.EMBEDDING_DIM):
         self.dim = dim
         self._onnx_session = None
         self._st_model = None
+        self._token_cache: Dict[str, List[float]] = {}
         self._init_models()
 
     def _init_models(self):
@@ -43,13 +47,14 @@ class LocalEmbedder:
         return self.dim
 
     def _tokenize(self, text: str) -> List[str]:
-        text = text.lower()
-        # Normalização simples de caracteres e palavras
-        tokens = re.findall(r'\b\w+\b', text)
-        return tokens
+        return self._TOKEN_RE.findall(text.lower())
 
     def _hash_token_to_vector(self, token: str) -> List[float]:
-        """Gera um vetor pseudo-semântico determinístico para subwords e tokens bancários."""
+        """Gera um vetor pseudo-semântico determinístico para subwords e tokens bancários com cache."""
+        cached = self._token_cache.get(token)
+        if cached is not None:
+            return cached
+
         vec = [0.0] * self.dim
         # Usa SHA-256 para espalhamento homogêneo no espaço n-dimensional
         h = hashlib.sha256(token.encode('utf-8')).digest()
@@ -59,13 +64,15 @@ class LocalEmbedder:
             vec[idx] += val
         
         # Incorpora n-grams de caracteres para aproximar sinônimos e prefixos como 'HAB', 'MN', 'cred'
-        for n in [3, 4]:
+        for n in (3, 4):
             for j in range(len(token) - n + 1):
                 sub = token[j:j+n]
                 sub_h = hashlib.md5(sub.encode('utf-8')).digest()
                 idx = (sub_h[0] + j * 13) % self.dim
                 vec[idx] += 0.5 * ((sub_h[1] % 21) - 10) / 10.0
 
+        if len(self._token_cache) < 50000:
+            self._token_cache[token] = vec
         return vec
 
     def embed_text(self, text: str) -> List[float]:
@@ -86,15 +93,18 @@ class LocalEmbedder:
             return [0.0] * self.dim
 
         accumulated = [0.0] * self.dim
+        dim = self.dim
+        glossary = config.ATLAS_GLOSSARY
+        prefix_re = self._PREFIX_RE
+
         for token in tokens:
-            # Peso especial para siglas e códigos do glossário operacional
             weight = 1.0
             token_upper = token.upper()
-            if token_upper in config.ATLAS_GLOSSARY or re.match(r'^(mn|co|or|rh|hab|\d+)', token.lower()):
+            if token_upper in glossary or prefix_re.match(token):
                 weight = 2.5
 
             token_vec = self._hash_token_to_vector(token)
-            for d in range(self.dim):
+            for d in range(dim):
                 accumulated[d] += token_vec[d] * weight
 
         # Normalização L2 (Norma Euclidiana unitária para busca por Cosseno)

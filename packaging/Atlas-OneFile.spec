@@ -60,6 +60,7 @@ hiddenimports = [
     "bottle",
     "clr",
     "clr_loader",
+    "llama_cpp",
     "proxy_tools",
     "pypdf",
     "pythonnet",
@@ -68,11 +69,15 @@ hiddenimports = [
     "webview.platforms.mshtml",
 ]
 
-for package in ("webview", "pythonnet", "clr_loader"):
-    package_datas, package_binaries, package_hiddenimports = collect_all(package)
-    datas += package_datas
-    binaries += package_binaries
-    hiddenimports += package_hiddenimports
+for package in ("webview", "pythonnet", "clr_loader", "llama_cpp"):
+    try:
+        package_datas, package_binaries, package_hiddenimports = collect_all(package)
+        datas += package_datas
+        binaries += package_binaries
+        hiddenimports += package_hiddenimports
+    except Exception as e:
+        print(f"Aviso ao coletar {package}: {e}")
+
 
 a = Analysis(
     [str(ROOT / "app.py")],

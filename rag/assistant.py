@@ -93,6 +93,7 @@ class AtlasAssistant:
         custom_effective_date: Optional[str] = None,
         notes: Optional[str] = None,
         keywords: Optional[str] = None,
+        progress_callback: Optional[Any] = None,
     ) -> Dict[str, Any]:
         return self.versioning.ingest_document_by_category(
             file_path=file_path,
@@ -103,6 +104,7 @@ class AtlasAssistant:
             custom_effective_date=custom_effective_date,
             notes=notes,
             keywords=keywords,
+            progress_callback=progress_callback,
         )
 
     def instant_search(self, term: str) -> Dict[str, Any]:

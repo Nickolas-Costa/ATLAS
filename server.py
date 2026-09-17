@@ -5,12 +5,78 @@ import mimetypes
 import os
 import re
 import tempfile
+import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Optional, Dict, Any
 from urllib.parse import parse_qs, urlparse
 
 import config
+from core.converter import DocumentConverter
 from rag.assistant import AtlasAssistant
+
+UPLOAD_JOBS: Dict[str, Dict[str, Any]] = {}
+JOBS_LOCK = threading.Lock()
+
+class UploadJobManager:
+    @staticmethod
+    def create_job() -> str:
+        job_id = f"job_{uuid.uuid4().hex[:10]}"
+        with JOBS_LOCK:
+            UPLOAD_JOBS[job_id] = {
+                "job_id": job_id,
+                "percent": 5,
+                "message": "Iniciando processamento...",
+                "status": "processing",
+                "result": None,
+                "error": None
+            }
+        return job_id
+
+    @staticmethod
+    def update_job(job_id: str, percent: int, message: str):
+        with JOBS_LOCK:
+            if job_id in UPLOAD_JOBS:
+                UPLOAD_JOBS[job_id]["percent"] = percent
+                UPLOAD_JOBS[job_id]["message"] = message
+
+    @staticmethod
+    def complete_job(job_id: str, result: dict):
+        with JOBS_LOCK:
+            if job_id in UPLOAD_JOBS:
+                UPLOAD_JOBS[job_id]["percent"] = 100
+                UPLOAD_JOBS[job_id]["message"] = "Concluído com sucesso!"
+                UPLOAD_JOBS[job_id]["status"] = "completed"
+                UPLOAD_JOBS[job_id]["result"] = result
+
+    @staticmethod
+    def fail_job(job_id: str, error_msg: str):
+        with JOBS_LOCK:
+            if job_id in UPLOAD_JOBS:
+                UPLOAD_JOBS[job_id]["percent"] = 100
+                UPLOAD_JOBS[job_id]["message"] = f"Erro: {error_msg}"
+                UPLOAD_JOBS[job_id]["status"] = "failed"
+                UPLOAD_JOBS[job_id]["error"] = error_msg
+
+    @staticmethod
+    def cancel_job(job_id: str):
+        with JOBS_LOCK:
+            if job_id in UPLOAD_JOBS:
+                UPLOAD_JOBS[job_id]["status"] = "cancelled"
+                UPLOAD_JOBS[job_id]["error"] = "Processamento cancelado pelo usuário"
+                UPLOAD_JOBS[job_id]["message"] = "Processamento cancelado pelo usuário"
+
+    @staticmethod
+    def is_cancelled(job_id: str) -> bool:
+        with JOBS_LOCK:
+            job = UPLOAD_JOBS.get(job_id)
+            return job is not None and job.get("status") == "cancelled"
+
+    @staticmethod
+    def get_job(job_id: str) -> Optional[dict]:
+        with JOBS_LOCK:
+            return UPLOAD_JOBS.get(job_id)
 
 
 def get_version() -> str:
@@ -119,19 +185,17 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/meta":
             import importlib.util
 
-            models_dir = getattr(config, "MODELS_DIR", None)
             gguf_name = None
             try:
-                ggufs = sorted(models_dir.glob("*.gguf")) if models_dir else []
+                ggufs = config.get_gguf_models()
                 gguf_name = ggufs[0].name if ggufs else None
             except OSError:
                 gguf_name = None
             llm_avail = False
-            if gguf_name:
-                try:
-                    llm_avail = self.assistant.llm_engine.is_available()
-                except Exception:
-                    llm_avail = False
+            try:
+                llm_avail = self.assistant.llm_engine.is_available()
+            except Exception:
+                llm_avail = False
             self._json(
                 {
                     "app": "Atlas",
@@ -179,7 +243,13 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 return
             mime_type = mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
             self._headers(200, mime_type)
-            self.wfile.write(file_path.read_bytes())
+        elif path == "/api/upload-progress":
+            job_id = params.get("job_id", [""])[0]
+            job = UploadJobManager.get_job(job_id)
+            if not job:
+                self._json({"error": "Job não encontrado"}, 404)
+            else:
+                self._json(job)
         else:
             self._json({"error": "Endpoint não encontrado"}, 404)
 
@@ -332,6 +402,14 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             self._json(self.assistant.organize_matricula(str(payload.get("text", ""))))
         elif path == "/api/upload-category":
             self._upload_category(payload)
+        elif path == "/api/cancel-upload":
+            job_id = str(payload.get("job_id", "")).strip()
+            if not job_id:
+                raise ValueError("job_id obrigatório")
+            UploadJobManager.cancel_job(job_id)
+            self._json({"status": "cancelled", "job_id": job_id})
+        elif path == "/api/convert-document":
+            self._convert_document(payload)
         elif path == "/api/load-samples":
             self._load_samples()
         else:
@@ -377,30 +455,154 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 raise ValueError("Conteúdo vazio")
             data, is_binary, out_suffix = content, False, ".txt"
 
-        temp_path = None
-        try:
-            fd, name = tempfile.mkstemp(prefix="atlas-upload-", suffix=out_suffix, dir=config.TEMP_DIR)
-            temp_path = Path(name)
-            if is_binary:
-                with os.fdopen(fd, "wb") as handle:
-                    handle.write(data)
+        job_id = UploadJobManager.create_job()
+        assistant_ref = self.assistant
+        notes_val = str(payload.get("notes", "")).strip()[:2000] or None
+        keywords_val = str(payload.get("keywords", "")).strip()[:500] or None
+
+        def _run_ingest():
+            temp_path = None
+            try:
+                fd, name = tempfile.mkstemp(prefix="atlas-upload-", suffix=out_suffix, dir=config.TEMP_DIR)
+                temp_path = Path(name)
+                if is_binary:
+                    with os.fdopen(fd, "wb") as handle:
+                        handle.write(data)
+                else:
+                    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                        handle.write(data)
+
+                def _progress_cb(pct, msg):
+                    if UploadJobManager.is_cancelled(job_id):
+                        raise RuntimeError("Processamento cancelado pelo usuário")
+                    UploadJobManager.update_job(job_id, pct, msg)
+
+                result = assistant_ref.ingest_by_category(
+                    temp_path,
+                    friendly_name,
+                    code,
+                    title,
+                    version_label,
+                    effective_date or None,
+                    notes=notes_val,
+                    keywords=keywords_val,
+                    progress_callback=_progress_cb,
+                )
+                UploadJobManager.complete_job(job_id, result)
+            except Exception as exc:
+                UploadJobManager.fail_job(job_id, str(exc))
+            finally:
+                if temp_path and temp_path.exists():
+                    try:
+                        temp_path.unlink()
+                    except OSError:
+                        pass
+
+        is_async = payload.get("async") is True
+        if is_async:
+            t = threading.Thread(target=_run_ingest, daemon=True)
+            t.start()
+            self._json({"job_id": job_id, "status": "processing"})
+        else:
+            _run_ingest()
+            job = UploadJobManager.get_job(job_id)
+            if job and job.get("status") == "completed":
+                self._json(job.get("result") or {})
             else:
-                with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                    handle.write(data)
-            result = self.assistant.ingest_by_category(
-                temp_path,
-                friendly_name,
-                code,
-                title,
-                version_label,
-                effective_date or None,
-                notes=str(payload.get("notes", "")).strip()[:2000] or None,
-                keywords=str(payload.get("keywords", "")).strip()[:500] or None,
-            )
-            self._json(result)
-        finally:
-            if temp_path and temp_path.exists():
-                temp_path.unlink()
+                err_msg = (job.get("error") if job else None) or "Falha na ingestão"
+                raise ValueError(err_msg)
+
+    def _convert_document(self, payload):
+        target_format = str(payload.get("format", "pdf")).lower().lstrip(".")
+        doc_code = str(payload.get("doc_code", "")).strip()[:120]
+        text_content = str(payload.get("content", "")).strip()
+        doc_title = str(payload.get("title", "Documento")).strip()[:200]
+        content_b64 = payload.get("content_b64")
+
+        pages_data = None
+        friendly_name = "Documento"
+        code = "DOC"
+
+        if content_b64:
+            import base64
+            import binascii
+            filename = re.sub(r"[^A-Za-z0-9_.\-]", "_", str(payload.get("filename", "documento")))
+            suffix = Path(filename).suffix.lower()
+            try:
+                raw_bytes = base64.b64decode(content_b64, validate=True)
+            except (binascii.Error, ValueError) as exc:
+                raise ValueError("Arquivo inválido (base64)") from exc
+
+            temp_path = None
+            try:
+                fd, name = tempfile.mkstemp(prefix="atlas-conv-", suffix=suffix, dir=config.TEMP_DIR)
+                temp_path = Path(name)
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(raw_bytes)
+                parsed = DocumentParserFactory.parse_file(temp_path)
+                doc_title = payload.get("title") or parsed.get("title") or Path(filename).stem
+                code = parsed.get("code") or "DOC"
+                pages_data = parsed.get("pages", [])
+                text_content = "\n\n".join(p.get("text", "") for p in pages_data)
+            finally:
+                if temp_path and temp_path.exists():
+                    try:
+                        temp_path.unlink()
+                    except OSError:
+                        pass
+        elif doc_code:
+            doc_data = self.assistant.get_document_with_chunks(doc_code)
+            doc = doc_data.get("document")
+            if not doc:
+                raise ValueError("Documento não encontrado")
+            doc_title = doc.get("title", doc_title)
+            friendly_name = doc.get("friendly_name", friendly_name)
+            code = doc.get("code", code)
+            chunks = doc_data.get("chunks", [])
+
+            pages_map = {}
+            for ch in chunks:
+                p_num = ch.get("page_number", 1)
+                if p_num not in pages_map:
+                    pages_map[p_num] = {
+                        "page_number": p_num,
+                        "section_title": ch.get("section_title", f"Página {p_num}"),
+                        "text": ch.get("content", "")
+                    }
+                else:
+                    pages_map[p_num]["text"] += "\n\n" + ch.get("content", "")
+            pages_data = [pages_map[k] for k in sorted(pages_map.keys())]
+            text_content = "\n\n".join(ch.get("content", "") for ch in chunks)
+
+        if not text_content and not pages_data:
+            raise ValueError("Nenhum conteúdo para conversão")
+
+        file_bytes = DocumentConverter.convert_text_to_format(
+            title=doc_title,
+            content=text_content,
+            target_format=target_format,
+            pages=pages_data,
+            code=code,
+            friendly_name=friendly_name
+        )
+
+        mime_map = {
+            "pdf": "application/pdf",
+            "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "txt": "text/plain; charset=utf-8",
+            "rtf": "application/rtf",
+            "odt": "application/vnd.oasis.opendocument.text",
+            "html": "text/html; charset=utf-8"
+        }
+        content_type = mime_map.get(target_format, "application/octet-stream")
+        safe_filename = re.sub(r"[^A-Za-z0-9_.\-]", "_", f"{doc_title}.{target_format}")
+
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Disposition", f'attachment; filename="{safe_filename}"')
+        self.send_header("Content-Length", str(len(file_bytes)))
+        self.end_headers()
+        self.wfile.write(file_bytes)
 
     def _load_samples(self):
         samples = [

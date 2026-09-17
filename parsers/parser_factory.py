@@ -14,6 +14,8 @@ from parsers.text_parser import TextDocumentParser
 from parsers.rtf_parser import RTFDocumentParser
 from parsers.pdf_parser import PDFDocumentParser
 from parsers.docx_parser import DocxDocumentParser
+from parsers.odt_parser import ODTDocumentParser
+from parsers.doc_parser import DocDocumentParser
 from parsers.xlsx_parser import XlsxDocumentParser
 from parsers.zip_parser import ZipPackageParser
 
@@ -25,6 +27,12 @@ class DocumentParserFactory:
         ".md": TextDocumentParser(),
         ".pdf": PDFDocumentParser(),
         ".docx": DocxDocumentParser(),
+        ".docm": DocxDocumentParser(),
+        ".dotx": DocxDocumentParser(),
+        ".dotm": DocxDocumentParser(),
+        ".odt": ODTDocumentParser(),
+        ".doc": DocDocumentParser(),
+        ".dot": DocDocumentParser(),
         ".xlsx": XlsxDocumentParser(),
         ".csv": XlsxDocumentParser(),
     }

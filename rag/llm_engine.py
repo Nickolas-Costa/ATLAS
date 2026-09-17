@@ -23,7 +23,7 @@ class LocalLLMEngine:
             return self._llama_model
 
         try:
-            gguf_files = list(config.MODELS_DIR.glob("*.gguf"))
+            gguf_files = config.get_gguf_models()
             if gguf_files:
                 from llama_cpp import Llama
                 import os
