@@ -10,6 +10,27 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.5.3] — Hub do Atlas e atualização in-app
+
+### Added
+- Home hub apresenta Busca, Biblioteca, Ferramentas e Matrícula, preservando a
+  proposta ampla do Atlas e destacando a busca documental.
+- Atalhos da Home abrem diretamente cada área; Matrícula continua acessível
+  como ferramenta de apoio.
+- Atualizador in-app para Windows instalado: consulta diária de releases
+  estáveis, validação de SHA-256, download em background e instalação após o
+  encerramento normal do app.
+- Configurações agora mostram estado, versão, última verificação e preferência
+  para atualizações automáticas.
+
+### Fixed
+- Contagem de caracteres removidos agora conta ocorrências, não apenas tipos
+  únicos; pontuação aparada no início/fim também é contabilizada.
+- A normalização agora informa separadamente caracteres transliterados e
+  removidos. Alterar a entrada limpa o resultado antigo para evitar cópia
+  acidental de uma saída obsoleta.
+- A inicialização prepara a área de consulta sem substituir a Home selecionada.
+
 ## [0.5.1] — Suporte a múltiplos formatos de documentos, IA local gerativa embarcada, modal de aviso e refinamento de layout
 
 ### Added

@@ -17,6 +17,8 @@ class NormalizationResult:
     normalized: str
     removed_chars: List[str]
     removed_count: int
+    changed_chars: List[str]
+    changed_count: int
 
     def to_dict(self):
         return {
@@ -24,6 +26,8 @@ class NormalizationResult:
             "normalized": self.normalized,
             "removed_chars": self.removed_chars,
             "removed_count": self.removed_count,
+            "changed_chars": self.changed_chars,
+            "changed_count": self.changed_count,
         }
 
 
@@ -72,29 +76,36 @@ def normalize_matricula(text) -> NormalizationResult:
     """Limpeza determinística preservando caixa e pontuação padrão."""
     original = str(text or "")
     out_parts: List[str] = []
-    removed: List[str] = []
+    removed_occurrences: List[str] = []
+    changed_occurrences: List[str] = []
     for char in original:
         if char.isspace():
             out_parts.append(" ")
             continue
         translit = _transliterate_char(char)
+        if translit != char:
+            changed_occurrences.append(char)
         kept = "".join(c for c in translit if c.isascii() and (c.isalnum() or c in _PUNCT_KEEP))
         dropped = "".join(c for c in translit if not (c.isascii() and (c.isalnum() or c in _PUNCT_KEEP)))
-        for gone in dropped:
-            if gone not in removed:
-                removed.append(gone)
-        if not kept and not translit.strip():
-            if char not in removed:
-                removed.append(char)
+        removed_occurrences.extend(dropped)
         out_parts.append(kept)
-    normalized = re.sub(r"\s+", " ", "".join(out_parts)).strip(_STRIP_ENDS).strip()
+
+    collapsed = re.sub(r"\s+", " ", "".join(out_parts))
+    start = len(collapsed) - len(collapsed.lstrip(_STRIP_ENDS))
+    end = len(collapsed.rstrip(_STRIP_ENDS))
+    removed_occurrences.extend(
+        char for char in collapsed[:start] + collapsed[end:] if not char.isspace()
+    )
+    normalized = collapsed[start:end].strip()
     if not normalized:
         raise ValueError("Texto sem conteúdo aproveitável para matrícula")
     return NormalizationResult(
         original=original,
         normalized=normalized,
-        removed_chars=sorted(removed),
-        removed_count=len(removed),
+        removed_chars=sorted(set(removed_occurrences)),
+        removed_count=len(removed_occurrences),
+        changed_chars=sorted(set(changed_occurrences)),
+        changed_count=len(changed_occurrences),
     )
 
 

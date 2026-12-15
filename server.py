@@ -89,10 +89,11 @@ def get_version() -> str:
 class AtlasHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, assistant: AtlasAssistant, token: str):
+    def __init__(self, address, assistant: AtlasAssistant, token: str, update_manager=None):
         super().__init__(address, AtlasRequestHandler)
         self.assistant = assistant
         self.api_token = token
+        self.update_manager = update_manager
 
 
 class AtlasRequestHandler(BaseHTTPRequestHandler):
@@ -182,7 +183,21 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         self._serve_static(parsed.path)
 
     def _dispatch_get_api(self, path, params):
-        if path == "/api/meta":
+        if path == "/api/updates":
+            manager = self.server.update_manager
+            if manager:
+                self._json(manager.get_status())
+            else:
+                self._json({
+                    "state": "unsupported",
+                    "message": "Atualizações automáticas estão disponíveis apenas na instalação oficial do Atlas.",
+                    "supported": False,
+                    "busy": False,
+                    "pending": False,
+                    "auto_update": False,
+                    "current_version": get_version(),
+                })
+        elif path == "/api/meta":
             import importlib.util
 
             gguf_name = None
@@ -291,7 +306,21 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             self._json({"error": "Falha interna ao processar a solicitação"}, 500)
 
     def _dispatch_post_api(self, path, payload):
-        if path == "/api/query":
+        if path.startswith("/api/updates/"):
+            manager = self.server.update_manager
+            if not manager:
+                self._json({"error": "Atualizações não estão disponíveis nesta instalação."}, 409)
+            elif path == "/api/updates/check":
+                self._json(manager.check_now())
+            elif path == "/api/updates/preferences":
+                self._json(manager.set_auto_update(payload.get("auto_update")))
+            elif path == "/api/updates/download":
+                self._json(manager.download_pending())
+            elif path == "/api/updates/cancel":
+                self._json(manager.cancel_pending())
+            else:
+                self._json({"error": "Endpoint não encontrado"}, 404)
+        elif path == "/api/query":
             question = str(payload.get("question", "")).strip()
             if not question:
                 raise ValueError("Pergunta vazia")
@@ -619,8 +648,13 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         self._json({"status": "samples_loaded", "results": results})
 
 
-def create_server(assistant: AtlasAssistant, token: str, port: int = config.SERVER_PORT):
-    return AtlasHTTPServer((config.SERVER_HOST, port), assistant, token)
+def create_server(
+    assistant: AtlasAssistant,
+    token: str,
+    port: int = config.SERVER_PORT,
+    update_manager=None,
+):
+    return AtlasHTTPServer((config.SERVER_HOST, port), assistant, token, update_manager)
 
 
 def run_server(port=config.SERVER_PORT):

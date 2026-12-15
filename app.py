@@ -11,6 +11,7 @@ import webbrowser
 from pathlib import Path
 
 import config
+from core.updater import create_installed_update_manager
 from rag.assistant import AtlasAssistant
 from server import create_server, get_version
 
@@ -124,15 +125,19 @@ def main(argv=None):
 
     server = None
     server_thread = None
+    update_manager = None
     try:
         config.migrate_legacy_data()
         assistant = AtlasAssistant()
         assistant.professions.ensure_seeded(config.PROFESSIONS_SEED)
         preload_initial_samples(assistant)
         token = secrets.token_urlsafe(32)
-        server = create_server(assistant, token, args.port)
+        update_manager = create_installed_update_manager()
+        server = create_server(assistant, token, args.port, update_manager)
         server_thread = threading.Thread(target=server.serve_forever, name="atlas-http", daemon=True)
         server_thread.start()
+        if update_manager:
+            update_manager.start_daily_check()
         url = f"http://{config.SERVER_HOST}:{server.server_port}/?token={token}"
         logging.info("Atlas %s iniciado na porta %s", get_version(), server.server_port)
 
@@ -150,6 +155,8 @@ def main(argv=None):
         show_error(f"Não foi possível iniciar o Atlas. Consulte o log em:\n{config.LOGS_DIR}\n\n{exc}")
         return 1
     finally:
+        if update_manager:
+            update_manager.shutdown()
         if server:
             server.shutdown()
             server.server_close()

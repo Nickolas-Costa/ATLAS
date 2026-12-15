@@ -43,6 +43,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
+echo Construindo helper de atualizacao...
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name Atlas-Update-Helper --distpath "dist\Atlas" --workpath "build\update-helper-work" --specpath "build\update-helper-spec" "packaging\tools\atlas_update_helper.py"
+if errorlevel 1 (
+  popd
+  exit /b 1
+)
+
 echo Criando atalho no Desktop para teste local...
 python "packaging\tools\create_shortcut.py"
 if errorlevel 1 (

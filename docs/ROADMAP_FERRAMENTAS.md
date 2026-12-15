@@ -3,7 +3,13 @@
 Pequenas utilidades de produtividade (DECISIONS §3.3/§11). Regra: determinístico
 primeiro, IA só com justificativa, nada vira outro sistema.
 
-## Prioridade 1 (Próxima Ação)
+## Atualização do aplicativo (planejamento)
+
+O verificador e instalador in-app ainda não estão implementados. O plano de
+verificação diária de releases estáveis no GitHub, validação do instalador,
+instalação por usuário e reinício seguro está em `docs/UPDATE_PLAN.md`.
+
+## Backlog técnico registrado (revalidar antes de iniciar)
 
 - **Indexação Paralela Multithreaded**: Paralelização do fatiamento (chunking) e geração de vetores semânticos com `ThreadPoolExecutor` para processamento ultra-rápido de PDFs grandes (100 a 200+ páginas), mantendo a barra de progresso honesta.
 - **Prompt Universal GGUF & Isolamento de Decisão**: Formatação de instrução neutra em `llm_engine.py` (compatível com Gemma 3, ChatML e Llama 3) para evitar eco de prompt do sistema e isolamento correto da `DECISAO_FINAL:`.
@@ -14,25 +20,20 @@ primeiro, IA só com justificativa, nada vira outro sistema.
 - **Seletor de profissões** (Ferramentas): descreve a ocupação → top-3 da lista
   aceita (formal/informal) com confiança e motivo. Lista 100% editável in-app
   (adicionar, renomear, excluir). Matching por embedding local + boost textual,
-  determinístico e offline. **Pendente do usuário:** enviar a lista oficial
-  formal/informal para popular (hoje começa vazia).
+  determinístico e offline. As listas iniciais são carregadas do seed oficial e
+  podem ser restauradas pelo usuário.
 - **Ajeitar texto** (Ferramentas): botão **Ajeitar** (translitera acentos,
   preserva caixa e pontuação padrão, relata removidos) + **Organizar com IA**
   (exige modelo; verificação de preservação) + copiar + limpar campos.
   OCR de imagens: ver `docs/adr/0001-ocr-imagens.md` (proposta).
 
-## Plano: Normalizador de matrícula (próximo)
+## Implementado: Normalizador de matrícula
 
-1. **Botão Limpar (determinístico, sem IA):** remove caracteres especiais,
-   maiúsculas, colapsa espaços, valida formato esperado. Instantâneo + botão
-   copiar + antes/depois lado a lado.
-2. **Botão Organizar com IA (opcional):** reordena em ordem lógica **sem remover
-   nada**. Verificação automática: todos os alfanuméricos da entrada existem na
-   saída — se faltar algo, avisa em vez de aceitar calado.
-3. Onde mora: seletor de ferramenta no composer da Buscar (GPT-like) +
-   espelho em Ferramentas se crescer. Endpoint dedicado reaproveitando o LLM
-   local com prompt fixo; sem modelo, o botão desabilita (mesmo padrão do
-   switch IA local).
+A ferramenta está disponível em uma área própria, acessível pela Home e pela
+navegação. A limpeza é determinística, translitera acentos, remove caracteres
+não aceitos e informa alterações/removidos; a saída é revisável e copiável.
+Organização com IA é opcional. **Não valida formato cadastral:** exemplos e
+regras aprovados ainda são necessários antes de adicionar essa garantia.
 
 ## Plano: Composer GPT-like (`+` na barra de consulta)
 
@@ -69,8 +70,9 @@ implementar. Premissas registradas:
   Trava de CI planejada: falhar se PDF/binário aparecer fora de
   `packaging/redist/`.
 
-## Checklist de release (quando aprovar push)
+## Checklist de release
 
 1. `python -m unittest discover -s tests` verde + `git diff --check`.
 2. `build_exe.bat` (com Inno) → `dist/Atlas-Setup-<versão>-x64.exe`.
-3. Merge `feat/ux-overhaul` → `release/v0.2.0` → tag `vX.Y.Z` → push + GitHub Release.
+3. Tag `vX.Y.Z` deve corresponder a `VERSION`; `.github/workflows/release-windows.yml`
+   constrói e publica o instalador.

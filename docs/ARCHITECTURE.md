@@ -3,7 +3,7 @@
 > Estado técnico atual e direção alvo (`DECISIONS.md §7`).
 > Complexidade só entra com problema concreto que a justifique.
 
-## Estado atual (v0.2.x) — app desktop, Python no back
+## Estado atual (v0.5.1) — app desktop, Python no back
 
 ```
 app.py                →  entrypoint único (janela pywebview; fallback navegador)
@@ -16,8 +16,11 @@ server.py             →  ThreadingHTTPServer stdlib, só loopback 127.0.0.1,
   GET  /api/meta (versão + llm_available/pdf_available + models_dir)
        /api/catalog /api/instant-search (Atlas Search) /api/chat-sessions
        /api/chat-messages /api/audit /api/glossary /api/professions /api/document
+       /api/document-file /api/upload-progress
   POST /api/query /api/new-session /api/delete-session /api/prune-sessions
        /api/upload-category /api/load-samples /api/delete-document
+       /api/cancel-upload /api/purge-samples /api/convert-document
+       /api/delete-all-sessions
        /api/glossary/{add,update,delete} /api/professions/{add,update,delete,match,restore}
        /api/tools/{normalize-matricula,organize-matricula}
        /api/open-models-{page,folder}
@@ -32,7 +35,8 @@ core/               →  models, database (SQLite atlas.sqlite; migra do legado
                         crud (BaseManager + Glossary/Professions), texttools
 parsers/            →  txt/md, rtf, pdf (via pypdf), docx, xlsx/csv, zip
                         (todos offline; ZIP com limites anti-traversal/bomb)
-ui/                 →  HTML/CSS/JS estáticos + assets/ (identidade oficial)
+ui/                 →  HTML/CSS/JS estáticos + assets/ (identidade oficial);
+                        Home hub para Busca, Biblioteca, Ferramentas e Matrícula
 seed_data/          →  professions.json (seed idempotente, embutido no build)
 tests/              →  unittest isolados (jornada, segurança, UI, sintaxe JS)
 data do usuário     →  %LOCALAPPDATA%\Atlas (gitignored; migra uma vez do legado)
@@ -73,3 +77,10 @@ versões/fontes/citações → ferramentas → semântica → IA/RAG → Inspect
 - Sem nova dependência sem: problema concreto, custo de manutenção avaliado
   e ausência de solução já presente (`DECISIONS §26`).
 - Versionamento SemVer (`VERSION` + `CHANGELOG.md` + tags `vX.Y.Z`).
+
+## Atualização in-app (planejada)
+
+O fluxo pretendido consulta releases estáveis do repositório oficial no GitHub
+em background, valida o instalador antes de executá-lo e usa o instalador Inno
+Setup já existente por usuário. O updater não está implementado. Requisitos,
+etapas e critérios de aceite estão em `docs/UPDATE_PLAN.md`.

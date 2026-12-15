@@ -26,7 +26,7 @@ OutputBaseFilename=Atlas-Setup-{#AppVersion}-x64
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+CloseApplications=no
 RestartApplications=no
 AppMutex=Local\AtlasDesktopApp
 UninstallDisplayIcon={app}\{#AppExeName}
@@ -57,7 +57,7 @@ Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/si
 Filename: "{app}\{#AppExeName}"; Description: "Executar Atlas"; Flags: nowait postinstall skipifsilent
 
 [Code]
-function WebView2InRoot(RootKey: Integer; RegView: TRegView): Boolean;
+function WebView2InRoot(RootKey: Integer; RegView: Integer): Boolean;
 var
   Clients: TArrayOfString;
   ClientName, Version: String;

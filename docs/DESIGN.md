@@ -754,18 +754,19 @@ Inputs não devem possuir glow.
 
 ---
 
-# 18. Search
+# 18. Busca e Home
 
-Busca é um elemento central da identidade de produto.
+Busca é uma capacidade central e deve ter destaque no hub inicial, sem
+transformar a Home em uma tela de busca exclusiva.
 
-A busca deve receber maior presença visual pela:
+A Home é um hub compacto de tarefas, não um painel de métricas. Ela apresenta
+Busca, Biblioteca, Ferramentas e Matrícula com hierarquia clara. A busca deve
+continuar acessível, rápida e keyboard-first como uma área própria.
 
-- posição;
-- largura;
-- hierarquia;
-- espaço;
-
-e não por efeitos.
+Para fluxos de transformação de texto, usar uma composição direta **origem →
+resultado**, com regras visíveis, resultado revisável e ação de copiar junto à
+saída. Matrícula permanece acessível como ferramenta, sem substituir a
+experiência global do produto.
 
 Evitar:
 

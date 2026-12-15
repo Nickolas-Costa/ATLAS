@@ -96,7 +96,10 @@ class AtlasFlowTests(unittest.TestCase):
                 except ValueError:
                     return response.status, raw
         except urllib.error.HTTPError as exc:
-            return exc.code, exc.read().decode("utf-8", errors="replace")
+            status = exc.code
+            body = exc.read().decode("utf-8", errors="replace")
+            exc.close()
+            return status, body
 
     # -- jornada completa -------------------------------------------------
     def test_jornada_completa_do_usuario(self):
@@ -384,6 +387,24 @@ class AtlasFlowTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["status"], "opened")
 
+    def test_atualizador_informa_indisponibilidade_em_build_de_desenvolvimento(self):
+        status, data = self.api("GET", "/api/updates")
+        self.assertEqual(status, 200)
+        self.assertFalse(data["supported"])
+        self.assertEqual(data["state"], "unsupported")
+
+        status, error = self.api("POST", "/api/updates/check", {})
+        self.assertEqual(status, 409)
+        self.assertIn("não estão disponíveis", error)
+
+        manager = mock.Mock()
+        manager.check_now.return_value = {"state": "checking", "supported": True}
+        self.server.update_manager = manager
+        status, data = self.api("POST", "/api/updates/check", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["state"], "checking")
+        manager.check_now.assert_called_once_with()
+
     def test_abrir_pasta_de_modelos(self):
         import os
         from unittest import mock as _mock
@@ -507,7 +528,7 @@ class AtlasFlowTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["normalized"], "abc-123! xyz")
         self.assertIn("@", data["removed_chars"])
-        self.assertGreater(data["removed_count"], 0)
+        self.assertEqual(data["removed_count"], 2)
         # Transliteração sem forçar maiúscula, pontuação padrão preservada.
         status, data = self.api(
             "POST", "/api/tools/normalize-matricula",
@@ -515,6 +536,16 @@ class AtlasFlowTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(data["normalized"], "Sao Paulo NO 42O, Av. Brasil 100")
+        self.assertEqual(data["changed_count"], 3)
+        self.assertEqual(data["removed_count"], 1)
+        self.assertEqual(data["removed_chars"], ["."])
+        status, data = self.api(
+            "POST", "/api/tools/normalize-matricula", {"text": "@@ABC."}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(data["normalized"], "ABC")
+        self.assertEqual(data["removed_count"], 3)
+        self.assertEqual(data["removed_chars"], [".", "@"])
         status, _ = self.api("POST", "/api/tools/normalize-matricula", {"text": "@@@"})
         self.assertEqual(status, 400)
 
@@ -539,6 +570,21 @@ class AtlasFlowTests(unittest.TestCase):
 
 class UiContractTests(unittest.TestCase):
     """Todo getElementById usado no app.js precisa existir no index.html."""
+
+    def test_home_inicia_no_hub_e_cards_apontam_para_areas_existentes(self):
+        html = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('data-current-view="home-view"', html)
+        self.assertRegex(
+            html,
+            r'<section id="home-view" class="view-pane active" aria-label="Início">',
+        )
+        self.assertEqual(len(re.findall(r'class="view-pane active"', html)), 1)
+        nav_tabs = set(re.findall(r'class="nav-tab(?: active)?" data-tab="([^"]+)"', html))
+        destinations = set(re.findall(r'data-tab-target="([^"]+)"', html))
+        self.assertTrue(destinations)
+        self.assertTrue(destinations <= nav_tabs)
+        self.assertIn("search-view", destinations)
+        self.assertIn("matricula-view", destinations)
 
     def test_ids_da_ui_batem_com_o_js(self):
         html = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")

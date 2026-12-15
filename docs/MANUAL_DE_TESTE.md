@@ -7,7 +7,7 @@ os mesmos fluxos.
 ## 1. Testes automatizados (rápido)
 
 ```powershell
-# Todos os 33 testes (RAG + servidor + fluxos + contrato UI + sintaxe JS)
+# Todos os 41 testes (RAG + servidor + fluxos + contrato UI + sintaxe JS)
 python -m unittest discover -s tests -v
 
 # Só a jornada completa do usuário
@@ -35,7 +35,7 @@ O que `test_jornada_completa_do_usuario` percorre, na ordem da interface:
 | # | Botão/fluxo na UI | Endpoint testado | O que é conferido |
 |---|---|---|---|
 | 1 | Pílula de modo no topbar | `GET /api/meta` | versão SemVer, `llm_available`, `pdf_available` |
-| 2 | Aba Documentos (vazia) | `GET /api/catalog` | catálogo começa vazio |
+| 2 | Aba Documentos (fixture isolada) | `GET /api/catalog` | cenário de teste começa sem documentos |
 | 3 | **Carregar amostras** | `POST /api/load-samples` | ≥3 docs (ZIP + RTFs + TXT) |
 | 4 | Tabela + filtro Biblioteca | `GET /api/catalog` | Habitação SBPE, Rendas… |
 | 5 | Atlas Search (topbar) | `GET /api/instant-search?q=` | matches primários/snippets |
@@ -56,24 +56,50 @@ O que `test_jornada_completa_do_usuario` percorre, na ordem da interface:
 | 22 | Notas no anexo | upload com `notes`/`keywords` | seção “Observações do usuário” citável |
 | 23 | Modelos HF | `POST /api/open-models-page` | `{"status": "opened"}` |
 | 24 | Sintaxe do JS | `tests/test_ui_syntax.py` | trava regressão de `SyntaxError` fatal |
+| 25 | Normalizador de matrícula | `POST /api/tools/normalize-matricula` | transliteração, ocorrências removidas e pontuação aparada |
 | 15 | Segurança | token errado / Host estranho | `401` / `403` |
 | 16 | Servidor estático | `GET /`, `/js/app.js`, `/../config.py` | 200 na UI, `403` no traversal |
 
 `UiContractTests` ainda garante que **todo `getElementById` do `app.js`
 existe no `index.html`** e que não há `onclick` inline.
 
+> A fixture automatizada começa vazia. No app desktop, `app.py` carrega duas
+> amostras de demonstração na primeira abertura quando a biblioteca ainda está
+> vazia; elas não são documentos fornecidos pelo usuário.
+
 ## 2. Roteiro manual na interface (sem pular nada)
 
 Pré-requisito: `python app.py` (ou o `Atlas.exe`).
+
+### Home hub
+1. Confirme que o app abre em **Início**, sem redirecionar para outra aba
+   depois que as sessões recentes carregam.
+2. Confira os quatro destinos: **Buscar e compreender**, **Organizar
+   documentos**, **Usar ferramentas** e **Normalizar matrícula**.
+3. Use cada card e confirme que ele abre a área correspondente. O botão
+   **Buscar na base** também deve abrir Buscar.
+4. Verifique que a Busca permanece destacada como caminho principal e que a
+   Home não exibe estatísticas ou dados inventados.
+
+### Ferramenta: Matrícula
+1. Cole o texto recebido em **Texto de entrada**.
+2. Clique **Normalizar** ou pressione `Ctrl+Enter`. Confira no painel de
+   resultado o texto transformado e a quantidade/tipos de caracteres
+   ajustados ou removidos.
+3. Revise ou edite o resultado e clique **Copiar resultado**. Alterar a entrada
+   depois de normalizar limpa a saída antiga, evitando copiar uma versão
+   obsoleta. **Limpar** apaga os dois campos.
+4. **Organizar com IA local** fica recolhido e é opcional; confira a mensagem
+   de preservação e revise o texto antes de copiar.
 
 ### Aba Buscar
 1. **Atlas Search** (topo): digite `renda` (≥2 letras) → dropdown com
    “Documento correspondente” e “Ocorrências no texto”. Clique num item de
    documento → preenche a pergunta sozinho. Clique fora → dropdown fecha.
    Tecla `/` foca a busca de qualquer lugar.
-2. **Topbar (direita)**: botão **tema** (sol/lua), switch **Anônimo**, pílula
-   de modo (`Modo extrativo`/`IA local`) e **Carregar amostras** (agora com
-   toast, sem popup nativo).
+2. **Topbar (direita)**: botão de tema e switch **Anônimo**. O switch só
+   afeta consultas e nada salva dessas consultas; **Carregar amostras** fica
+   em Documentos.
 3. **Inspetor como gaveta**: botão `>` no cabeçalho oculta o inspetor (mais
    espaço pro chat); botão **Inspetor** reabre. Estado persiste.
 4. **Quadro de decisão**: **não aparece** até a primeira resposta; depois,
@@ -94,8 +120,10 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
    %, versão, item, página e trecho. Sem resultado: “Nenhum documento aplicável”.
 
 ### Sidebar
-8. **Abas**: Buscar, Documentos, Ferramentas, Configurações, **Auditoria**.
-   Nova consulta, sugestões e resultados levam para a Buscar. **Nova consulta**,
+8. **Abas**: Início, Buscar, Documentos, Ferramentas, Matrícula,
+   Configurações, **Auditoria**. Início é um hub compacto; Matrícula continua
+   como ferramenta de apoio. Nova consulta, sugestões e resultados levam para
+   a Buscar. **Nova consulta**,
    sugestões e resultados de busca **levam para a Buscar** se você estiver
    em outra aba.
 8b. **Recolher sidebar** (seta no topo): vira trilho de ícones (tudo segue
@@ -129,9 +157,9 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
     contagem); formulário de adição atrás de botão; **Restaurar lista padrão**
     apaga só as suas e repõe as oficiais. A lista oficial (302 itens) vem
     pré-carregada na primeira execução.
-15c. **Ajeitar texto**: cole → **Ajeitar** (translitera acentos, mantém caixa
-    e pontuação padrão, mostra o que saiu), **Organizar com IA** (exige modelo),
-    **Copiar resultado** ou **Limpar campos** (apaga tudo).
+15c. **Conversor de Documentos**: escolha documento ou cole texto e baixe no
+    formato desejado. A normalização de matrícula está disponível em sua
+    própria área e também pelo hub inicial.
 16. Citações têm número **[1][2][3]**, barra de relevância e botão
     **Ver trecho no documento** (abre o visualizador no chat, rolado até o
     trecho, com botão **Chat** para voltar).

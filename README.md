@@ -7,6 +7,12 @@ permanecem na maquina e nao ha telemetria.
 > O sistema nao substitui os sistemas corporativos. Ele reduz o trabalho
 > necessario para usa-los.
 
+**Proposta do produto:** orientar o trabalho com informação — organizar,
+encontrar, compreender e relacionar documentos, com ferramentas locais de
+apoio. A tela inicial é um hub que apresenta esses caminhos; a busca documental
+permanece central. Matrícula é uma das ferramentas, não o foco definidor do
+Atlas.
+
 Documentacao complementar: [produto](docs/PRODUCT.md),
 [design](docs/DESIGN.md), [arquitetura](docs/ARCHITECTURE.md),
 [decisoes](docs/DECISIONS.md), [termos de uso](docs/TERMOS_DE_USO.md),
@@ -20,13 +26,19 @@ Documentacao complementar: [produto](docs/PRODUCT.md),
 - **Biblioteca local:** cada categoria mantém apenas a versão vigente; a nova versão validada substitui a anterior.
 - **Modo anônimo:** quando ativado, nada é salvo — nem histórico nem auditoria.
 - **IA local opcional:** raciocínio com modelo GGUF na máquina (quando presente em `%LOCALAPPDATA%\Atlas\models`); sem modelo, resposta extrativa rápida com citações.
-- **Ferramentas locais:** glossário editável, verificador de ocupação (302 oficiais pré-carregadas, lista recolhível e restaurável) e ajeitar texto. Roteiro em [roadmap de ferramentas](docs/ROADMAP_FERRAMENTAS.md).
-- **100% offline:** sem conta, sem nuvem, sem telemetria.
+- **Ferramentas locais:** glossário editável, verificador de ocupação (302 oficiais pré-carregadas, lista recolhível e restaurável), conversor e normalizador de matrícula. A matrícula é limpeza textual revisável, não validação cadastral. Roteiro em [roadmap de ferramentas](docs/ROADMAP_FERRAMENTAS.md).
+- **Uso offline atualmente:** sem conta, nuvem ou telemetria. O único acesso
+  externo do app instalado é a consulta de releases do GitHub pelo atualizador
+  in-app (sem envio de conteúdo ou dados pessoais).
 
 ## Como usar
 
-1. Abra o **Atlas** pelo atalho no Desktop ou no menu Iniciar.
-2. Busque no **Atlas Search** ou pergunte no campo de consulta (`Consultar`).
+1. Abra o **Atlas** pelo atalho no Desktop ou no menu Iniciar. A tela inicial
+   resume os caminhos do app: **Buscar**, **Documentos**, **Ferramentas** e
+   **Matrícula**.
+2. Para encontrar e compreender informação, escolha **Buscar**. Use
+   **Atlas Search** para achar conteúdo ou pergunte no campo de consulta
+   (`Consultar`).
    O quadro de decisão só aparece após a primeira resposta.
 3. Confira as fontes no **Inspetor de citações** (ocultável pela seta `>`,
    reabre pelo botão **Inspetor**). Clique em **Ver trecho no documento**
@@ -34,8 +46,11 @@ Documentacao complementar: [produto](docs/PRODUCT.md),
 4. Para anexar um documento, vá em **Documentos → Anexar documento**
    (anexe o arquivo, arraste para o app ou cole o texto). Na tabela dá para
    **Ver**, **Substituir** e **Excluir** cada documento.
-5. Tema e Anônimo ficam no **topbar**, à direita da busca. A sidebar recolhe
-   pela seta no topo (vira trilho de ícones).
+5. **Matrícula** continua disponível como ferramenta de apoio: cole o texto,
+   clique **Normalizar** (ou use `Ctrl+Enter`), revise a saída e copie. A
+   limpeza não confirma validade cadastral sem regra de formato aprovada.
+   **Anônimo** aparece na área Buscar e só se aplica às consultas. A sidebar
+   recolhe pela seta no topo (vira trilho de ícones).
 6. A aba **Auditoria** mostra as consultas registradas (anônimas não registram).
 
 Na primeira abertura, os documentos de demonstração são indexados
@@ -134,10 +149,20 @@ O build avisa se o arquivo estiver ausente.
 
 O projeto segue SemVer em `VERSION`, `CHANGELOG.md` e tags `vX.Y.Z`.
 
+## Atualizações in-app
+
+Na instalação oficial para Windows, o Atlas verifica releases estáveis do
+GitHub em segundo plano (no máximo uma vez por dia), baixa o instalador
+compatível e o aplica depois que o app é fechado normalmente. O SHA-256
+publicado pelo GitHub é verificado antes da instalação. Builds de
+desenvolvimento e standalone não se atualizam automaticamente. Detalhes e
+limitações em [docs/UPDATE_PLAN.md](docs/UPDATE_PLAN.md).
+
 ## Privacidade (resumo)
 
-100% offline: servidor só em `127.0.0.1`, sem telemetria, sem conta, sem nuvem.
-Dados em `%LOCALAPPDATA%\Atlas`. O Modo anônimo não salva histórico nem
+Servidor só em `127.0.0.1`, sem telemetria, conta ou envio de dados pessoais.
+O atualizador consulta releases e baixa o instalador do repositório oficial no
+GitHub. Dados em `%LOCALAPPDATA%\Atlas`. O Modo anônimo não salva histórico nem
 auditoria. Detalhes em [privacidade](docs/PRIVACIDADE.md).
 
 ## Termos de uso (resumo)

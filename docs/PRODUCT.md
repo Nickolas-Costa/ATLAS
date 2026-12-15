@@ -14,8 +14,27 @@ Princípio central:
 > **O sistema não substitui os sistemas corporativos.
 > Ele reduz o trabalho necessário para usá-los.**
 
-Hierarquia da experiência: **Encontrar → Entender → Cruzar → Preparar →
-Executar externamente.**
+## Evidência de uso e hipótese da Home
+
+O uso frequente do normalizador de matrícula é um sinal útil sobre o dia a dia,
+mas não redefine sozinho a proposta do Atlas nem prova que a ferramenta já
+resolve bem essa necessidade. A proposta permanece: **organizar, encontrar,
+compreender e relacionar informação de trabalho**, com apoio de ferramentas
+locais quando elas forem úteis.
+
+A Home deve funcionar como um **hub de tarefas**, não como uma afirmação de
+que Matrícula é o produto inteiro nem como um dashboard de métricas. Ela
+resume os caminhos existentes, dá destaque à busca documental e oferece
+atalhos para a biblioteca, as ferramentas e a normalização de matrícula.
+Essa composição torna o escopo do Atlas visível sem esconder nenhuma área.
+
+O normalizador segue acessível como ferramenta de apoio. Seu formato aceito
+ainda precisa ser confirmado com exemplos reais aprovados pelo usuário. Até
+lá, ele faz limpeza textual determinística, não validação cadastral.
+
+Hierarquia do produto: **Encontrar → Entender → Cruzar → Preparar → Executar
+externamente.** Ferramentas locais podem reduzir fricção dentro desses
+fluxos, mas não substituem a orientação em meio à informação como propósito.
 
 ## Camadas
 
@@ -37,10 +56,14 @@ SIOPI/Rauzee, plataforma de automação corporativa, chatbot genérico.
 
 ## Experiência principal
 
-Search-first (não dashboard-first). Home permite rapidamente: buscar, abrir
-documento, encontrar informação, usar ferramenta, perguntar/interpretar.
-O **Citation Inspector** (painel lateral de evidências) é capacidade
-prioritária. A busca permanece útil mesmo sem IA disponível.
+A Home organiza as capacidades em destinos claros e leva a cada fluxo sem
+interpor etapas. Busca e respostas documentais apoiadas por fontes continuam
+centrais; documentos e ferramentas permanecem visíveis. A experiência de
+Matrícula mantém entrada e resultado revisáveis, mas não ocupa o lugar da
+proposta global do produto.
+
+O **Citation Inspector** permanece importante para respostas documentais,
+mas não é o centro de toda sessão. Busca deve continuar útil sem IA.
 
 ## Privacidade
 

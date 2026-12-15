@@ -1,12 +1,19 @@
 # Privacidade — Atlas
 
-> Resumo: o Atlas roda **inteiro na sua máquina**, não envia nada para a internet e não tem telemetria.
+> Estado atual: o Atlas roda na máquina e não tem telemetria. Na instalação
+> oficial para Windows, o atualizador consulta releases e baixa o instalador do
+> GitHub; não envia conteúdo, histórico ou dados pessoais.
 
 ## 1. Arquitetura local
 
 - Servidor HTTP restrito a `127.0.0.1` (loopback), com token aleatório por execução.
 - Banco SQLite, índice vetorial e documentos em **`%LOCALAPPDATA%\Atlas`** (fora da pasta de instalação, sobrevivem a atualizações).
-- Zero telemetria, zero analytics, zero chamadas externas. A interface não carrega fontes, scripts ou imagens da internet.
+- Zero telemetria e zero analytics. A interface não carrega fontes, scripts ou
+  imagens da internet.
+- O atualizador consulta metadados da release estável e baixa somente o
+  instalador do repositório oficial no GitHub. Nenhum documento, consulta,
+  histórico ou identificador pessoal é enviado; detalhes em
+  `docs/UPDATE_PLAN.md`.
 
 ## 2. O que fica gravado
 
@@ -23,4 +30,7 @@
 
 ## 4. Compartilhamento
 
-Como não há conta nem nuvem, seus dados só saem da máquina se **você** copiar arquivos ou exportar conteúdo. Não envie o banco ou documentos para serviços públicos de análise sem antes remover dados sensíveis.
+Como não há conta nem nuvem, seus dados só saem da máquina se **você** copiar
+arquivos ou exportar conteúdo. A atualização transmite a consulta de versão e
+o download do instalador, não os dados de uso. Não envie o banco ou documentos
+para serviços públicos de análise sem antes remover dados sensíveis.

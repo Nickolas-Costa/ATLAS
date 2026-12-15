@@ -6,7 +6,7 @@
 
 **Status:** Em definição
 **Versão:** 1.0
-**Última atualização:** 2026-09-07
+**Última atualização:** 2026-12-07
 
 > **Registro de rebrand 2026-09-07 (branch `redesign/atlas-v1.0.0`):**
 > produto renomeado `CAIXA RAG` → **Atlas** em código, UI, docs e scripts;
@@ -216,6 +216,16 @@ A arquitetura deve permitir evolução sem obrigar o Atlas a depender de uma ún
 
 A complexidade deve ser introduzida quando houver um problema concreto que justifique sua existência.
 
+### Atualização do aplicativo (planejada)
+
+O Atlas deve verificar diariamente, alguns segundos após abrir, se há uma
+release estável mais recente no GitHub e baixar/instalar essa versão sem
+exigir que a pessoa localize o instalador manualmente. Os artefatos devem ser
+autenticados antes da execução. A instalação será por usuário e preservará
+`%LOCALAPPDATA%\Atlas`; o app não deve ser encerrado à força no meio de uma
+tarefa. O processo detalhado está em `docs/UPDATE_PLAN.md`. **Nada disso está
+implementado ainda.**
+
 ---
 
 ## 8. Busca
@@ -308,6 +318,13 @@ A solução deve priorizar:
 - previsibilidade.
 
 IA não deve ser usada sem uma justificativa concreta.
+
+**Estado de produto:** o uso frequente relatado para Matrícula informa uma
+necessidade diária, mas não muda a proposta ampla do Atlas e não comprova que
+a ferramenta já esteja suficientemente boa. Ela continua como ferramenta de
+apoio; a Home resume as áreas do produto. O formato aceito continua aberto:
+até haver exemplos aprovados, a aplicação não deve chamar a saída de matrícula
+válida.
 
 ---
 
@@ -602,39 +619,40 @@ Prioridades:
 
 ## 22. Home e experiência principal
 
-A Home deve ser **search-first**.
+A Home é um **hub compacto de tarefas**, que representa a proposta completa
+do Atlas: encontrar, compreender e relacionar informação de trabalho. Deve
+resumir e abrir diretamente:
 
-A experiência principal deve permitir rapidamente:
+1. Busca e respostas documentais com fontes, em posição de destaque;
+2. Biblioteca de documentos;
+3. Ferramentas locais, incluindo Matrícula;
+4. atalhos úteis sem métricas ou painéis administrativos.
 
-1. buscar;
-2. abrir documento;
-3. encontrar informação;
-4. utilizar uma ferramenta;
-5. perguntar/interpretar quando necessário.
-
-Evitar transformar a Home em um painel cheio de métricas e cards.
+O relato de uso frequente do normalizador ajuda a priorizar sua qualidade, mas
+não transforma Matrícula na identidade ou na Home do produto. O normalizador
+deve continuar acessível por Ferramentas e pela Home. Não afirmar validade
+cadastral sem formato e casos de teste aprovados.
 
 ---
 
 ## 23. Navegação
 
-Direção inicial:
+Navegação atual:
 
 ```text
 Início
 Buscar
 Documentos
-Coleções
-Recentes
-Favoritos
 Ferramentas
-
+Matrícula
 Configurações
+Auditoria
 ```
 
-A estrutura definitiva será validada durante a implementação.
-
-A navegação deve continuar simples e orientada às tarefas mais frequentes.
+A Home é a primeira entrada e funciona como hub; Recentes permanece ligado ao
+contexto de consulta. A navegação deve continuar simples e manter as
+capacidades do Atlas visíveis, sem fazer uma ferramenta isolada parecer o
+produto inteiro.
 
 ---
 
@@ -766,6 +784,13 @@ Um futuro `AGENTS.md` poderá transformar essas regras em instruções operacion
 # 30. Decisões ainda abertas
 
 As seguintes decisões **não estão fechadas** e não devem ser inventadas pelo implementador:
+
+### Produto e validação
+- público e contexto de trabalho prioritários;
+- quais tarefas recorrentes, além de matrícula, merecem espaço de primeiro nível;
+- exemplos aprovados de entrada/saída e regra de validade da matrícula;
+- critérios observáveis para considerar o normalizador confiável e útil;
+- se o Atlas deve continuar como caixa de ferramentas ou assumir um escopo mais estreito.
 
 ### Identidade
 - símbolo definitivo do logo;

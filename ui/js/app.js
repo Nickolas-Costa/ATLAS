@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ATLAS — UI (search-first, local-first)
+   ATLAS — UI (task hub, local-first)
    Endpoints e IDs preservados do backend Python (ver docs/ARCHITECTURE.md).
    ========================================================================== */
 
@@ -24,6 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ["occupations", initOccupations],
     ["matricula", initMatricula],
     ["settings-ia", initSettingsIa],
+    ["settings-updates", initSettingsUpdates],
     ["llm-modal", initLlmModal],
     ["converter", initDocumentConverter],
   ];
@@ -82,15 +83,33 @@ function initTabs() {
     tab.addEventListener("click", () => {
       const target = tab.getAttribute("data-tab");
 
-      tabs.forEach(t => t.classList.remove("active"));
+      tabs.forEach(t => {
+        t.classList.remove("active");
+        t.removeAttribute("aria-current");
+      });
       panes.forEach(p => p.classList.remove("active"));
 
       tab.classList.add("active");
+      tab.setAttribute("aria-current", "page");
       const activePane = document.getElementById(target);
-      if (activePane) activePane.classList.add("active");
+      if (activePane) {
+        activePane.classList.add("active");
+        if (target === "home-view") activePane.scrollTop = 0;
+      }
+      const layout = document.querySelector(".app-layout");
+      if (layout) layout.dataset.currentView = target;
 
       if (target === "docs-view") loadCatalog();
       if (target === "audit-view") loadAudit();
+      if (target === "matricula-view") document.getElementById("mat-input").focus();
+    });
+  });
+
+  document.querySelectorAll("[data-tab-target]").forEach(button => {
+    button.addEventListener("click", () => {
+      const target = button.getAttribute("data-tab-target");
+      const tab = Array.from(tabs).find(item => item.getAttribute("data-tab") === target);
+      if (tab) tab.click();
     });
   });
 }
@@ -104,13 +123,19 @@ function setTheme(theme) {
 
   const moon = document.getElementById("theme-icon-moon");
   const sun = document.getElementById("theme-icon-sun");
+  const matriculaMoon = document.getElementById("matricula-theme-icon-moon");
+  const matriculaSun = document.getElementById("matricula-theme-icon-sun");
   if (moon) moon.classList.toggle("hidden", light);
   if (sun) sun.classList.toggle("hidden", !light);
+  if (matriculaMoon) matriculaMoon.classList.toggle("hidden", light);
+  if (matriculaSun) matriculaSun.classList.toggle("hidden", !light);
   const toggle = document.getElementById("btn-toggle-theme");
-  if (toggle) {
-    toggle.setAttribute("aria-pressed", light ? "true" : "false");
-    toggle.title = light ? "Usar tema escuro" : "Usar tema claro";
-  }
+  const matriculaToggle = document.getElementById("btn-matricula-toggle-theme");
+  [toggle, matriculaToggle].forEach(button => {
+    if (!button) return;
+    button.setAttribute("aria-pressed", light ? "true" : "false");
+    button.title = light ? "Usar tema escuro" : "Usar tema claro";
+  });
 
   const toDark = document.getElementById("btn-theme-dark");
   const toLight = document.getElementById("btn-theme-light");
@@ -124,11 +149,14 @@ function initTheme() {
   setTheme(saved);
 
   const toggle = document.getElementById("btn-toggle-theme");
-  if (toggle) {
-    toggle.addEventListener("click", () => {
-      setTheme(document.body.classList.contains("theme-dark") ? "light" : "dark");
-    });
-  }
+  const matriculaToggle = document.getElementById("btn-matricula-toggle-theme");
+  [toggle, matriculaToggle].forEach(button => {
+    if (button) {
+      button.addEventListener("click", () => {
+        setTheme(document.body.classList.contains("theme-dark") ? "light" : "dark");
+      });
+    }
+  });
   const toDark = document.getElementById("btn-theme-dark");
   const toLight = document.getElementById("btn-theme-light");
   if (toDark) toDark.addEventListener("click", () => setTheme("dark"));
@@ -380,10 +408,15 @@ function goToTab(viewId) {
   const tab = document.querySelector(`.nav-tab[data-tab="${viewId}"]`);
   if (tab) tab.click();
   else {
-    document.querySelectorAll(".nav-tab[data-tab]").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".nav-tab[data-tab]").forEach(t => {
+      t.classList.remove("active");
+      t.removeAttribute("aria-current");
+    });
     document.querySelectorAll(".view-pane").forEach(p => p.classList.remove("active"));
     const pane = document.getElementById(viewId);
     if (pane) pane.classList.add("active");
+    const layout = document.querySelector(".app-layout");
+    if (layout) layout.dataset.currentView = viewId;
   }
 }
 
@@ -406,8 +439,8 @@ function initSidebar() {
 }
 
 // --- Sessões (Recentes; sessão só nasce na primeira pergunta) ---
-function startLocalChat() {
-  goToTab("search-view");
+function startLocalChat(navigate = true) {
+  if (navigate) goToTab("search-view");
   currentSessionId = null;
   document.getElementById("messages-list").innerHTML =
     welcomeMessageHTML("Nova consulta iniciada. Busque acima ou pergunte abaixo — indico documento, versão e trecho de cada resposta.");
@@ -422,7 +455,7 @@ function startLocalChat() {
 
 async function initChatSessions() {
   await loadSessionsList();
-  startLocalChat();
+  startLocalChat(false);
 }
 
 async function loadSessionsList() {
@@ -1669,77 +1702,141 @@ async function postTool(path, body) {
 }
 
 function initMatricula() {
+  const input = document.getElementById("mat-input");
+  const output = document.getElementById("mat-output");
   const cleanBtn = document.getElementById("btn-mat-clean");
   const orgBtn = document.getElementById("btn-mat-organize");
   const copyBtn = document.getElementById("btn-mat-copy");
   const clearBtn = document.getElementById("btn-mat-clear");
-  const box = document.getElementById("mat-result-box");
-  if (!cleanBtn || !orgBtn || !copyBtn) return;
-  if (clearBtn) {
-    clearBtn.addEventListener("click", () => {
-      document.getElementById("mat-input").value = "";
-      box.innerHTML = "";
-      box.classList.add("hidden");
-    });
-  }
-  const show = (html) => {
-    box.innerHTML = "";
-    const div = document.createElement("div");
-    div.innerHTML = html;
-    box.appendChild(div);
-    box.classList.remove("hidden");
+  const resultBox = document.getElementById("mat-result-box");
+  const aiResultBox = document.getElementById("mat-ai-result-box");
+  if (!input || !output || !cleanBtn || !orgBtn || !copyBtn || !resultBox || !aiResultBox) return;
+
+  let processedSource = null;
+  const setStatus = (element, message, state = "") => {
+    element.textContent = message;
+    element.classList.toggle("hidden", !message);
+    element.dataset.state = state;
   };
+  const setResult = (value, source, message) => {
+    output.value = value;
+    processedSource = source;
+    copyBtn.disabled = !value;
+    setStatus(resultBox, message);
+  };
+  const clearResult = () => {
+    output.value = "";
+    processedSource = null;
+    copyBtn.disabled = true;
+    setStatus(resultBox, "");
+    setStatus(aiResultBox, "");
+  };
+  const formatCharacters = (characters) => {
+    const shown = characters.slice(0, 6).map(char => {
+      if (char.trim()) return `“${char}”`;
+      return `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`;
+    });
+    if (characters.length > shown.length) shown.push(`+${characters.length - shown.length}`);
+    return shown.join(", ");
+  };
+
+  input.addEventListener("input", () => {
+    if (processedSource !== null && input.value !== processedSource) {
+      clearResult();
+      setStatus(resultBox, "A entrada mudou. Normalize novamente antes de copiar.", "pending");
+    }
+  });
+  output.addEventListener("input", () => {
+    copyBtn.disabled = !output.value;
+    if (output.value) setStatus(resultBox, "Resultado editado. Confira antes de copiar.", "edited");
+    else setStatus(resultBox, "Resultado vazio.", "pending");
+  });
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && event.ctrlKey && !event.isComposing) {
+      event.preventDefault();
+      cleanBtn.click();
+    }
+  });
+
+  clearBtn.addEventListener("click", () => {
+    input.value = "";
+    clearResult();
+    input.focus();
+  });
+
   cleanBtn.addEventListener("click", async () => {
-    const text = document.getElementById("mat-input").value;
+    const text = input.value;
     if (!text.trim()) {
       toast("Cole o texto primeiro.", "toast-error");
       return;
     }
+    cleanBtn.disabled = true;
     try {
       const data = await postTool("/api/tools/normalize-matricula", { text });
-      show(`<strong>${escapeHtml(data.normalized)}</strong>`
-        + (data.removed_count
-          ? `<br><span class="prof-result-why">Removidos ${data.removed_count}: ${escapeHtml(data.removed_chars.join(" "))}</span>`
-          : `<br><span class="prof-result-why">Nada a remover.</span>`));
+      const details = [];
+      if (data.changed_count) {
+        details.push(`Ajustados: ${data.changed_count} (${formatCharacters(data.changed_chars || [])})`);
+      }
+      if (data.removed_count) {
+        details.push(`Removidos: ${data.removed_count} (${formatCharacters(data.removed_chars || [])})`);
+      }
+      setResult(data.normalized, text, details.length ? details.join(" · ") : "Nenhuma alteração necessária.");
     } catch (err) {
-      toast("Erro ao ajeitar: " + err.message, "toast-error");
+      clearResult();
+      toast("Erro ao normalizar matrícula: " + err.message, "toast-error");
+    } finally {
+      cleanBtn.disabled = false;
     }
   });
+
   orgBtn.addEventListener("click", async () => {
     if (!isLlmAvailable) {
       showLlmMissingModal();
-      show("Erro: Modelo de IA local ausente ou não reconhecido na pasta de modelos.");
+      setStatus(aiResultBox, "Modelo de IA local ausente ou não reconhecido.", "error");
       return;
     }
-    const text = document.getElementById("mat-input").value;
+    const text = input.value;
     if (!text.trim()) {
       toast("Cole o texto primeiro.", "toast-error");
       return;
     }
-    show("Reorganizando com IA local…");
+    orgBtn.disabled = true;
+    setStatus(aiResultBox, "Reorganizando com IA local…", "pending");
     try {
       const data = await postTool("/api/tools/organize-matricula", { text });
       const v = data.verification || {};
-      show(`<strong>${escapeHtml(data.organized)}</strong><br>`
-        + `<span class="prof-result-why">Verificação: `
-        + (v.preserved ? "nada perdido." : `ATENÇÃO: ${v.missing || "?"} caractere(s) a menos — confira.`)
-        + `</span>`);
+      setResult(data.organized, text, "Resultado organizado por IA local. Revise antes de copiar.");
+      setStatus(aiResultBox, v.preserved
+        ? "Verificação: todos os caracteres alfanuméricos foram preservados."
+        : `Atenção: ${v.missing || "Alguns"} caractere(s) alfanumérico(s) podem ter sido perdidos. Revise o resultado.`,
+      v.preserved ? "success" : "warning");
     } catch (err) {
-      show(`Erro: ${escapeHtml(err.message)}`);
+      setStatus(aiResultBox, "Erro ao organizar: " + err.message, "error");
+    } finally {
+      orgBtn.disabled = false;
     }
   });
+
   copyBtn.addEventListener("click", () => {
-    const strong = box.querySelector("strong");
-    if (!strong) {
+    if (!output.value) {
       toast("Nada para copiar ainda.", "toast-error");
       return;
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(strong.textContent)
+      navigator.clipboard.writeText(output.value)
         .then(() => toast("Copiado.", "toast-success"))
-        .catch(() => toast("Erro ao copiar.", "toast-error"));
+        .catch(err => {
+          output.focus();
+          output.select();
+          toast("Não foi possível copiar (" + err.message + "). Resultado selecionado; use Ctrl+C.", "toast-error");
+        });
+    } else {
+      output.focus();
+      output.select();
+      toast("Resultado selecionado; pressione Ctrl+C para copiar.", "toast-error");
     }
   });
+
 }
 
 async function loadOccupations() {
@@ -1987,6 +2084,157 @@ function initSettingsIa() {
       }
     });
   }
+}
+
+// --- Configurações: atualizações do Atlas ---
+function initSettingsUpdates() {
+  const autoToggle = document.getElementById("opt-auto-update");
+  const checkButton = document.getElementById("btn-update-check");
+  const downloadButton = document.getElementById("btn-update-download");
+  const cancelButton = document.getElementById("btn-update-cancel");
+  const stateLabels = {
+    idle: "Pronto",
+    unsupported: "Indisponível nesta instalação",
+    checking: "Verificando",
+    error: "Erro",
+    up_to_date: "Atualizado",
+    installer_unavailable: "Instalador indisponível",
+    available: "Atualização disponível",
+    downloading: "Baixando",
+    scheduled: "Agendada para o encerramento",
+    postponed: "Adiada",
+    installed: "Instalada",
+  };
+
+  const render = (status) => {
+    const current = document.getElementById("update-current-version");
+    const latest = document.getElementById("update-latest-version");
+    const state = document.getElementById("update-state");
+    const lastCheck = document.getElementById("update-last-check");
+    const message = document.getElementById("update-message");
+    if (current) current.textContent = status.current_version || "—";
+    if (latest) latest.textContent = status.latest_version || "—";
+    if (state) state.textContent = stateLabels[status.state] || "Indisponível";
+    if (lastCheck) {
+      lastCheck.textContent = status.last_check
+        ? new Date(status.last_check * 1000).toLocaleString()
+        : "Nunca";
+    }
+    if (message) {
+      message.textContent = status.error
+        ? `${status.message || "Falha na atualização."} ${status.error}`
+        : status.message || "Estado do atualizador indisponível.";
+    }
+    if (autoToggle) {
+      autoToggle.checked = status.auto_update === true;
+      autoToggle.disabled = status.supported !== true;
+    }
+    if (checkButton) {
+      checkButton.disabled =
+        status.supported !== true || status.busy === true || status.pending === true;
+    }
+    if (downloadButton) {
+      downloadButton.classList.toggle(
+        "hidden",
+        status.supported !== true || status.state !== "available"
+      );
+      downloadButton.disabled = status.busy === true;
+    }
+    if (cancelButton) {
+      cancelButton.classList.toggle("hidden", status.supported !== true || status.pending !== true);
+    }
+    if (status.busy) scheduleUpdateStatusRefresh();
+  };
+  document.addEventListener("atlas-update-status", event => render(event.detail));
+
+  const getStatus = async () => {
+    const response = await apiFetch("/api/updates");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Não foi possível consultar atualizações.");
+    render(data);
+    return data;
+  };
+
+  const postUpdateAction = async (path, body = {}) => {
+    const response = await apiFetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Não foi possível concluir a ação.");
+    render(data);
+    return data;
+  };
+
+  if (autoToggle) {
+    autoToggle.addEventListener("change", async () => {
+      const enabled = autoToggle.checked;
+      autoToggle.disabled = true;
+      try {
+        await postUpdateAction("/api/updates/preferences", { auto_update: enabled });
+      } catch (err) {
+        autoToggle.checked = !enabled;
+        toast("Erro ao salvar preferência de atualização: " + err.message, "toast-error");
+      } finally {
+        try {
+          await getStatus();
+        } catch (err) {
+          toast("Erro ao consultar atualizações: " + err.message, "toast-error");
+        }
+      }
+    });
+  }
+  if (checkButton) {
+    checkButton.addEventListener("click", async () => {
+      try {
+        await postUpdateAction("/api/updates/check");
+      } catch (err) {
+        toast("Erro ao verificar atualizações: " + err.message, "toast-error");
+      }
+    });
+  }
+  if (downloadButton) {
+    downloadButton.addEventListener("click", async () => {
+      try {
+        await postUpdateAction("/api/updates/download");
+      } catch (err) {
+        toast("Erro ao baixar atualização: " + err.message, "toast-error");
+      }
+    });
+  }
+  if (cancelButton) {
+    cancelButton.addEventListener("click", async () => {
+      try {
+        await postUpdateAction("/api/updates/cancel");
+      } catch (err) {
+        toast("Erro ao adiar atualização: " + err.message, "toast-error");
+      }
+    });
+  }
+
+  getStatus().catch(err => {
+    const message = document.getElementById("update-message");
+    if (message) message.textContent = "Erro ao consultar atualizações: " + err.message;
+  });
+}
+
+let updateStatusRefreshTimer = null;
+function scheduleUpdateStatusRefresh() {
+  if (updateStatusRefreshTimer !== null) return;
+  updateStatusRefreshTimer = setTimeout(async () => {
+    updateStatusRefreshTimer = null;
+    try {
+      const response = await apiFetch("/api/updates");
+      const status = await response.json();
+      if (response.ok) {
+        const event = new CustomEvent("atlas-update-status", { detail: status });
+        document.dispatchEvent(event);
+      }
+    } catch (err) {
+      console.error("[Atlas] falha ao atualizar estado de atualização:", err);
+    }
+  }, 1500);
 }
 
 // --- Conversor e Exportador de Documentos ---
