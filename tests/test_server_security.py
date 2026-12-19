@@ -102,6 +102,12 @@ class ServerSecurityTests(unittest.TestCase):
         }
         self.assertFalse(handler._authorized())
 
+    def test_mapa_exige_token(self):
+        status, _ = call_handler(
+            self.server, b"GET /api/mapa/snapshot HTTP/1.1", "errado", f"127.0.0.1:{self.port}"
+        )
+        self.assertEqual(status, 401)
+
     def test_api_rejeita_host_invalido(self):
         handler = AtlasRequestHandler.__new__(AtlasRequestHandler)
         handler.server = self.server

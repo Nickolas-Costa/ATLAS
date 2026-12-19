@@ -183,7 +183,11 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         self._serve_static(parsed.path)
 
     def _dispatch_get_api(self, path, params):
-        if path == "/api/updates":
+        if path.startswith("/api/mapa/"):
+            from mapa import api as mapa_api
+
+            mapa_api.handle_get(self, path, params)
+        elif path == "/api/updates":
             manager = self.server.update_manager
             if manager:
                 self._json(manager.get_status())
@@ -306,7 +310,11 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             self._json({"error": "Falha interna ao processar a solicitação"}, 500)
 
     def _dispatch_post_api(self, path, payload):
-        if path.startswith("/api/updates/"):
+        if path.startswith("/api/mapa/"):
+            from mapa import api as mapa_api
+
+            mapa_api.handle_post(self, path, payload)
+        elif path.startswith("/api/updates/"):
             manager = self.server.update_manager
             if not manager:
                 self._json({"error": "Atualizações não estão disponíveis nesta instalação."}, 409)

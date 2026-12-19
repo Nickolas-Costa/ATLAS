@@ -1,0 +1,123 @@
+"""Testes da API local /api/mapa/* (handler falso, sem rede)."""
+
+import json
+import sys
+import tempfile
+import unittest
+from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import config
+from server import AtlasRequestHandler
+
+TOKEN = "t"
+
+
+class MapaApiTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.brand = self.tmp / "brand"
+        p = mock.patch.object(config, "BRAND_DIR", self.brand)
+        p.start()
+        self.addCleanup(p.stop)
+        db = SimpleNamespace(db_path=self.tmp / "atlas.sqlite")
+        self.server = SimpleNamespace(
+            api_token=TOKEN, server_port=1, assistant=SimpleNamespace(db=db), update_manager=None)
+
+    def call(self, method, path, body=None, token=TOKEN):
+        h = AtlasRequestHandler.__new__(AtlasRequestHandler)
+        h.server = self.server
+        raw = json.dumps(body or {}).encode()
+        h.headers = {"Host": "127.0.0.1:1", "X-Atlas-Token": token, "Content-Length": str(len(raw))}
+        h.path = path
+        h.rfile = BytesIO(raw)
+        sent = {}
+        out = []
+        h._headers = lambda status=200, content_type="application/json": sent.update(status=status, ctype=content_type)
+        h.wfile = SimpleNamespace(write=out.append)
+        getattr(h, "do_" + method)()
+        data = b"".join(out)
+        return sent["status"], sent["ctype"], data
+
+    def get(self, path):
+        s, c, d = self.call("GET", path)
+        return s, (json.loads(d) if c == "application/json" else d)
+
+    def post(self, path, body):
+        s, _, d = self.call("POST", path, body)
+        return s, json.loads(d)
+
+    def test_snapshot_padrao(self):
+        s, d = self.get("/api/mapa/snapshot?region=nne&cell=D4")
+        self.assertEqual(s, 200)
+        self.assertEqual(len(d["rows"]), 10)
+        self.assertTrue(d["updated_at"])
+
+    def test_snapshot_celula_invalida(self):
+        self.assertEqual(self.get("/api/mapa/snapshot?cell=Z9")[0], 400)
+
+    def test_classify_renda_invalida(self):
+        for v in ("abc", -1, True):
+            s, _ = self.post("/api/mapa/classify", {"income_cents": v, "region": "nne", "cotista": False, "cell": "D4"})
+            self.assertEqual(s, 400, v)
+
+    def test_classify_ok(self):
+        s, d = self.post("/api/mapa/classify", {"income_cents": 300000, "region": "nne", "cotista": False, "cell": "D4"})
+        self.assertEqual(s, 200)
+        self.assertIn("bracket", d)
+
+    def test_save_invalido_retorna_422_com_issues(self):
+        rs = self.get("/api/mapa/ruleset")[1]["payload"]
+        rs["urban_matrix"]["limits_cents"]["A1"] = -1
+        s, d = self.post("/api/mapa/ruleset/save", {"payload": rs, "note": "x"})
+        self.assertEqual(s, 422)
+        self.assertTrue(d["issues"])
+
+    def test_versao_inexistente_404(self):
+        self.assertEqual(self.get("/api/mapa/ruleset?version=999")[0], 404)
+
+    def test_brand_traversal(self):
+        for name in ("..%2Fatlas.sqlite", "x.exe", "../atlas.sqlite"):
+            self.assertEqual(self.call("GET", f"/api/mapa/brand?name={name}")[0], 400, name)
+        self.assertEqual(self.call("GET", "/api/mapa/brand?name=caixa-logo.svg")[0], 404)
+        self.brand.mkdir()
+        (self.brand / "caixa-logo.svg").write_bytes(b"<svg/>")
+        s, ctype, data = self.call("GET", "/api/mapa/brand?name=caixa-logo.svg")
+        self.assertEqual((s, ctype, data), (200, "image/svg+xml", b"<svg/>"))
+
+    def test_brand_status_vazio_e_com_arquivos(self):
+        self.assertEqual(self.get("/api/mapa/brand-status")[1],
+                         {"caixa_logo": None, "partner_logo": None, "fonts": []})
+        self.brand.mkdir()
+        (self.brand / "parceiro-logo.png").write_bytes(b"x")
+        (self.brand / "fonte-a.woff2").write_bytes(b"x")
+        (self.brand / "lixo.exe").write_bytes(b"x")
+        self.assertEqual(self.get("/api/mapa/brand-status")[1],
+                         {"caixa_logo": None, "partner_logo": "parceiro-logo.png", "fonts": ["fonte-a.woff2"]})
+
+    def test_open_folder_mockado(self):
+        with mock.patch("os.startfile", create=True) as sf:
+            s, _ = self.post("/api/mapa/brand/open-folder", {})
+        self.assertEqual(s, 200)
+        sf.assert_called_once_with(str(self.brand))
+
+    def test_municipios_crud(self):
+        m = {"name": "Teste", "uf": "SP", "region": "demais", "hierarchy": "D", "population_band": "4"}
+        s, d = self.post("/api/mapa/municipalities/save", m)
+        self.assertEqual(s, 200)
+        self.assertEqual(len(self.get("/api/mapa/municipalities")[1]["municipalities"]), 1)
+        s, d2 = self.get(f"/api/mapa/snapshot?municipality_id={d['id']}")
+        self.assertEqual((s, d2["region"], d2["cell"]), (200, "demais", "D4"))
+        self.assertEqual(self.post("/api/mapa/municipalities/save", {**m, "id": 999})[0], 404)
+        self.assertEqual(self.post("/api/mapa/municipalities/delete", {"id": d["id"]})[0], 200)
+        self.assertEqual(self.post("/api/mapa/municipalities/delete", {"id": d["id"]})[0], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
