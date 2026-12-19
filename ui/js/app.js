@@ -101,6 +101,7 @@ function initTabs() {
 
       if (target === "docs-view") loadCatalog();
       if (target === "audit-view") loadAudit();
+      if (target === "mapa-view") loadMapaModule();
       if (target === "matricula-view") document.getElementById("mat-input").focus();
     });
   });
@@ -112,6 +113,67 @@ function initTabs() {
       if (tab) tab.click();
     });
   });
+}
+
+// --- Mapa: módulo carregado sob demanda (fora do boot) ---
+let mapaModulePromise = null;
+let mapaSkeletonHtml = null;
+
+function injectMapaAsset(el) {
+  return new Promise((resolve, reject) => {
+    el.dataset.mapaAsset = "";
+    el.addEventListener("load", resolve);
+    el.addEventListener("error", () => {
+      el.remove();
+      reject(new Error("Falha ao carregar " + (el.src || el.href)));
+    });
+    document.head.appendChild(el);
+  });
+}
+
+function loadMapaModule() {
+  const root = document.getElementById("mapa-root");
+  if (!root) return Promise.resolve();
+  if (mapaModulePromise) return mapaModulePromise;
+  if (mapaSkeletonHtml === null) mapaSkeletonHtml = root.innerHTML;
+  root.innerHTML = mapaSkeletonHtml;
+  root.setAttribute("aria-busy", "true");
+
+  const assets = [];
+  if (!document.querySelector("link[data-mapa-asset]")) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "css/mapa.css";
+    assets.push(injectMapaAsset(link));
+  }
+  if (!window.AtlasMapa) {
+    const script = document.createElement("script");
+    script.src = "js/mapa.js";
+    assets.push(injectMapaAsset(script));
+  }
+
+  mapaModulePromise = Promise.all(assets)
+    .then(() => window.AtlasMapa.mount(root, { apiFetch, toast, confirmDialog, atlasToken }))
+    .then(() => root.removeAttribute("aria-busy"))
+    .catch(err => {
+      console.error("[Atlas] Mapa não carregou:", err);
+      mapaModulePromise = null;
+      root.removeAttribute("aria-busy");
+      const box = document.createElement("div");
+      box.className = "mapa-load-error";
+      box.setAttribute("role", "alert");
+      const msg = document.createElement("span");
+      msg.textContent = "Não foi possível carregar o Mapa.";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "btn btn-secondary btn-sm";
+      retry.textContent = "Tentar novamente";
+      retry.addEventListener("click", loadMapaModule);
+      box.append(msg, retry);
+      root.replaceChildren(box);
+      retry.focus();
+    });
+  return mapaModulePromise;
 }
 
 // --- Tema (dark-first, persistido) ---

@@ -12,6 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_JS = ROOT / "ui" / "js" / "app.js"
+MAPA_JS = ROOT / "ui" / "js" / "mapa.js"
+INDEX_HTML = ROOT / "ui" / "index.html"
 
 
 def skip_regex(src: str, i: int, n: int) -> int:
@@ -155,6 +157,19 @@ class UiSyntaxTests(unittest.TestCase):
         for _, fn in inits:
             self.assertRegex(src, rf"function {fn}\(",
                              f"init '{fn}' listado no boot mas sem definição")
+
+    def test_mapa_js_balanceado(self):
+        src = MAPA_JS.read_text(encoding="utf-8")
+        self.assertIn("AtlasMapa", src)
+        error = check_delimiters(src)
+        self.assertIsNone(error, f"mapa.js com erro de sintaxe: {error}")
+
+    def test_mapa_nao_carrega_no_boot(self):
+        html = INDEX_HTML.read_text(encoding="utf-8")
+        self.assertNotIn("mapa.js", html)
+        self.assertNotIn("mapa.css", html)
+        self.assertIn('id="mapa-root"', html)
+        self.assertIn("function loadMapaModule(", APP_JS.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

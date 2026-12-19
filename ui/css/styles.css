@@ -348,6 +348,21 @@ body {
 .home-card-copy strong { font-size: 14px; font-weight: 600; }
 .home-card-copy > span:not(.home-card-link) { color: var(--text-secondary); font-size: 12px; line-height: 18px; }
 .home-card-link { margin-top: auto; color: var(--brand); font-size: 12px; font-weight: 600; }
+.home-card-primary { grid-column: 1 / -1; min-height: 120px; }
+
+/* Mapa: só o esqueleto e o erro de carga vivem aqui; o resto vem de css/mapa.css sob demanda */
+.mapa-root { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.mapa-skeleton { display: flex; flex-direction: column; gap: var(--space-4); }
+.mapa-skeleton span { display: block; height: 12px; border-radius: var(--radius-xs); background: var(--surface-3); }
+.mapa-skeleton-tabs { display: flex; gap: var(--space-2); }
+.mapa-skeleton-tabs span { width: 88px; height: 30px; border-radius: var(--radius-md); }
+.mapa-skeleton-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-4); }
+.mapa-skeleton-block {
+  display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5);
+  background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+}
+.mapa-skeleton-block span:nth-child(even) { width: 62%; }
+.mapa-load-error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); background: var(--surface-1); border: 1px solid var(--border-subtle); border-left: 2px solid var(--danger); border-radius: var(--radius-md); font-size: 13px; }
 .home-privacy-note {
   display: flex;
   align-items: center;
@@ -1010,6 +1025,7 @@ body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
   .home-page { gap: var(--space-6); padding-top: var(--space-2); }
   .home-grid { grid-template-columns: minmax(0, 1fr); }
   .home-card { min-height: 120px; }
+  .mapa-skeleton-split { grid-template-columns: minmax(0, 1fr); }
   .matricula-page { padding-top: var(--space-2); }
   .matricula-hero { align-items: flex-start; flex-direction: column; }
   .matricula-hero h1 { font-size: 24px; line-height: 30px; }
