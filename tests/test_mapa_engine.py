@@ -107,6 +107,19 @@ class EngineDiffTests(unittest.TestCase):
         new = copy.deepcopy(self.rs); new["brackets"][0]["rates"]["nne"]["normal_bps"] = 410
         new["brackets"][0]["meta"]["status"] = "confirmed"
         self.assertEqual(engine.mark_user_changes(self.rs, new)["brackets"][0]["meta"]["status"], "confirmed")
+    def test_item_novo_marcado_user(self):
+        new = copy.deepcopy(self.rs); b = copy.deepcopy(new["brackets"][0]); b["id"] = "f1-x"
+        b["meta"]["status"] = "confirmed"; new["brackets"].append(b)
+        self.assertEqual(engine.mark_user_changes(self.rs, new)["brackets"][-1]["meta"]["status"], "user")
+    def test_celula_editada_vira_user(self):
+        new = copy.deepcopy(self.rs); new["urban_matrix"]["limits_cents"]["A1"] += 100
+        out = engine.mark_user_changes(self.rs, new); b = out["brackets"][0]
+        self.assertEqual(engine.property_limit(out, b, "A1")["status"], "user")
+        self.assertEqual(engine.property_limit(out, b, "B1")["status"], "confirmed")
+    def test_snapshot_label_sem_depender_da_faixa_0(self):
+        self.rs["brackets"][0]["property_limit"] = {"kind": "fixed", "cents": 1,
+            "meta": {"status": "confirmed"}}
+        self.assertIn("Centros Sub-Regionais", engine.resolve_snapshot(self.rs, "nne", "D4")["cell_label"])
     def test_diff(self):
         new = copy.deepcopy(self.rs); new["brackets"][0]["rates"]["nne"]["normal_bps"] = 410
         self.assertEqual(engine.diff(self.rs, new),

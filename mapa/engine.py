@@ -37,6 +37,13 @@ def rate_for(rs: dict, bracket: dict, region: str, cotista: bool) -> dict:
             "status": status, "effective_status": meta["effective_status"]}
 
 
+def cell_label(rs: dict, cell: str) -> str:
+    m = rs["urban_matrix"]
+    h = next(x["name"] for x in m["hierarchies"] if x["id"] == cell[0])
+    p = next(x["name"] for x in m["population_bands"] if x["id"] == cell[1:])
+    return f"{cell} · {h} · {p}"
+
+
 def property_limit(rs: dict, bracket: dict, cell: str) -> dict:
     pl = bracket["property_limit"]
     if pl["kind"] == "fixed":
@@ -45,9 +52,7 @@ def property_limit(rs: dict, bracket: dict, cell: str) -> dict:
     m = rs["urban_matrix"]
     if cell not in m["limits_cents"]:
         raise ValueError(f"Célula inválida: {cell}")
-    h = next(x["name"] for x in m["hierarchies"] if x["id"] == cell[0])
-    p = next(x["name"] for x in m["population_bands"] if x["id"] == cell[1:])
-    return {"cents": m["limits_cents"][cell], "cell": cell, "label": f"{cell} · {h} · {p}",
+    return {"cents": m["limits_cents"][cell], "cell": cell, "label": cell_label(rs, cell),
             "status": m["cell_status"][cell] if m["limits_cents"][cell] is not None else "pending"}
 
 
@@ -140,7 +145,7 @@ def resolve_snapshot(rs: dict, region: str, cell: str, municipality: dict | None
         isencao = {"cents": cents, "source": municipality.get("source", ""), "message": ""}
     m = rs["urban_matrix"]
     return {"label": rs["label"], "seed_version": rs["seed_version"], "updated_at": None,
-            "region": region, "cell": cell, "cell_label": property_limit(rs, rs["brackets"][0], cell)["label"],
+            "region": region, "cell": cell, "cell_label": cell_label(rs, cell),
             "rows": rows, "matrix": m, "programs": rs["programs"], "subsidy": rs["subsidy"],
             "tax_exemption": isencao, "notes": rs["notes"], "issues": validate(rs)}
 
@@ -173,7 +178,10 @@ def mark_user_changes(old: dict, new: dict) -> dict:
     out = copy.deepcopy(new)
 
     def walk(o, n):
-        if isinstance(n, dict) and isinstance(n.get("meta"), dict) and isinstance(o, dict) \
+        if o is None and isinstance(n, dict) and isinstance(n.get("meta"), dict):
+            if n["meta"].get("status") != "pending":
+                n["meta"]["status"] = "user"
+        elif isinstance(n, dict) and isinstance(n.get("meta"), dict) and isinstance(o, dict) \
                 and isinstance(o.get("meta"), dict):
             if _own(o) != _own(n) and o["meta"].get("status") == n["meta"].get("status"):
                 n["meta"]["status"] = "user"
@@ -182,6 +190,11 @@ def mark_user_changes(old: dict, new: dict) -> dict:
                 walk(co, cn)
 
     walk(old, out)
+    m, om = out["urban_matrix"], old["urban_matrix"]
+    for c, v in m["limits_cents"].items():
+        if (c not in om["limits_cents"] or om["limits_cents"][c] != v) \
+                and m["cell_status"].get(c) == om["cell_status"].get(c):
+            m["cell_status"][c] = "user"
     return out
 
 
