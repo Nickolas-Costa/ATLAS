@@ -46,15 +46,13 @@
     return html;
   }
 
-  // "3.200,01" → 320001; aceita "R$", espaços e "3200.01". Inválido → null.
+  // "3.200,01" → 320001. Ponto só como milhar em grupos de 3 ("1.000.000"),
+  // ou um único ponto com exatamente 2 decimais ("12.34"). Inválido → null.
   function parseMoneyInput(text) {
-    let s = String(text === null || text === undefined ? "" : text).replace(/R\$|\s/g, "");
-    if (!s) return null;
-    if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-    else if (!/^\d+\.\d{1,2}$/.test(s)) s = s.replace(/\./g, "");
-    const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);
+    const s = String(text === null || text === undefined ? "" : text).replace(/R\$|\s/g, "");
+    const m = /^(\d+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/.exec(s) || /^(\d+)\.(\d{2})$/.exec(s);
     if (!m) return null;
-    const cents = Number(m[1]) * 100 + Number((m[2] || "").padEnd(2, "0"));
+    const cents = Number(m[1].replace(/\./g, "")) * 100 + Number((m[2] || "").padEnd(2, "0"));
     return Number.isSafeInteger(cents) ? cents : null;
   }
 
@@ -143,6 +141,8 @@
       ruleset: null,
       snapshot: null,
       result: null,
+      resultCents: null,
+      classifyError: null,
       municipalities: [],
       region: "nne",
       cell: "D4",
@@ -196,13 +196,13 @@
           const cents = matrix.limits_cents[id];
           return (
             "<td" + (active ? ' class="mapa-cell-active" aria-current="true"' : "") + ">" +
-            '<span class="mapa-cell-id">' + id + "</span> " +
+            '<span class="mapa-cell-id">' + esc(id) + "</span> " +
             '<span class="mapa-num">' + (cents === null || cents === undefined ? "Não definido" : formatMoney(cents)) + "</span>" +
-            (status && status !== "confirmed" ? " " + statusBadge(status) : "") +
+            (status === "pending" || status === "user" ? " " + statusBadge(status) : "") +
             (active ? ' <span class="mapa-tag">Selecionada</span>' : "") + "</td>"
           );
         }).join("");
-        return '<tr><th scope="row">' + h.id + " · " + esc(h.name) + "</th>" + cells + "</tr>";
+        return '<tr><th scope="row">' + esc(h.id) + " · " + esc(h.name) + "</th>" + cells + "</tr>";
       }).join("");
       $("[data-mapa-matrix]").innerHTML =
         '<table class="data-table mapa-matrix-table"><caption class="mapa-caption">Células sem marcação: Confirmada. Fonte: ' +
@@ -241,11 +241,22 @@
         box.innerHTML = '<p class="mapa-empty">Informe a renda para ver a faixa, a taxa e o limite do imóvel.</p>';
         return;
       }
-      if (parseMoneyInput(state.incomeText) === null) {
+      const typed = parseMoneyInput(state.incomeText);
+      if (typed === null) {
         box.innerHTML = '<p class="mapa-empty">Renda inválida. Use o formato 3.200,01.</p>';
         return;
       }
-      if (!r) return; // classificação ainda em andamento
+      if (state.classifyError) {
+        box.innerHTML = '<p class="mapa-sub">Renda considerada: ' + formatMoney(typed) + "</p>" +
+          '<p class="mapa-warning" role="alert">Não foi possível classificar: ' + esc(state.classifyError) + "</p>";
+        return;
+      }
+      if (!r) {
+        box.innerHTML = '<p class="mapa-sub">Renda considerada: ' + formatMoney(typed) + '</p><p class="mapa-empty">Classificando…</p>';
+        return;
+      }
+      // Mostra a renda que gerou ESTE resultado (pode diferir da digitada enquanto a nova consulta corre).
+      const considered = '<p class="mapa-sub">Renda considerada: ' + formatMoney(state.resultCents) + "</p>";
       const tax = state.snapshot.tax_exemption || {};
       const taxFact = fact("Isenção de impostos",
         tax.cents === null || tax.cents === undefined ? esc(tax.message || "Não configurada") : formatMoney(tax.cents),
@@ -255,7 +266,7 @@
         box.innerHTML =
           '<p class="mapa-headline">' + (r.above_mcmv
             ? "Renda acima do limite do Minha Casa, Minha Vida (" + formatMoney(top) + ")."
-            : "Nenhuma faixa configurada para esta renda.") + "</p>" +
+            : "Nenhuma faixa configurada para esta renda.") + "</p>" + considered +
           '<dl class="mapa-facts">' + taxFact + "</dl>" + alternativesHtml(r.alternatives);
         return;
       }
@@ -268,7 +279,7 @@
       if (usingCotista) rateDetail += " · redução de cotista aplicada";
       box.innerHTML =
         '<p class="mapa-headline">' + esc(b.group) + " · " + esc(b.sub) + " " + statusBadge(b.meta) + "</p>" +
-        '<p class="mapa-sub">Renda de ' + incomeRange(b) + "</p>" +
+        considered + '<p class="mapa-sub">Faixa de ' + incomeRange(b) + "</p>" +
         '<dl class="mapa-facts">' +
           fact("Taxa aplicada", '<span class="mapa-value">' + formatRate(rate.applied_bps) + "</span> " + statusBadge(rate), rateDetail) +
           fact("Limite do imóvel", '<span class="mapa-value">' + formatMoney(limit.cents) + "</span> " + statusBadge(limit.status), esc(limit.label)) +
@@ -308,6 +319,7 @@
         : "Valor bruto somado de todos os participantes.";
       if (cents === null) {
         state.result = null;
+        state.classifyError = null;
         renderTable();
         renderResult();
         return;
@@ -320,11 +332,17 @@
         });
         if (seq !== state.classifySeq) return;
         state.result = result;
-        renderTable();
-        renderResult();
+        state.resultCents = cents;
+        state.classifyError = null;
       } catch (err) {
-        if (seq === state.classifySeq) deps.toast("Mapa: " + err.message, "toast-error");
+        if (seq !== state.classifySeq) return;
+        // Nunca deixar um resultado antigo ao lado do erro.
+        state.result = null;
+        state.classifyError = err.message;
+        deps.toast("Mapa: " + err.message, "toast-error");
       }
+      renderTable();
+      renderResult();
     }
 
     function onLocationChange() {

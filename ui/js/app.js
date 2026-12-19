@@ -171,7 +171,7 @@ function loadMapaModule() {
       retry.addEventListener("click", loadMapaModule);
       box.append(msg, retry);
       root.replaceChildren(box);
-      retry.focus();
+      if (document.getElementById("mapa-view").classList.contains("active")) retry.focus();
     });
   return mapaModulePromise;
 }
