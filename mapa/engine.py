@@ -63,6 +63,8 @@ def _item(level: str, path: str, message: str) -> dict:
 def validate(rs: dict) -> list[dict]:
     out = []
     ids = set()
+    if not rs["brackets"]:
+        out.append(_item("error", "brackets", "Nenhuma faixa de renda definida"))
     for b in rs["brackets"]:
         bid = b["id"]
         p = f"brackets[{bid}]"

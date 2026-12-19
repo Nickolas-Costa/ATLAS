@@ -79,8 +79,35 @@ class MapaApiTests(unittest.TestCase):
         self.assertEqual(s, 422)
         self.assertTrue(d["issues"])
 
+    def _save(self, mutate):
+        rs = self.get("/api/mapa/ruleset")[1]["payload"]
+        mutate(rs)
+        return self.post("/api/mapa/ruleset/save", {"payload": rs, "note": "x"})
+
+    def test_save_estrutura_quebrada_422_e_versao_ativa_intacta(self):
+        antes = self.get("/api/mapa/ruleset")[1]["version"]
+        casos = {
+            "brackets vazio": lambda rs: rs.update(brackets=[]),
+            "faixa sem meta": lambda rs: rs["brackets"][0].pop("meta"),
+            "faixa sem rates": lambda rs: rs["brackets"][0].pop("rates"),
+            "sem urban_matrix": lambda rs: rs.pop("urban_matrix"),
+            "faixa sem property_limit": lambda rs: rs["brackets"][0].pop("property_limit"),
+        }
+        for nome, mutate in casos.items():
+            s, d = self._save(mutate)
+            self.assertEqual(s, 422, nome)
+            self.assertTrue(d["issues"], nome)
+        self.assertEqual(self.get("/api/mapa/ruleset")[1]["version"], antes)
+        self.assertEqual(self.get("/api/mapa/snapshot")[0], 200)
+
+    def test_validate_estrutura_quebrada_422(self):
+        rs = self.get("/api/mapa/ruleset")[1]["payload"]
+        rs.pop("urban_matrix")
+        self.assertEqual(self.post("/api/mapa/ruleset/validate", {"payload": rs})[0], 422)
+
     def test_versao_inexistente_404(self):
         self.assertEqual(self.get("/api/mapa/ruleset?version=999")[0], 404)
+        self.assertEqual(self.post("/api/mapa/ruleset/restore-version", {"version": 999})[0], 404)
 
     def test_brand_traversal(self):
         for name in ("..%2Fatlas.sqlite", "x.exe", "../atlas.sqlite"):

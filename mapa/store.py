@@ -105,13 +105,30 @@ class MapaStore:
         errors = [i for i in engine.validate(payload) if i["level"] == "error"]
         if errors:
             raise MapaValidationError(errors)
+        # Dry run: regras que passam em validate mas quebrariam snapshot/classify.
+        m = payload["urban_matrix"]
+        region, cell = payload["regions"][0]["id"], m["default_cell"]
+        engine.resolve_snapshot(payload, region, cell)
+        engine.classify(payload, 0, region, True, cell)
+
+    @staticmethod
+    def _structural(fn, *args):
+        """Executa fn convertendo payload malformado em MapaValidationError (422)."""
+        try:
+            return fn(*args)
+        except (KeyError, TypeError, AttributeError, ValueError, IndexError) as exc:
+            if isinstance(exc, MapaValidationError):
+                raise
+            key = exc.args[0] if isinstance(exc, KeyError) and exc.args else str(exc)
+            raise MapaValidationError(
+                [{"level": "error", "path": str(key), "message": f"Estrutura inválida: {key}"}]) from exc
 
     def _commit(self, payload: dict, note: str) -> dict:
-        self._check(payload)
+        self._structural(self._check, payload)
         return self._insert_version(payload, note)
 
     def save(self, payload: dict, note: str) -> dict:
-        marked = engine.mark_user_changes(self.active()["payload"], payload)
+        marked = self._structural(engine.mark_user_changes, self.active()["payload"], payload)
         return self._commit(marked, note)
 
     def restore_default(self, note: str = "Restaurado do padrão") -> dict:

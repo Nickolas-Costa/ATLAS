@@ -15,6 +15,17 @@ _MIME = {"svg": "image/svg+xml", "png": "image/png", "woff2": "font/woff2",
          "ttf": "font/ttf", "otf": "font/otf"}
 
 
+class NotFound(Exception):
+    """Item inexistente (404); KeyError de payload malformado não passa por aqui."""
+
+
+def _found(fn, *args):
+    try:
+        return fn(*args)
+    except KeyError:
+        raise NotFound from None
+
+
 def get_store(server) -> MapaStore:
     store = getattr(server, "_mapa_store", None)
     if store is None:
@@ -80,7 +91,7 @@ def _snapshot(store, params):
     if mid:
         mun = next((m for m in store.list_municipalities() if m["id"] == _int(mid, "municipality_id")), None)
         if mun is None:
-            raise KeyError(mid)
+            raise NotFound
     region = _param(params, "region") or (mun["region"] if mun else "nne")
     cell = _param(params, "cell") or (mun["hierarchy"] + mun["population_band"] if mun
                                       else rs["urban_matrix"]["default_cell"])
@@ -94,7 +105,7 @@ def handle_get(handler, path, params):
         _get(handler, path[len("/api/mapa/"):], params)
     except MapaValidationError as exc:
         handler._json({"error": "Regras inválidas", "issues": exc.issues}, 422)
-    except KeyError:
+    except NotFound:
         handler._json({"error": "Item não encontrado"}, 404)
 
 
@@ -104,7 +115,7 @@ def _get(handler, route, params):
         handler._json(_snapshot(store, params))
     elif route == "ruleset":
         v = _param(params, "version")
-        handler._json(store.get_version(_int(v, "version")) if v else store.active())
+        handler._json(_found(store.get_version, _int(v, "version")) if v else store.active())
     elif route == "history":
         handler._json({"history": store.history()})
     elif route == "seed-update":
@@ -131,26 +142,26 @@ def handle_post(handler, path, payload):
         _post(handler, path[len("/api/mapa/"):], payload)
     except MapaValidationError as exc:
         handler._json({"error": "Regras inválidas", "issues": exc.issues}, 422)
-    except KeyError:
+    except NotFound:
         handler._json({"error": "Item não encontrado"}, 404)
 
 
 def _delete(handler, fn, payload):
     if not fn(_int(payload.get("id"), "id")):
-        raise KeyError(payload.get("id"))
+        raise NotFound
     handler._json({"status": "deleted"})
 
 
 def _post(handler, route, payload):
     store = get_store(handler.server)
     if route == "ruleset/validate":
-        handler._json({"issues": engine.validate(payload.get("payload"))})
+        handler._json({"issues": MapaStore._structural(engine.validate, payload.get("payload"))})
     elif route == "ruleset/save":
         handler._json(store.save(payload.get("payload"), str(payload.get("note") or "")[:200]))
     elif route == "ruleset/restore-default":
         handler._json(store.restore_default())
     elif route == "ruleset/restore-version":
-        handler._json(store.restore_version(_int(payload.get("version"), "version")))
+        handler._json(_found(store.restore_version, _int(payload.get("version"), "version")))
     elif route == "classify":
         rs = store.active()["payload"]
         income = payload.get("income_cents")
@@ -161,11 +172,11 @@ def _post(handler, route, payload):
         handler._json(engine.classify(rs, income, _check_region(rs, payload.get("region")),
                                       payload["cotista"], _check_cell(rs, payload.get("cell"))))
     elif route == "municipalities/save":
-        handler._json(store.upsert_municipality(payload))
+        handler._json(_found(store.upsert_municipality, payload))
     elif route == "municipalities/delete":
         _delete(handler, store.delete_municipality, payload)
     elif route == "materials/save":
-        handler._json(store.save_material(payload))
+        handler._json(_found(store.save_material, payload))
     elif route == "materials/delete":
         _delete(handler, store.delete_material, payload)
     elif route == "brand/open-folder":
