@@ -171,8 +171,131 @@ td.mapa-actions { display: table-cell; white-space: nowrap; text-align: right; }
 .mapa-history-table .mapa-row-active td { background: var(--surface-2); }
 .mapa-diff-table th[scope="row"] { color: var(--text-secondary); font-weight: 500; white-space: normal; }
 
+/* --- Materiais: editor + prévia --- */
+.mapa-materiais { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.mg-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.mg-form input[aria-invalid="true"] { border-color: var(--danger); }
+.mg-fieldset { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.mg-fieldset legend { font-size: 12px; color: var(--text-secondary); margin-bottom: var(--space-2); }
+.mg-fieldset > div { display: flex; flex-direction: column; gap: var(--space-2); }
+.mg-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.mg-preview { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.mg-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.mg-notice {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4); background: var(--surface-1); border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--warning); border-radius: var(--radius-md); font-size: 13px; color: var(--text-secondary);
+}
+.mg-notice strong { color: var(--text-primary); }
+.mg-notice code { font-size: 12px; }
+.mg-notice-actions { display: flex; gap: var(--space-2); flex-shrink: 0; }
+/* A folha fica no tamanho real (mm) e é escalada; o palco reserva a altura escalada. */
+.mg-stage { position: relative; overflow: hidden; border-radius: var(--radius-md); }
+.mg-stage .mapa-sheet { transform-origin: 0 0; box-shadow: 0 2px 14px rgba(0, 0, 0, .28); }
+.mapa-print-host { display: none; }
+
+/* --- Folha do Guia (A4 paisagem, unidades físicas) --- */
+.mapa-sheet {
+  --gs-blue: #0033FF; --gs-navy: #001364; --gs-blue-2: #001FBB; --gs-blue-3: #0080FF;
+  --gs-sky: #A9D7FF; --gs-ice: #E0F1FF; --gs-orange: #FF8A16; --gs-orange-2: #FFA743;
+  --gs-display: "Caixa Display", "Segoe UI", Arial, sans-serif;
+  --gs-text: "Caixa Text", "Segoe UI", Arial, sans-serif;
+  position: relative; box-sizing: border-box; width: 297mm; height: 210mm; overflow: hidden;
+  display: flex; flex-direction: column; background: #fff; color: var(--gs-navy);
+  font-family: var(--gs-text); font-size: 8pt; line-height: 1.3; text-align: left;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.mapa-sheet *, .mapa-sheet *::before { box-sizing: border-box; margin: 0; padding: 0; }
+.mapa-sheet .gs-mark { color: var(--gs-orange); font-weight: 700; font-size: .8em; margin-left: .3mm; vertical-align: super; line-height: 0; }
+.mapa-sheet .gs-tbc { font-style: italic; font-weight: 500; color: var(--gs-blue-2); font-size: 7pt; }
+.mapa-sheet .gs-wait { display: block; font-size: 5.8pt; font-weight: 500; letter-spacing: .02em; color: var(--gs-blue-2); text-transform: uppercase; margin-top: .4mm; }
+.mapa-sheet .gs-stem { display: inline-block; width: 2.4mm; height: 3mm; margin-right: 1.6mm; background: var(--gs-orange); clip-path: polygon(45% 0, 100% 0, 55% 100%, 0 100%); vertical-align: -.3mm; }
+
+/* Cabeçalho: logo positivo sobre branco, alinhado à esquerda, com respiro */
+.gs-head { position: relative; flex: none; display: flex; align-items: center; gap: 7mm; height: 31mm; padding: 10.5mm 64mm 2mm 10.5mm; }
+.gs-logo-box { flex: none; padding: 1.5mm 6mm 1.5mm 0; border-right: .3mm solid var(--gs-sky); }
+.gs-logo { display: block; height: 11mm; width: auto; max-width: 60mm; }
+.gs-titles { min-width: 0; flex: 1; }
+.gs-titles h1 {
+  font-family: var(--gs-display); font-size: 20pt; line-height: 1.05; font-weight: 700; color: var(--gs-blue); letter-spacing: -.01em;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.gs-titles p { margin-top: 1.6mm; font-size: 10pt; font-weight: 600; color: var(--gs-navy); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-partner { flex: none; }
+.gs-partner-logo { display: block; height: 11mm; width: auto; max-width: 42mm; object-fit: contain; }
+.gs-corner { position: absolute; top: 0; right: 0; width: 62mm; height: 30mm; }
+
+/* Corpo: tabela principal + coluna lateral */
+.gs-body { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 70mm; gap: 6mm; padding: 1mm 10.5mm 4mm; align-items: start; }
+.gs-body-single { grid-template-columns: minmax(0, 1fr); }
+.gs-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.gs-c-group { width: 25mm; } .gs-c-income { width: auto; } .gs-c-limit { width: 36mm; } .gs-c-rate { width: 27mm; }
+.gs-table thead th {
+  background: var(--gs-blue); color: #fff; font-family: var(--gs-display); font-weight: 700; font-size: 7.6pt;
+  letter-spacing: .03em; text-transform: uppercase; text-align: center; vertical-align: middle; padding: 1.1mm 2mm; line-height: 1.1;
+}
+.gs-table thead th small { display: block; font-family: var(--gs-text); font-size: 6.2pt; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--gs-ice); margin-top: .3mm; }
+.gs-table thead th.gs-h-left { text-align: left; }
+.gs-table thead th.gs-h-region { background: var(--gs-navy); border-bottom: .3mm solid var(--gs-blue-3); }
+.gs-table thead th.gs-h-sub { background: var(--gs-blue-2); font-size: 7pt; }
+.gs-table thead th.gs-h-reduced { background: var(--gs-orange); color: var(--gs-navy); }
+.gs-table thead th.gs-h-reduced small { color: var(--gs-navy); }
+.gs-table tbody td, .gs-table tbody th { padding: 1.1mm 2mm; border-bottom: .2mm solid var(--gs-ice); vertical-align: middle; }
+.gs-table tbody tr.gs-group-start > * { border-top: .45mm solid var(--gs-sky); }
+.gs-table .gs-group {
+  text-align: left; font-family: var(--gs-display); font-size: 10pt; font-weight: 700; color: var(--gs-blue);
+  background: var(--gs-ice); border-left: 1.2mm solid var(--gs-blue);
+}
+.gs-table .gs-program .gs-group { border-left-color: var(--gs-orange); }
+.gs-table .gs-income { font-size: 8.2pt; color: var(--gs-navy); }
+.gs-table .gs-limit { text-align: center; border-left: .2mm solid var(--gs-ice); border-right: .2mm solid var(--gs-ice); }
+.gs-limit-value { display: block; font-family: var(--gs-display); font-size: 9.5pt; font-weight: 700; color: var(--gs-navy); }
+.gs-limit-label { display: block; margin-top: .8mm; font-size: 6.2pt; line-height: 1.25; color: var(--gs-blue-2); }
+.gs-table .gs-rate { text-align: center; font-family: var(--gs-display); font-size: 10.5pt; font-weight: 700; color: var(--gs-navy); }
+.gs-table .gs-rate-reduced { color: var(--gs-blue); background: #FFF7EE; border-left: .4mm solid var(--gs-orange-2); }
+.gs-table .gs-none { color: var(--gs-sky); font-weight: 400; }
+
+.gs-side { display: flex; flex-direction: column; gap: 4mm; }
+.gs-card { background: var(--gs-ice); border-top: 1.2mm solid var(--gs-blue); padding: 3mm 3.5mm 3.2mm; }
+.gs-card h2 { font-family: var(--gs-display); font-size: 10pt; font-weight: 700; color: var(--gs-blue); line-height: 1.15; margin-bottom: 1.8mm; }
+.gs-card h3 { font-size: 8.2pt; font-weight: 700; color: var(--gs-navy); margin: 2mm 0 .8mm; }
+.gs-card h3 small { font-size: 6.6pt; font-weight: 500; color: var(--gs-blue-2); }
+.gs-card ul { list-style: none; display: flex; flex-direction: column; gap: .7mm; }
+.gs-card li { position: relative; padding-left: 3mm; font-size: 7.4pt; line-height: 1.3; }
+.gs-card li::before { content: ""; position: absolute; left: .2mm; top: 1.3mm; width: 1.3mm; height: 1.3mm; background: var(--gs-blue); }
+.gs-card .gs-or { font-size: 6.8pt; font-weight: 600; color: var(--gs-blue-2); margin: 1mm 0 .7mm 3mm; }
+.gs-card .gs-figures { font-size: 7.6pt; margin-bottom: 1.4mm; }
+.gs-card .gs-figures strong { font-family: var(--gs-display); font-size: 10.5pt; color: var(--gs-navy); }
+
+/* Base azul: faixa inferior + rodapé (texto dentro da margem de 10,5 mm) */
+.gs-base { position: relative; flex: none; background: var(--gs-blue); color: #fff; padding: 4mm 10.5mm 10.5mm; }
+.gs-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6mm; padding-bottom: 3mm; margin-bottom: 2.6mm; border-bottom: .25mm solid rgba(255, 255, 255, .28); }
+.gs-strip-item h3 { font-family: var(--gs-display); font-size: 9pt; font-weight: 700; color: #fff; margin-bottom: 1mm; }
+.gs-strip-item p { font-size: 7.2pt; line-height: 1.35; color: var(--gs-ice); }
+.gs-base .gs-tbc { color: #fff; }
+.gs-base .gs-mark { color: var(--gs-orange-2); }
+.gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) 78mm; gap: 8mm; padding-right: 26mm; align-items: end; }
+.gs-foot-info p { font-size: 6.6pt; line-height: 1.35; color: var(--gs-sky); }
+.gs-foot-info strong { color: #fff; font-weight: 600; }
+.gs-legend { display: flex; flex-wrap: wrap; gap: 0 4mm; }
+.gs-disclaimer { font-size: 7pt; line-height: 1.35; font-weight: 600; color: #fff; }
+.gs-base-stems { position: absolute; right: 0; bottom: 0; width: 34mm; height: 22mm; }
+
+/* --- Impressão: só a folha, uma página A4 paisagem --- */
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  html.mapa-printing, html.mapa-printing body {
+    width: 297mm; height: 210mm; margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: #fff !important;
+  }
+  html.mapa-printing body > :not(.mapa-print-host) { display: none !important; }
+  html.mapa-printing .mapa-print-host { display: block; width: 297mm; height: 210mm; overflow: hidden; }
+  .mapa-print-host .mapa-sheet { transform: none !important; box-shadow: none; break-inside: avoid; break-after: avoid; }
+  .mapa-sheet .gs-block, .mapa-sheet .gs-table tr { break-inside: avoid; }
+}
+
 @media (max-width: 960px) {
   .mapa-consulta { grid-template-columns: minmax(0, 1fr); }
+  .mapa-materiais { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .mapa-facts { grid-template-columns: minmax(0, 1fr); }

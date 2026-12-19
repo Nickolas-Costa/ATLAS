@@ -88,7 +88,7 @@
       ' aria-controls="mapa-panel-' + id + '" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '">' + label + "</button>"
     ).join("");
     const bodies = {
-      materiais: '<div class="empty-state mapa-placeholder"><h4>Materiais</h4><p>Disponível em breve nesta versão.</p></div>',
+      materiais: '<div data-mapa-materiais><p class="mapa-empty">Carregando materiais…</p></div>',
       regras: '<div data-mapa-regras><p class="mapa-empty">Carregando regras…</p></div>',
       historico: '<div data-mapa-historico><p class="mapa-empty">Carregando histórico…</p></div>',
     };
@@ -377,8 +377,34 @@
       onRulesChanged: onLocationChange,
     });
 
+    // Materiais: mapa-guia.js carregado na primeira abertura (promessa em cache).
+    let guiaPromise = null;
+    function ensureGuia() {
+      if (!guiaPromise) {
+        guiaPromise = new Promise((resolve, reject) => {
+          if (window.AtlasMapa.mountMateriais) return resolve();
+          const script = document.createElement("script");
+          script.src = "js/mapa-guia.js";
+          script.addEventListener("load", resolve);
+          script.addEventListener("error", () => { script.remove(); reject(new Error("Falha ao carregar " + script.src)); });
+          document.head.appendChild(script);
+        }).then(() => window.AtlasMapa.mountMateriais($("[data-mapa-materiais]"), deps, {
+          getMunicipalities: () => state.municipalities,
+          matrix: () => state.snapshot.matrix,
+        })).catch(err => {
+          guiaPromise = null;
+          const box = $("[data-mapa-materiais]");
+          box.innerHTML = '<div class="mapa-load-error" role="alert"><span>Não foi possível carregar os materiais: ' + esc(err.message) +
+            '</span><button type="button" class="btn btn-secondary btn-sm">Tentar novamente</button></div>';
+          box.querySelector("button").addEventListener("click", () => ensureGuia().then(m => m && m.onShow()));
+        });
+      }
+      return guiaPromise;
+    }
+
     function selectTab(id, focus) {
       if (id === "regras" || id === "historico") rules.ensureLoaded();
+      if (id === "materiais") ensureGuia().then(m => m && m.onShow());
       root.querySelectorAll("[data-mapa-tab]").forEach(tab => {
         const on = tab.dataset.mapaTab === id;
         tab.setAttribute("aria-selected", on ? "true" : "false");
@@ -1153,6 +1179,6 @@
 
   window.AtlasMapa = {
     mount: mapaMount,
-    _util: { formatMoney, formatRate, statusBadge, parseMoneyInput, esc },
+    _util: { formatMoney, formatRate, statusBadge, parseMoneyInput, esc, formatDate, requestJson, optionsHtml, REGIONS },
   };
 })();

@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP_JS = ROOT / "ui" / "js" / "app.js"
 MAPA_JS = ROOT / "ui" / "js" / "mapa.js"
+MAPA_GUIA_JS = ROOT / "ui" / "js" / "mapa-guia.js"
 INDEX_HTML = ROOT / "ui" / "index.html"
 
 
@@ -163,6 +164,15 @@ class UiSyntaxTests(unittest.TestCase):
         self.assertIn("AtlasMapa", src)
         error = check_delimiters(src)
         self.assertIsNone(error, f"mapa.js com erro de sintaxe: {error}")
+
+    def test_mapa_guia_js_balanceado(self):
+        src = MAPA_GUIA_JS.read_text(encoding="utf-8")
+        self.assertIn('TEMPLATES["guia-completo"]', src)
+        self.assertIn("Material informativo. Não substitui simulação, análise de crédito ou as condições oficiais da CAIXA.", src)
+        error = check_delimiters(src)
+        self.assertIsNone(error, f"mapa-guia.js com erro de sintaxe: {error}")
+        self.assertIn("js/mapa-guia.js", MAPA_JS.read_text(encoding="utf-8"))
+        self.assertNotIn("mapa-guia.js", INDEX_HTML.read_text(encoding="utf-8"))
 
     def test_mapa_nao_carrega_no_boot(self):
         html = INDEX_HTML.read_text(encoding="utf-8")
