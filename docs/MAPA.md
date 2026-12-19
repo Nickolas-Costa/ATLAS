@@ -36,7 +36,7 @@ exige migração. Referência: `seed_data/mapa/habitacional.json`.
 | `domain` | `"habitacional"`; um domínio novo é outro seed (§9) |
 | `label`, `effective_from` | rótulo; início de vigência (`null` = não definido) |
 | `regions[]` | `{id, name}`; hoje `nne` e `demais` (estrutura fixa na v1) |
-| `programs[]` | `mcmv` (`cotista_discount_bps`), `pro_cotista` (`rate_bps`, `property_limit_cents`, `requirements`), `sbpe` (`rate_bps`, `relationship`), cada um com `meta` |
+| `programs[]` | `mcmv` (`cotista_discount_bps`), `pro_cotista` (`rate_bps`, `property_limit_cents`, `requirements`), `sbpe` (`rate_bps`, `relationship`, `regimes`), cada um com `meta` |
 | `brackets[]` | faixas de renda do MCMV (abaixo) |
 | `urban_matrix` | matriz hierarquia urbana × porte (abaixo) |
 | `subsidy` | `income_limit_cents`, `single_person_limit_cents`, `guaranteed` (sempre `false`), `meta` |
@@ -62,6 +62,16 @@ status?} | null}`), `cotista_eligible`, `property_limit`
   `cell_status` (status por célula), `default_cell` (D4), `applies_to`
   (grupos que usam a matriz), `meta`. A célula é sempre escolhida pelo usuário
   (diretamente ou via município), nunca inferida da população.
+
+**`programs[sbpe].regimes`** (enquadramento SFH/SFI; cada regime tem `meta`
+próprio): `sfh` = `{property_limit_cents (teto, inclusivo), max_cet_bps,
+max_term_months, max_income_commitment_bps, max_ltv_bps, fgts_allowed,
+eligible_properties, fgts_rule}`; `sfi` = `{property_limit_cents: null,
+unlimited: true, fgts_allowed: false, eligible_properties, fgts_rule}`.
+**`unlimited: true` = "sem limite"** (regra informada); `property_limit_cents:
+null` sem `unlimited` = não configurado ("a confirmar"). Campos numéricos
+`null` = "a confirmar". Conjuntos antigos sem `regimes` continuam válidos (o
+SBPE sai sem enquadramento).
 
 **`meta`** (toda entidade folha): `{source, date, status, effective_status, notes}`.
 
@@ -101,11 +111,17 @@ Todas recebem o dict do conjunto de regras (`rs`).
   (`cents=None` e status `pending` se a célula não tem limite). Célula
   inexistente → `ValueError`.
 - `cell_label(rs, cell)`: ex. `"D4 · Centros Sub-Regionais · Abaixo de 100 mil hab."`.
-- `classify(rs, income_cents, region, cotista, cell) -> dict`: `bracket`
+- `sbpe_regime(rs, property_value_cents|None) -> {regime, property_limit_cents,
+  unlimited, status, fgts_allowed}`: `"sfh"` se valor <= teto do SFH
+  (inclusivo; 225000000 → sfh, 225000001 → sfi), senão `"sfi"`. Sem valor (ou
+  sem teto configurado): `regime None` e o teto do SFH como referência.
+- `classify(rs, income_cents, region, cotista, cell, property_value_cents=None) -> dict`: `bracket`
   (ou `None`), `rate`, `property_limit` (ambos `None` sem faixa), `subsidy`
   (`reference_eligible`, `guaranteed: false`, `status`), `alternatives[]`
   (programas com `rate_bps`: SBPE sempre; Pró-Cotista só se `cotista`; cada um
-  com `status`) e `above_mcmv`. É o contrato a consumir pelo simulador.
+  com `status`; o SBPE ganha `regime` = `sbpe_regime(...)`, `unlimited` e
+  `property_limit_cents` do regime) e `above_mcmv`. É o contrato a consumir
+  pelo simulador.
 - `resolve_snapshot(rs, region, cell, municipality=None) -> dict`: tudo que a
   tela/templates precisam (linhas com `rate` e `property_limit` resolvidos,
   matriz, programas, subsídio, `tax_exemption`, notas, `issues` de `validate`).
@@ -114,7 +130,9 @@ Todas recebem o dict do conjunto de regras (`rs`).
   sem faixas, id duplicado, renda negativa, mín > máx, sobreposição de faixas
   do mesmo programa, Faixa 4 elegível a cotista, programa inexistente, taxa
   negativa, desconto >= taxa, limite fixo inválido, `default_cell` inexistente,
-  limites/valores negativos. **warning**: lacuna de renda entre faixas
+  limites/valores negativos; SBPE com `regimes`: teto do SFH ausente ou <= 0,
+  `max_cet_bps` negativo, `max_ltv_bps`/`max_income_commitment_bps` fora de
+  0–10000, `max_term_months` <= 0. **warning**: lacuna de renda entre faixas
   consecutivas (pode ser intencional).
 - `mark_user_changes(old, new) -> dict`: devolve cópia de `new` com `meta.status`
   ajustado. Item **editado** (conteúdo próprio diferente, sem contar `meta` e
@@ -173,7 +191,8 @@ POST (corpo JSON):
 - `ruleset/validate {payload}` -> `{issues[]}`.
 - `ruleset/save {payload, note}` -> nova versão (422 se houver `error`).
 - `ruleset/restore-default {}` e `ruleset/restore-version {version}` -> nova versão (404 se não existe).
-- `classify {income_cents, region, cotista(bool), cell}` -> ver `engine.classify`.
+- `classify {income_cents, region, cotista(bool), cell, property_value_cents?}` ->
+  ver `engine.classify` (`property_value_cents`: inteiro >= 0 ou `null`; inválido -> 400).
 - `municipalities/save {id?, ...}` (sem `id` cria), `municipalities/delete {id}`.
 - `materials/save {id?, template, name, options}`, `materials/delete {id}`.
 - `brand/open-folder {}` -> cria e abre a pasta da marca no Explorer.
@@ -251,6 +270,13 @@ Pendentes (`pending`), por motivo:
   R$ 4.000,00; R$ 3.050,00 unipessoal): guia de 2026.
 - Vigência: F3 1ª subfaixa e F4 1ª subfaixa estão `aguardando_regulamentacao`;
   data de início do conjunto ainda indefinida.
+
+Informados pelo usuário (`user`, fonte "Informado pelo usuário em
+19/12/2026", `seed_version` 2): enquadramento SFH/SFI do SBPE — SFH até
+R$ 2,25 milhões (subiu de R$ 1,5 milhão em outubro de 2025), custo efetivo
+até 12% a.a. (teto do SFH), prazo até 420 meses, parcela até 30% da renda
+bruta, cota até 80% (referências do SBPE, variando conforme amortização,
+crédito e banco), FGTS só no SFH; SFI sem limite de valor e sem FGTS.
 
 ## 11. Simulador futuro
 

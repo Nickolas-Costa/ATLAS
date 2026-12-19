@@ -72,6 +72,17 @@ class MapaApiTests(unittest.TestCase):
         self.assertEqual(s, 200)
         self.assertIn("bracket", d)
 
+    def test_classify_valor_do_imovel(self):
+        base = {"income_cents": 2000000, "region": "nne", "cotista": False, "cell": "D4"}
+        for v in ("x", -1, True, 1.5):
+            self.assertEqual(self.post("/api/mapa/classify", {**base, "property_value_cents": v})[0], 400, v)
+        s, d = self.post("/api/mapa/classify", {**base, "property_value_cents": 225000000})
+        self.assertEqual(s, 200)
+        alt = next(a for a in d["alternatives"] if a["program"] == "sbpe")
+        self.assertEqual(alt["regime"]["regime"], "sfh")
+        s, d = self.post("/api/mapa/classify", {**base, "property_value_cents": None})
+        self.assertIsNone(next(a for a in d["alternatives"] if a["program"] == "sbpe")["regime"]["regime"])
+
     def test_save_invalido_retorna_422_com_issues(self):
         rs = self.get("/api/mapa/ruleset")[1]["payload"]
         rs["urban_matrix"]["limits_cents"]["A1"] = -1

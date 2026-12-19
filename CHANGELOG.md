@@ -25,6 +25,12 @@ Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 - Gerador do Guia de Financiamento Habitacional (A4 paisagem) com prévia e
   impressão/PDF; logos e fontes lidos de `%LOCALAPPDATA%\Atlas\brand`, fora
   do repositório; marca do parceiro configurável.
+- SBPE com enquadramento **SFH / SFI**: SFH até R$ 2,25 milhões (teto de 12%
+  de custo efetivo, prazo de até 420 meses, parcela até 30% da renda, cota até
+  80%, FGTS permitido); acima do teto, SFI sem limite e sem FGTS. Campo
+  opcional "Valor do imóvel" na Consulta, edição em Regras › Modalidades e
+  bloco no guia. Valores informados pelo usuário (status "do usuário");
+  padrão de regras `seed_version` 2.
 - Documentação do módulo em `docs/MAPA.md`.
 
 ### Changed

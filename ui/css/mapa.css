@@ -120,6 +120,7 @@
 .mapa-rules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
 .mapa-program { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
 .mapa-program:first-of-type { border-top: none; padding-top: 0; }
+.mapa-regime-title { font-size: 13px; font-weight: 600; margin-top: var(--space-2); }
 .mapa-rules-notes textarea { min-height: 80px; }
 
 .mapa-field textarea { resize: vertical; }
@@ -269,7 +270,7 @@ td.mapa-actions { display: table-cell; white-space: nowrap; text-align: right; }
 
 /* Base azul: faixa inferior + rodapé (texto dentro da margem de 10,5 mm) */
 .gs-base { position: relative; flex: none; background: var(--gs-blue); color: #fff; padding: 4mm 10.5mm 10.5mm; }
-.gs-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6mm; padding-bottom: 3mm; margin-bottom: 2.6mm; border-bottom: .25mm solid rgba(255, 255, 255, .28); }
+.gs-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5mm; padding-bottom: 3mm; margin-bottom: 2.6mm; border-bottom: .25mm solid rgba(255, 255, 255, .28); }
 .gs-strip-item h3 { font-family: var(--gs-display); font-size: 9pt; font-weight: 700; color: #fff; margin-bottom: 1mm; }
 .gs-strip-item p { font-size: 7.2pt; line-height: 1.35; color: var(--gs-ice); }
 .gs-base .gs-tbc { color: #fff; }

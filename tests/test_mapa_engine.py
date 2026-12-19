@@ -141,5 +141,59 @@ class EngineDiffTests(unittest.TestCase):
                          [{"path": "brackets[f1-1].rates.nne.normal_bps", "old": 400, "new": 410}])
 
 
+class EngineSbpeRegimeTests(unittest.TestCase):
+    def setUp(self): self.rs = engine.load_seed()
+    def test_limite_inclusivo_sfh_sfi(self):
+        r = engine.sbpe_regime(self.rs, 225000000)
+        self.assertEqual((r["regime"], r["property_limit_cents"], r["unlimited"], r["fgts_allowed"]),
+                         ("sfh", 225000000, False, True))
+        r = engine.sbpe_regime(self.rs, 225000001)
+        self.assertEqual((r["regime"], r["property_limit_cents"], r["unlimited"], r["fgts_allowed"]),
+                         ("sfi", None, True, False))
+    def test_sem_valor(self):
+        r = engine.sbpe_regime(self.rs, None)
+        self.assertIsNone(r["regime"]); self.assertEqual(r["property_limit_cents"], 225000000)
+        self.assertIsNone(r["fgts_allowed"])
+    def test_status_user(self):
+        sbpe = next(p for p in self.rs["programs"] if p["id"] == "sbpe")
+        for k in ("sfh", "sfi"):
+            self.assertEqual(sbpe["regimes"][k]["meta"]["status"], "user")
+            self.assertEqual(sbpe["regimes"][k]["meta"]["source"], "Informado pelo usuário em 19/12/2026")
+        self.assertEqual(engine.sbpe_regime(self.rs, 1)["status"], "user")
+    def test_conjunto_sem_regimes_nao_quebra(self):
+        sbpe = next(p for p in self.rs["programs"] if p["id"] == "sbpe"); sbpe.pop("regimes")
+        r = engine.sbpe_regime(self.rs, 300000000)
+        self.assertEqual((r["regime"], r["property_limit_cents"], r["status"]), (None, None, "pending"))
+    def test_classify_com_valor(self):
+        c = engine.classify(self.rs, 2000000, "nne", False, "D4", property_value_cents=300000000)
+        alt = next(a for a in c["alternatives"] if a["program"] == "sbpe")
+        self.assertEqual(alt["regime"]["regime"], "sfi")
+        self.assertIsNone(alt["property_limit_cents"]); self.assertTrue(alt["unlimited"])
+        c = engine.classify(self.rs, 2000000, "nne", False, "D4")
+        alt = next(a for a in c["alternatives"] if a["program"] == "sbpe")
+        self.assertIsNone(alt["regime"]["regime"]); self.assertEqual(alt["property_limit_cents"], 225000000)
+    def test_editar_regime_marca_so_o_regime(self):
+        new = copy.deepcopy(self.rs)
+        sbpe = next(p for p in new["programs"] if p["id"] == "sbpe")
+        sbpe["regimes"]["sfh"]["meta"]["status"] = "confirmed"
+        base = copy.deepcopy(new)
+        sbpe["regimes"]["sfh"]["max_ltv_bps"] = 7000
+        out = next(p for p in engine.mark_user_changes(base, new)["programs"] if p["id"] == "sbpe")
+        self.assertEqual((out["regimes"]["sfh"]["meta"]["status"], out["meta"]["status"]), ("user", "pending"))
+    def test_validate_regimes(self):
+        reg = next(p for p in self.rs["programs"] if p["id"] == "sbpe")["regimes"]
+        reg["sfh"]["max_ltv_bps"] = 12000
+        reg["sfh"]["max_income_commitment_bps"] = -1
+        reg["sfh"]["max_cet_bps"] = -1
+        reg["sfh"]["max_term_months"] = 0
+        reg["sfh"]["property_limit_cents"] = 0
+        paths = {i["path"] for i in engine.validate(self.rs) if i["level"] == "error"}
+        for k in ("max_ltv_bps", "max_income_commitment_bps", "max_cet_bps", "max_term_months", "property_limit_cents"):
+            self.assertIn(f"programs[sbpe].regimes.sfh.{k}", paths)
+        reg["sfh"].pop("property_limit_cents")
+        self.assertTrue(any(i["path"] == "programs[sbpe].regimes.sfh.property_limit_cents"
+                            for i in engine.validate(self.rs) if i["level"] == "error"))
+
+
 if __name__ == "__main__":
     unittest.main()

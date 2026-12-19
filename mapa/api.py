@@ -172,8 +172,11 @@ def _post(handler, route, payload):
             raise ValueError("Renda inválida")
         if not isinstance(payload.get("cotista"), bool):
             raise ValueError("cotista deve ser verdadeiro ou falso")
+        value = payload.get("property_value_cents")
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
+            raise ValueError("Valor do imóvel inválido")
         handler._json(engine.classify(rs, income, _check_region(rs, payload.get("region")),
-                                      payload["cotista"], _check_cell(rs, payload.get("cell"))))
+                                      payload["cotista"], _check_cell(rs, payload.get("cell")), value))
     elif route == "municipalities/save":
         handler._json(_found(store.upsert_municipality, payload))
     elif route == "municipalities/delete":

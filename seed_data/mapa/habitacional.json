@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "seed_version": 1,
+  "seed_version": 2,
   "domain": "habitacional",
   "label": "Condições habitacionais 2027",
   "effective_from": null,
@@ -62,6 +62,39 @@
           "Receber o salário pela CAIXA (mais indicado para clientes com renda comprovada)",
           "Liberar o Open Finance (mais indicado para clientes assalariados)"
         ]
+      },
+      "regimes": {
+        "sfh": {
+          "property_limit_cents": 225000000,
+          "max_cet_bps": 1200,
+          "max_term_months": 420,
+          "max_income_commitment_bps": 3000,
+          "max_ltv_bps": 8000,
+          "fgts_allowed": true,
+          "eligible_properties": "Residenciais urbanos (inclui compra, construção, reforma/ampliação e material de construção, conforme regras do sistema).",
+          "fgts_rule": "Liberado dentro do teto do SFH para imóvel residencial urbano destinado à moradia do titular, exigindo pelo menos 3 anos de trabalho sob o regime do FGTS, sem financiamento ativo no SFH e sem propriedade/direito (usufruto) equivalente na cidade de residência ou trabalho (e regiões vizinhas/metropolitanas, conforme normas do fundo).",
+          "meta": {
+            "source": "Informado pelo usuário em 19/12/2026",
+            "date": "2026-12-19",
+            "status": "user",
+            "effective_status": "em_vigor",
+            "notes": "Valor máximo do imóvel subiu de R$ 1,5 milhão para R$ 2,25 milhões em outubro de 2025. O teto de 12% de custo efetivo é do SFH; prazo, parcela e cota são referências do SBPE. Cota máxima variando conforme sistema de amortização, análise de crédito e política do banco."
+          }
+        },
+        "sfi": {
+          "property_limit_cents": null,
+          "unlimited": true,
+          "fgts_allowed": false,
+          "eligible_properties": "Imóvel acima do teto do SFH; livre mercado, sem limite de valor do imóvel.",
+          "fgts_rule": "Sem uso do FGTS (o FGTS só é liberado dentro do teto do SFH).",
+          "meta": {
+            "source": "Informado pelo usuário em 19/12/2026",
+            "date": "2026-12-19",
+            "status": "user",
+            "effective_status": "em_vigor",
+            "notes": "O SBPE aceita imóveis enquadrados no SFH ou no SFI; quando o imóvel desenquadra do SFH, passa para o SFI."
+          }
+        }
       },
       "meta": {
         "source": "Guia de financiamento 2026 (material anterior)",

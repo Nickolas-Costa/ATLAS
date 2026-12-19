@@ -67,7 +67,7 @@ class MapaStoreTests(unittest.TestCase):
     def test_seed_update(self):
         self.assertIsNone(self.store.seed_update())
         seed = engine.load_seed()
-        seed["seed_version"] = 2
+        seed["seed_version"] += 1
         seed["label"] = "Novo"
         p = self.tmp / "seed.json"
         p.write_text(json.dumps(seed, ensure_ascii=False), encoding="utf-8")
@@ -75,7 +75,7 @@ class MapaStoreTests(unittest.TestCase):
         self.assertIsNone(store.seed_update())  # v1 semeada do próprio seed v2
         store2 = MapaStore(self.tmp / "t.sqlite", seed_path=p)
         up = store2.seed_update()
-        self.assertEqual(up["seed_version"], 2)
+        self.assertEqual(up["seed_version"], seed["seed_version"])
         self.assertTrue(any(d["path"] == "label" for d in up["diff"]))
 
     def test_municipio_validacao(self):

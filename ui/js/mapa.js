@@ -36,6 +36,27 @@
     return bps === null || bps === undefined ? "Não configurada" : (bps / 100).toFixed(2).replace(".", ",") + "%";
   }
 
+  // 3000 bps → "30%" (percentuais de regra, sem casas fixas).
+  function formatPercent(bps) {
+    return (bps / 100).toLocaleString("pt-BR") + "%";
+  }
+
+  function regimeLimit(x) {
+    return x.unlimited ? "Sem limite" : x.property_limit_cents === null || x.property_limit_cents === undefined
+      ? "A confirmar" : "Até " + formatMoney(x.property_limit_cents);
+  }
+
+  // Campos de um regime do SBPE (SFH/SFI) mostrados na Consulta, na ordem; só os presentes nos dados.
+  const REGIME_FACTS = [
+    ["property_limit_cents", "Valor do imóvel", (v, x) => regimeLimit(x)],
+    ["max_cet_bps", "Teto de juros (custo efetivo)", v => formatPercent(v) + " ao ano"],
+    ["max_term_months", "Prazo máximo", v => v + " meses"],
+    ["max_income_commitment_bps", "Parcela máxima", v => "Até " + formatPercent(v) + " da renda bruta"],
+    ["max_ltv_bps", "Cota de financiamento", v => "Até " + formatPercent(v)],
+    ["fgts_allowed", "Uso do FGTS", v => (v ? "Permitido" : "Não permitido")],
+    ["eligible_properties", "Imóveis elegíveis", v => esc(v)],
+  ];
+
   function statusBadge(meta) {
     const m = typeof meta === "string" ? { status: meta } : (meta || {});
     const status = STATUS_LABELS[m.status] ? m.status : "pending";
@@ -110,6 +131,11 @@
             "</div>" +
             '<div class="form-group"><label for="mapa-region">Região</label>' +
               '<select id="mapa-region">' + optionsHtml(REGIONS, state.region) + "</select></div>" +
+            '<div class="form-group">' +
+              '<label for="mapa-property">Valor do imóvel (R$) — opcional</label>' +
+              '<input id="mapa-property" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Ex.: 2.250.000,00" aria-describedby="mapa-property-hint">' +
+              '<span id="mapa-property-hint" class="mapa-hint">Define o enquadramento do SBPE (SFH ou SFI).</span>' +
+            "</div>" +
             '<label class="mapa-check"><input type="checkbox" id="mapa-cotista"> <span>Cotista do FGTS (3 anos ou mais de trabalho sob o regime)</span></label>' +
             '<div class="form-group"><label for="mapa-municipality">Município salvo</label>' +
               '<select id="mapa-municipality"></select>' +
@@ -157,6 +183,7 @@
       municipalityId: "",
       cotista: false,
       incomeText: "",
+      propertyText: "",
       snapshotSeq: 0,
       classifySeq: 0,
     };
@@ -240,9 +267,33 @@
       if (!list || !list.length) return "";
       return '<div class="mapa-alt"><h4>Alternativas</h4><ul>' + list.map(a =>
         "<li><strong>" + esc(PROGRAM_NAMES[a.program] || a.program) + "</strong> · " + formatRate(a.rate_bps) +
-        (a.property_limit_cents !== null && a.property_limit_cents !== undefined ? " · limite " + formatMoney(a.property_limit_cents) : "") +
+        (!a.regime && a.property_limit_cents !== null && a.property_limit_cents !== undefined ? " · limite " + formatMoney(a.property_limit_cents) : "") +
         (a.requires_cotista ? " · exige cotista" : "") + " " + statusBadge(a.status) + "</li>"
       ).join("") + "</ul></div>";
+    }
+
+    // Enquadramento SBPE: o regime vem do classify; os parâmetros, do snapshot (dados das regras).
+    function sbpeHtml(r) {
+      const alt = (r.alternatives || []).find(a => a.program === "sbpe");
+      const sbpe = (state.snapshot.programs || []).find(p => p.id === "sbpe") || {};
+      const reg = sbpe.regimes;
+      if (!alt || !alt.regime || !reg) return "";
+      const chosen = alt.regime.regime;
+      if (!chosen) {
+        const line = k => reg[k] ? "<li><strong>" + k.toUpperCase() + "</strong> · " + regimeLimit(reg[k]) + " " + statusBadge(reg[k].meta) +
+          (reg[k].eligible_properties ? '<span class="mapa-sub">' + esc(reg[k].eligible_properties) + "</span>" : "") + "</li>" : "";
+        return '<div class="mapa-alt"><h4>SBPE · SFH e SFI</h4><ul>' + line("sfh") + line("sfi") + "</ul>" +
+          '<p class="mapa-sub">Informe o valor do imóvel para ver o enquadramento.</p></div>';
+      }
+      const x = reg[chosen] || { meta: { status: "pending" } };
+      const facts = REGIME_FACTS.filter(([key]) => key in x).map(([key, label, show]) => {
+        const v = x[key], missing = key === "property_limit_cents" ? v === null && !x.unlimited : v === null || v === undefined;
+        const cls = key === "eligible_properties" ? "" : ' class="mapa-value"'; // texto longo não vai em destaque
+        return fact(label, "<span" + cls + ">" + (missing ? "A confirmar" : show(v, x)) + "</span> " +
+          statusBadge(missing ? "pending" : x.meta), key === "fgts_allowed" ? esc(x.fgts_rule) : "");
+      }).join("");
+      return '<div class="mapa-alt"><h4>SBPE · enquadramento ' + esc(chosen.toUpperCase()) + " " + statusBadge(alt.regime.status) + "</h4>" +
+        '<dl class="mapa-facts">' + facts + "</dl>" + (x.meta && x.meta.notes ? '<p class="mapa-sub">' + esc(x.meta.notes) + "</p>" : "") + "</div>";
     }
 
     function renderResult() {
@@ -278,7 +329,7 @@
           '<p class="mapa-headline">' + (r.above_mcmv
             ? "Renda acima do limite do Minha Casa, Minha Vida (" + formatMoney(top) + ")."
             : "Nenhuma faixa configurada para esta renda.") + "</p>" + considered +
-          '<dl class="mapa-facts">' + taxFact + "</dl>" + alternativesHtml(r.alternatives);
+          '<dl class="mapa-facts">' + taxFact + "</dl>" + alternativesHtml(r.alternatives) + sbpeHtml(r);
         return;
       }
       const b = r.bracket;
@@ -298,7 +349,7 @@
           fact("Subsídio", (r.subsidy && r.subsidy.reference_eligible ? "Dentro da referência" : "Fora da referência") +
             " " + statusBadge(r.subsidy && r.subsidy.status), SUBSIDY_COPY) +
           taxFact +
-        "</dl>" + alternativesHtml(r.alternatives);
+        "</dl>" + alternativesHtml(r.alternatives) + sbpeHtml(r);
     }
 
     function renderAll() {
@@ -325,6 +376,12 @@
       const input = $("#mapa-income");
       const cents = parseMoneyInput(state.incomeText);
       const invalid = state.incomeText.trim() !== "" && cents === null;
+      const property = parseMoneyInput(state.propertyText);
+      const badProperty = state.propertyText.trim() !== "" && property === null;
+      $("#mapa-property").setAttribute("aria-invalid", badProperty ? "true" : "false");
+      $("#mapa-property-hint").textContent = badProperty
+        ? "Valor inválido. Use o formato 2.250.000,00. O SBPE é mostrado sem enquadramento."
+        : "Define o enquadramento do SBPE (SFH ou SFI).";
       input.setAttribute("aria-invalid", invalid ? "true" : "false");
       $("#mapa-income-hint").textContent = invalid
         ? "Valor inválido. Use o formato 3.200,01."
@@ -340,7 +397,8 @@
         const result = await requestJson(deps, "/api/mapa/classify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ income_cents: cents, region: state.region, cotista: state.cotista, cell: state.cell }),
+          body: JSON.stringify({ income_cents: cents, region: state.region, cotista: state.cotista, cell: state.cell,
+            property_value_cents: property }),
         });
         if (seq !== state.classifySeq) return;
         state.result = result;
@@ -438,6 +496,11 @@
         clearTimeout(debounce);
         debounce = setTimeout(classify, 150);
       });
+      $("#mapa-property").addEventListener("input", e => {
+        state.propertyText = e.target.value;
+        clearTimeout(debounce);
+        debounce = setTimeout(classify, 150);
+      });
       $("#mapa-cotista").addEventListener("change", e => {
         state.cotista = e.target.checked;
         classify();
@@ -503,7 +566,22 @@
     income_limit_cents: "renda limite", single_person_limit_cents: "limite unipessoal", rate_bps: "taxa",
     property_limit_cents: "limite do imóvel", cotista_discount_bps: "desconto cotista", requirements: "requisitos",
     relationship: "relacionamento", seed_version: "versão do padrão", label: "nome", id: "identificador",
+    regimes: "enquadramento", sfh: "SFH", sfi: "SFI", max_cet_bps: "teto de custo efetivo", max_term_months: "prazo máximo",
+    max_income_commitment_bps: "parcela máxima", max_ltv_bps: "cota máxima", fgts_allowed: "uso do FGTS",
+    unlimited: "sem limite", eligible_properties: "imóveis elegíveis", fgts_rule: "regra do FGTS",
   };
+  // Campos editáveis dos regimes do SBPE (só os presentes no regime aparecem).
+  const REGIME_FIELDS = [
+    ["property_limit_cents", "money", "Valor máximo do imóvel (R$)"],
+    ["unlimited", "bool", "Sem limite de valor do imóvel"],
+    ["max_cet_bps", "rate", "Teto de custo efetivo (% a.a.)"],
+    ["max_term_months", "int", "Prazo máximo (meses)"],
+    ["max_income_commitment_bps", "rate", "Parcela máxima (% da renda)"],
+    ["max_ltv_bps", "rate", "Cota máxima de financiamento (%)"],
+    ["fgts_allowed", "bool", "Permite uso do FGTS"],
+    ["eligible_properties", "longtext", "Imóveis elegíveis"],
+    ["fgts_rule", "longtext", "Regra do FGTS"],
+  ];
   const plainMoney = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   // Caminhos no formato das issues do servidor: "brackets[f1-1].rates.nne.normal_bps".
@@ -626,6 +704,7 @@
           : kind === "rate" ? (value === null || value === undefined ? "" : (value / 100).toFixed(2).replace(".", ",")) : (value || "");
         control = '<input type="' + (kind === "date" ? "date" : "text") + '"' + attrs + ' value="' + esc(shown) + '"' +
           (kind === "money" || kind === "rate" ? ' inputmode="decimal" autocomplete="off" spellcheck="false"' : "") +
+          (kind === "int" ? ' inputmode="numeric" autocomplete="off"' : "") +
           (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : "") + ">";
       }
       return '<div class="form-group mapa-field' + (opts.inline ? " mapa-field-inline" : "") + (kind === "bool" ? " mapa-field-bool" : "") + '">' +
@@ -641,6 +720,10 @@
         if (!raw.trim()) return el.hasAttribute("data-nullable") ? { value: null } : { error: "Obrigatório." };
         const v = kind === "money" ? parseMoneyInput(raw) : parseRateInput(raw);
         return v === null ? { error: "Valor inválido. Ex.: " + (kind === "money" ? "3.200,01" : "4,50") } : { value: v };
+      }
+      if (kind === "int") {
+        if (!raw.trim()) return el.hasAttribute("data-nullable") ? { value: null } : { error: "Obrigatório." };
+        return /^\d{1,4}$/.test(raw.trim()) ? { value: Number(raw.trim()) } : { error: "Valor inválido. Ex.: 420" };
       }
       if (kind === "lines") return { value: raw.split("\n").map(x => x.trim()).filter(Boolean) };
       return { value: kind === "longtext" || kind === "text" ? raw.trim() : raw };
@@ -753,11 +836,20 @@
         const base = "programs[" + p.id + "]";
         const lists = (Array.isArray(p.requirements) ? [["requirements", "Requisitos (um por linha)"]] : [])
           .concat(Object.keys(p.relationship || {}).map(k => ["relationship." + k, (REL_LABELS[k] || k) + " (um por linha)"]));
+        const regimes = Object.keys(p.regimes || {}).map(k => {
+          const rb = base + ".regimes." + k, r = p.regimes[k] || {}, name = k.toUpperCase();
+          const fields = REGIME_FIELDS.filter(([key]) => key in r);
+          return '<h5 class="mapa-regime-title">Enquadramento ' + esc(name) + "</h5>" +
+            '<div class="mapa-rules-grid">' + fields.filter(f => f[1] !== "longtext").map(([key, kind, label]) =>
+              fieldHtml(kind, rb + "." + key, label + " — " + name, { nullable: true, placeholder: key === "property_limit_cents" ? (r.unlimited ? "Sem limite" : "Não configurado") : "" })).join("") + "</div>" +
+            fields.filter(f => f[1] === "longtext").map(([key, , label]) => fieldHtml("longtext", rb + "." + key, label + " — " + name)).join("") +
+            metaHtml(rb + ".meta", "Fonte e status do " + name);
+        }).join("");
         return '<div class="mapa-program"><h4>' + esc(PROGRAM_NAMES[p.id] || p.name) + "</h4>" +
           '<div class="mapa-rules-grid">' + fieldHtml("rate", base + ".rate_bps", "Taxa (% a.a.)") +
           ("property_limit_cents" in p ? fieldHtml("money", base + ".property_limit_cents", "Limite do imóvel (R$)", { nullable: true }) : "") +
           "</div>" + lists.map(([k, label]) => fieldHtml("lines", base + "." + k, label)).join("") +
-          metaHtml(base + ".meta", "Fonte e status de " + (PROGRAM_NAMES[p.id] || p.name)) + "</div>";
+          metaHtml(base + ".meta", "Fonte e status de " + (PROGRAM_NAMES[p.id] || p.name)) + regimes + "</div>";
       }).join("");
 
       $("[data-rules-editor]").innerHTML =

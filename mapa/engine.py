@@ -106,6 +106,19 @@ def validate(rs: dict) -> list[dict]:
         for k in ("rate_bps", "property_limit_cents"):
             if (prog.get(k) or 0) < 0:
                 out.append(_item("error", f"programs[{prog['id']}].{k}", "Valor negativo"))
+    for prog in rs["programs"]:
+        if "regimes" not in prog:
+            continue
+        p = f"programs[{prog['id']}].regimes.sfh"
+        sfh = (prog["regimes"] or {}).get("sfh") or {}
+        if (sfh.get("property_limit_cents") or 0) <= 0:
+            out.append(_item("error", f"{p}.property_limit_cents", "Teto do SFH obrigatório e maior que zero"))
+        for k, teto in (("max_cet_bps", None), ("max_ltv_bps", 10000), ("max_income_commitment_bps", 10000)):
+            v = sfh.get(k)
+            if v is not None and (v < 0 or (teto is not None and v > teto)):
+                out.append(_item("error", f"{p}.{k}", "Percentual acima de 100%" if v >= 0 else "Valor negativo"))
+        if sfh.get("max_term_months") is not None and sfh["max_term_months"] <= 0:
+            out.append(_item("error", f"{p}.max_term_months", "Prazo deve ser maior que zero"))
     por_prog = {}
     for b in rs["brackets"]:
         por_prog.setdefault(b["program"], []).append(b)
@@ -121,7 +134,27 @@ def validate(rs: dict) -> list[dict]:
     return out
 
 
-def classify(rs: dict, income_cents: int, region: str, cotista: bool, cell: str) -> dict:
+def sbpe_regime(rs: dict, property_value_cents: int | None) -> dict:
+    """SFH até o teto (inclusivo); acima, SFI. Sem valor: teto do SFH como referência."""
+    sbpe = next((p for p in rs["programs"] if p["id"] == "sbpe"), {})
+    regimes = sbpe.get("regimes") or {}
+    sfh = regimes.get("sfh") or {}
+    teto = sfh.get("property_limit_cents")
+    if property_value_cents is None or teto is None:
+        return {"regime": None, "property_limit_cents": teto, "unlimited": False,
+                "status": sfh["meta"]["status"] if teto is not None else "pending", "fgts_allowed": None}
+    key = "sfh" if property_value_cents <= teto else "sfi"
+    r = regimes.get(key)
+    if r is None:  # SFI não configurado
+        return {"regime": key, "property_limit_cents": None, "unlimited": False,
+                "status": "pending", "fgts_allowed": None}
+    return {"regime": key, "property_limit_cents": r.get("property_limit_cents"),
+            "unlimited": bool(r.get("unlimited")), "status": r["meta"]["status"],
+            "fgts_allowed": r.get("fgts_allowed")}
+
+
+def classify(rs: dict, income_cents: int, region: str, cotista: bool, cell: str,
+             property_value_cents: int | None = None) -> dict:
     b = find_bracket(rs, income_cents)
     sub = rs["subsidy"]
     alts = []
@@ -129,9 +162,13 @@ def classify(rs: dict, income_cents: int, region: str, cotista: bool, cell: str)
         if p["id"] == "pro_cotista" and not cotista:
             continue
         if "rate_bps" in p:
-            alts.append({"program": p["id"], "rate_bps": p["rate_bps"],
-                         "property_limit_cents": p.get("property_limit_cents"),
-                         "status": p["meta"]["status"], "requires_cotista": p["id"] == "pro_cotista"})
+            alt = {"program": p["id"], "rate_bps": p["rate_bps"],
+                   "property_limit_cents": p.get("property_limit_cents"),
+                   "status": p["meta"]["status"], "requires_cotista": p["id"] == "pro_cotista"}
+            if p["id"] == "sbpe":
+                reg = sbpe_regime(rs, property_value_cents)
+                alt.update(regime=reg, property_limit_cents=reg["property_limit_cents"], unlimited=reg["unlimited"])
+            alts.append(alt)
     return {"bracket": b,
             "rate": rate_for(rs, b, region, cotista) if b else None,
             "property_limit": property_limit(rs, b, cell) if b else None,

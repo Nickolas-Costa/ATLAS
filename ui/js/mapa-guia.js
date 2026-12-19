@@ -38,10 +38,21 @@
     return effective === "aguardando_regulamentacao" ? '<span class="gs-wait">aguardando regulamentação</span>' : "";
   }
 
-  // 22500000 → "R$ 225 mil"; valores quebrados ficam no formato completo.
+  // 22500000 → "R$ 225 mil"; 225000000 → "R$ 2,25 mi"; valores quebrados ficam no formato completo.
   function shortMoney(cents) {
     if (cents === null || cents === undefined) return null;
+    if (cents >= 100000000 && cents % 1000000 === 0) return "R$ " + (cents / 100000000).toLocaleString("pt-BR") + " mi";
     return cents % 100000 === 0 ? "R$ " + (cents / 100000).toLocaleString("pt-BR") + " mil" : U.formatMoney(cents);
+  }
+
+  const pct = bps => (bps === null || bps === undefined ? TBC : esc((bps / 100).toLocaleString("pt-BR")) + "%");
+  const months = m => (m === null || m === undefined ? TBC : m % 12 === 0 ? m / 12 + " anos" : m + " meses");
+
+  // "SFI (sem limite)": `unlimited` é regra informada; limite null sem `unlimited` é "a confirmar".
+  function regimeLimit(r, name) {
+    if (!r) return name + " " + TBC;
+    const v = shortMoney(r.property_limit_cents);
+    return (r.unlimited ? name + " (sem limite)" : v ? name + " até " + esc(v) : name + " " + TBC) + pend((r.meta || {}).status);
   }
 
   function incomeText(row) {
@@ -89,9 +100,11 @@
     const pcLimit = shortMoney(pc.property_limit_cents);
     html += progRow("Pró-Cotista", "Cotista do FGTS" + pend(pc.meta.status),
       pcLimit ? '<span class="gs-limit-value">até ' + esc(pcLimit) + pend(pc.meta.status) + "</span>" : TBC, pc);
+    const reg = sbpe.regimes;
     const sbpeLimit = shortMoney(sbpe.property_limit_cents);
     html += progRow("SBPE", "Sem limite de renda" + pend(sbpe.meta.status),
-      sbpeLimit ? '<span class="gs-limit-value">até ' + esc(sbpeLimit) + pend(sbpe.meta.status) + "</span>" : TBC, sbpe);
+      reg ? '<span class="gs-limit-value">' + regimeLimit(reg.sfh, "SFH") + '</span><span class="gs-limit-label">acima: ' + regimeLimit(reg.sfi, "SFI") + "</span>"
+        : sbpeLimit ? '<span class="gs-limit-value">até ' + esc(sbpeLimit) + pend(sbpe.meta.status) + "</span>" : TBC, sbpe);
 
     return '<table class="gs-table">' +
       "<colgroup><col class=\"gs-c-group\"><col class=\"gs-c-income\"><col class=\"gs-c-limit\"><col class=\"gs-c-rate\"><col class=\"gs-c-rate\"></colgroup>" +
@@ -136,7 +149,7 @@
     const money = c => (c === null || c === undefined ? TBC : esc(U.formatMoney(c)));
     const noDiscount = Array.from(new Set((snapshot.rows || []).filter(r => !r.cotista_eligible).map(r => r.group)));
     const discount = mcmv.cotista_discount_bps === null || mcmv.cotista_discount_bps === undefined
-      ? TBC : "−" + esc((mcmv.cotista_discount_bps / 100).toLocaleString("pt-BR")) + " p.p.";
+      ? TBC : "−" + esc((mcmv.cotista_discount_bps / 100).toLocaleString("pt-BR")) + "\u00a0p.p.";
     // Textos de regra vêm do conjunto de regras (notas), não do template.
     const others = (snapshot.programs || []).filter(p => p.id !== "mcmv").map(p => p.name);
     const reqs = pc.requirements || [];
@@ -146,7 +159,7 @@
       item("Subsídio" + pend(sub.meta.status),
         "Referência para renda familiar de até " + money(sub.income_limit_cents) + "; sem dependentes, até " +
         money(sub.single_person_limit_cents) + "." + (sub.guaranteed ? "" : " Sujeito às condições do programa — não é garantido.")) +
-      item("Desconto cotista FGTS " + discount + pend(mcmv.meta.status),
+      item("Desconto cotista FGTS\u00a0" + discount + pend(mcmv.meta.status),
         mcmv.meta.notes ? esc(mcmv.meta.notes)
           : "Redução na taxa para cotistas do FGTS." + (noDiscount.length ? " Não se aplica à " + esc(noDiscount.join(" e ")) + "." : "")) +
       item("Sem subsídio" + pend(sub.meta.status),
@@ -155,7 +168,20 @@
         options.blocks.pro_cotista
           ? "Taxa de " + rate(pc.rate_bps, pc.meta.status) + " ao ano para imóvel de até " + (pcLimit ? esc(pcLimit) : TBC) + ". Requisitos no quadro ao lado."
           : reqs.length ? esc(reqs.join("; ")) + "." : TBC) +
+      sbpeItem(program(snapshot, "sbpe").regimes, item) +
       "</div>";
+  }
+
+  function sbpeItem(reg, item) {
+    if (!reg) return "";
+    const sfh = reg.sfh || { meta: {} }, sfi = reg.sfi || { meta: {} }, mark = pend(sfh.meta.status);
+    const fgts = ["sfh", "sfi"].map(k => reg[k] && reg[k].fgts_allowed);
+    const fgtsText = fgts.some(v => v === null || v === undefined) ? "FGTS: " + TBC
+      : fgts[0] && !fgts[1] ? "FGTS só no SFH" : fgts[0] ? "FGTS no SFH e no SFI" : fgts[1] ? "FGTS só no SFI" : "Sem uso do FGTS";
+    return item("SBPE · SFH e SFI",
+      regimeLimit(reg.sfh, "SFH") + ": custo efetivo até " + pct(sfh.max_cet_bps) + mark + " a.a., prazo até " +
+      months(sfh.max_term_months) + mark + ", parcela até " + pct(sfh.max_income_commitment_bps) + mark + " da renda, cota até " +
+      pct(sfh.max_ltv_bps) + mark + ". " + fgtsText + ". Acima: " + regimeLimit(reg.sfi, "SFI") + ".");
   }
 
   function footer(snapshot, options, sheetHtml) {

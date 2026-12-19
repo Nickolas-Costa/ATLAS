@@ -208,7 +208,13 @@ class UiSyntaxTests(unittest.TestCase):
         self.assertIn("7,00%", reduced)
         self.assertIn('class="gs-mark"', reduced)  # desconto cotista pending → nunca confirmado
         sbpe = next(r for r in rows if ">SBPE<" in r)
-        self.assertIn("a confirmar", re.search(r'gs-limit">(.*?)</td>', sbpe).group(1))
+        limite = re.sub(r"<[^>]+>", "", re.search(r'gs-limit">(.*?)</td>', sbpe).group(1))
+        self.assertIn("SFH até R$ 2,25 mi", limite)
+        self.assertIn("acima: SFI (sem limite)", limite)
+        self.assertNotIn("a confirmar", limite)
+        bloco = re.sub(r"<[^>]+>", "", html.split("SBPE · SFH e SFI", 1)[1].split("</section>")[0].split("</div>")[0])
+        for trecho in ("12%", "35 anos", "30%", "80%", "FGTS"):
+            self.assertIn(trecho, bloco)
         self.assertIn("Taxas para Sul, Sudeste e Centro-Oeste", html)  # região do snapshot, não das opções
         self.assertIn("&lt;b&gt;x&lt;/b&gt;", html)
         self.assertIn("Material informativo. Não substitui simulação, análise de crédito ou as condições oficiais da CAIXA.", html)
