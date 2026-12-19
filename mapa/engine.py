@@ -1,4 +1,5 @@
 """Motor puro de enquadramento do Mapa: faixa, taxa e limite do imóvel."""
+import copy
 import json
 from pathlib import Path
 
@@ -48,3 +49,163 @@ def property_limit(rs: dict, bracket: dict, cell: str) -> dict:
     p = next(x["name"] for x in m["population_bands"] if x["id"] == cell[1:])
     return {"cents": m["limits_cents"][cell], "cell": cell, "label": f"{cell} · {h} · {p}",
             "status": m["cell_status"][cell] if m["limits_cents"][cell] is not None else "pending"}
+
+
+def _item(level: str, path: str, message: str) -> dict:
+    return {"level": level, "path": path, "message": message}
+
+
+def validate(rs: dict) -> list[dict]:
+    out = []
+    ids = set()
+    for b in rs["brackets"]:
+        bid = b["id"]
+        p = f"brackets[{bid}]"
+        if bid in ids:
+            out.append(_item("error", f"{p}.id", f"Id duplicado: {bid}"))
+        ids.add(bid)
+        if b["income_min_cents"] < 0 or b["income_max_cents"] < 0:
+            out.append(_item("error", f"{p}.income", "Renda negativa"))
+        if b["income_min_cents"] > b["income_max_cents"]:
+            out.append(_item("error", f"{p}.income", "Renda mínima maior que a máxima"))
+        if b["cotista_eligible"] and b["group"] == "Faixa 4":
+            out.append(_item("error", f"{p}.cotista_eligible", "Faixa 4 não tem desconto cotista"))
+        prog = next((x for x in rs["programs"] if x["id"] == b["program"]), None)
+        if prog is None:
+            out.append(_item("error", f"{p}.program", f"Programa inexistente: {b['program']}"))
+        for reg, r in b["rates"].items():
+            n = r["normal_bps"] if r else None
+            if n is None:
+                continue
+            if n < 0:
+                out.append(_item("error", f"{p}.rates.{reg}.normal_bps", "Taxa negativa"))
+            elif b["cotista_eligible"] and prog and prog.get("cotista_discount_bps", 0) >= n:
+                out.append(_item("error", f"{p}.rates.{reg}.normal_bps", "Desconto cotista maior ou igual à taxa"))
+        pl = b["property_limit"]
+        if pl["kind"] == "fixed" and (pl["cents"] is None or pl["cents"] < 0):
+            out.append(_item("error", f"{p}.property_limit.cents", "Limite do imóvel inválido"))
+    m = rs["urban_matrix"]
+    if m["default_cell"] not in m["limits_cents"]:
+        out.append(_item("error", "urban_matrix.default_cell", f"Célula padrão inexistente: {m['default_cell']}"))
+    for c, v in m["limits_cents"].items():
+        if v is not None and v < 0:
+            out.append(_item("error", f"urban_matrix.limits_cents.{c}", "Limite negativo"))
+    for prog in rs["programs"]:
+        for k in ("rate_bps", "property_limit_cents"):
+            if (prog.get(k) or 0) < 0:
+                out.append(_item("error", f"programs[{prog['id']}].{k}", "Valor negativo"))
+    por_prog = {}
+    for b in rs["brackets"]:
+        por_prog.setdefault(b["program"], []).append(b)
+    for lista in por_prog.values():
+        lista = sorted(lista, key=lambda x: x["income_min_cents"])
+        for a, b in zip(lista, lista[1:]):
+            if b["income_min_cents"] <= a["income_max_cents"]:
+                out.append(_item("error", f"brackets[{b['id']}].income_min_cents",
+                                 f"Sobreposição com a faixa {a['id']}"))
+            elif b["income_min_cents"] - a["income_max_cents"] > 1:
+                out.append(_item("warning", f"brackets[{b['id']}].income_min_cents",
+                                 f"Lacuna de renda após a faixa {a['id']}"))
+    return out
+
+
+def classify(rs: dict, income_cents: int, region: str, cotista: bool, cell: str) -> dict:
+    b = find_bracket(rs, income_cents)
+    sub = rs["subsidy"]
+    alts = []
+    for p in rs["programs"]:
+        if p["id"] == "pro_cotista" and not cotista:
+            continue
+        if "rate_bps" in p:
+            alts.append({"program": p["id"], "rate_bps": p["rate_bps"],
+                         "property_limit_cents": p.get("property_limit_cents"),
+                         "status": p["meta"]["status"], "requires_cotista": p["id"] == "pro_cotista"})
+    return {"bracket": b,
+            "rate": rate_for(rs, b, region, cotista) if b else None,
+            "property_limit": property_limit(rs, b, cell) if b else None,
+            "subsidy": {"reference_eligible": income_cents <= sub["income_limit_cents"],
+                        "guaranteed": False, "status": sub["meta"]["status"]},
+            "alternatives": alts,
+            "above_mcmv": income_cents > max(x["income_max_cents"] for x in rs["brackets"])}
+
+
+def resolve_snapshot(rs: dict, region: str, cell: str, municipality: dict | None = None) -> dict:
+    rows = [{**b, "rate": rate_for(rs, b, region, False), "property_limit": property_limit(rs, b, cell)}
+            for b in rs["brackets"]]
+    cents = (municipality or {}).get("tax_exemption_limit_cents")
+    if cents is None:
+        isencao = {"cents": None, "source": (municipality or {}).get("source", ""),
+                   "message": "Limite de isenção não configurado — consulte a legislação municipal."}
+    else:
+        isencao = {"cents": cents, "source": municipality.get("source", ""), "message": ""}
+    m = rs["urban_matrix"]
+    return {"label": rs["label"], "seed_version": rs["seed_version"], "updated_at": None,
+            "region": region, "cell": cell, "cell_label": property_limit(rs, rs["brackets"][0], cell)["label"],
+            "rows": rows, "matrix": m, "programs": rs["programs"], "subsidy": rs["subsidy"],
+            "tax_exemption": isencao, "notes": rs["notes"], "issues": validate(rs)}
+
+
+def _pares(old, new):
+    """Pareia filhos de dict/list: (chave, old, new, rótulo do caminho); listas com `id` casam por id."""
+    if isinstance(new, dict):
+        for k in new:
+            yield k, old.get(k), new[k], f".{k}"
+    else:
+        if all(isinstance(x, dict) and "id" in x for x in new):
+            antigos = {x["id"]: x for x in old if isinstance(x, dict) and "id" in x}
+            for i, x in enumerate(new):
+                yield i, antigos.get(x["id"]), x, f"[{x['id']}]"
+        else:
+            for i, x in enumerate(new):
+                yield i, old[i] if i < len(old) else None, x, f"[{i}]"
+
+
+def _own(x):
+    """Conteúdo do objeto sem `meta` e sem sub-objetos que carregam o próprio `meta`."""
+    if isinstance(x, dict):
+        return {k: _own(v) for k, v in x.items() if k != "meta" and not (isinstance(v, dict) and "meta" in v)}
+    if isinstance(x, list):
+        return [_own(v) for v in x]
+    return x
+
+
+def mark_user_changes(old: dict, new: dict) -> dict:
+    out = copy.deepcopy(new)
+
+    def walk(o, n):
+        if isinstance(n, dict) and isinstance(n.get("meta"), dict) and isinstance(o, dict) \
+                and isinstance(o.get("meta"), dict):
+            if _own(o) != _own(n) and o["meta"].get("status") == n["meta"].get("status"):
+                n["meta"]["status"] = "user"
+        if isinstance(n, (dict, list)) and type(o) is type(n):
+            for _, co, cn, _ in _pares(o, n):
+                walk(co, cn)
+
+    walk(old, out)
+    return out
+
+
+def diff(old: dict, new: dict) -> list[dict]:
+    out = []
+
+    def walk(o, n, path):
+        if isinstance(n, (dict, list)) and type(o) is type(n):
+            for _, co, cn, lbl in _pares(o, n):
+                walk(co, cn, path + (lbl if lbl.startswith("[") else lbl if path else lbl[1:]))
+            # itens removidos
+            if isinstance(o, dict):
+                for k in o.keys() - n.keys():
+                    out.append({"path": f"{path}.{k}" if path else k, "old": o[k], "new": None})
+            elif len(o) > len(n) and not all(isinstance(x, dict) and "id" in x for x in n):
+                for i in range(len(n), len(o)):
+                    out.append({"path": f"{path}[{i}]", "old": o[i], "new": None})
+            else:
+                ids = {x["id"] for x in n if isinstance(x, dict) and "id" in x}
+                for x in o:
+                    if isinstance(x, dict) and "id" in x and x["id"] not in ids:
+                        out.append({"path": f"{path}[{x['id']}]", "old": x, "new": None})
+        elif o != n:
+            out.append({"path": path, "old": o, "new": n})
+
+    walk(old, new, "")
+    return out

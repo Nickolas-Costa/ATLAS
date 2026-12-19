@@ -1,3 +1,4 @@
+import copy
 import unittest
 
 from mapa import engine
@@ -45,6 +46,71 @@ class EngineBracketTests(unittest.TestCase):
     def test_celula_invalida(self):
         with self.assertRaises(ValueError):
             engine.property_limit(self.rs, engine.find_bracket(self.rs, 1), "Z9")
+
+class EngineValidacaoTests(unittest.TestCase):
+    def setUp(self): self.rs = engine.load_seed()
+    def test_seed_valido(self): self.assertEqual([i for i in engine.validate(self.rs) if i["level"]=="error"], [])
+    def test_sobreposicao(self):
+        self.rs["brackets"][1]["income_min_cents"] = 200000
+        self.assertTrue(any(i["level"]=="error" and "f1-2" in i["path"] for i in engine.validate(self.rs)))
+    def test_lacuna_e_warning(self):
+        self.rs["brackets"][1]["income_min_cents"] = 220000
+        self.assertTrue(any(i["level"]=="warning" for i in engine.validate(self.rs)))
+    def test_taxa_negativa_e_desconto_invalido(self):
+        self.rs["brackets"][0]["rates"]["nne"]["normal_bps"] = -1
+        self.rs["brackets"][9]["cotista_eligible"] = True     # f4-2
+        levels = [i for i in engine.validate(self.rs) if i["level"] == "error"]
+        self.assertGreaterEqual(len(levels), 2)
+    def test_min_maior_que_max(self):
+        self.rs["brackets"][0]["income_max_cents"] = -5
+        self.assertTrue(any(i["level"]=="error" for i in engine.validate(self.rs)))
+    def test_id_duplicado_e_default_cell(self):
+        self.rs["brackets"][1]["id"] = "f1-1"
+        self.rs["urban_matrix"]["default_cell"] = "Z9"
+        paths = [i["path"] for i in engine.validate(self.rs) if i["level"] == "error"]
+        self.assertTrue(any("id" in p for p in paths)); self.assertTrue(any("default_cell" in p for p in paths))
+    def test_desconto_maior_que_taxa(self):
+        self.rs["brackets"][0]["rates"]["nne"]["normal_bps"] = 50
+        self.assertTrue(any(i["level"]=="error" for i in engine.validate(self.rs)))
+
+
+class EngineClassifySnapshotTests(unittest.TestCase):
+    def setUp(self): self.rs = engine.load_seed()
+    def test_classify_alternativas(self):
+        c = engine.classify(self.rs, 1300001, "nne", cotista=True, cell="D4")
+        self.assertTrue(c["above_mcmv"]); self.assertIsNone(c["bracket"])
+        self.assertEqual({a["program"] for a in c["alternatives"]}, {"pro_cotista", "sbpe"})
+        c = engine.classify(self.rs, 300000, "nne", cotista=False, cell="D4")
+        self.assertNotIn("pro_cotista", {a["program"] for a in c["alternatives"]})
+        self.assertFalse(c["subsidy"]["guaranteed"]); self.assertTrue(c["subsidy"]["reference_eligible"])
+        self.assertFalse(c["above_mcmv"]); self.assertEqual(c["bracket"]["id"], "f1-3")
+    def test_snapshot_isencao_sem_municipio(self):
+        s = engine.resolve_snapshot(self.rs, "nne", "D4")
+        self.assertIsNone(s["tax_exemption"]["cents"])
+        self.assertIn("legislação municipal", s["tax_exemption"]["message"])
+        self.assertEqual(len(s["rows"]), 10)
+        self.assertIsNone(s["updated_at"]); self.assertEqual(s["cell"], "D4")
+        self.assertEqual(s["rows"][0]["rate"]["cotista_bps"], 350)
+    def test_snapshot_com_municipio(self):
+        s = engine.resolve_snapshot(self.rs, "nne", "D4", {"tax_exemption_limit_cents": 123400, "source": "Lei X"})
+        self.assertEqual(s["tax_exemption"]["cents"], 123400); self.assertEqual(s["tax_exemption"]["source"], "Lei X")
+
+
+class EngineDiffTests(unittest.TestCase):
+    def setUp(self): self.rs = engine.load_seed()
+    def test_mark_user_changes(self):
+        new = copy.deepcopy(self.rs); new["brackets"][0]["rates"]["nne"]["normal_bps"] = 410
+        out = engine.mark_user_changes(self.rs, new)
+        self.assertEqual(out["brackets"][0]["meta"]["status"], "user")
+        self.assertEqual(out["brackets"][1]["meta"]["status"], self.rs["brackets"][1]["meta"]["status"])
+    def test_status_manual_preservado(self):
+        new = copy.deepcopy(self.rs); new["brackets"][0]["rates"]["nne"]["normal_bps"] = 410
+        new["brackets"][0]["meta"]["status"] = "confirmed"
+        self.assertEqual(engine.mark_user_changes(self.rs, new)["brackets"][0]["meta"]["status"], "confirmed")
+    def test_diff(self):
+        new = copy.deepcopy(self.rs); new["brackets"][0]["rates"]["nne"]["normal_bps"] = 410
+        self.assertEqual(engine.diff(self.rs, new),
+                         [{"path": "brackets[f1-1].rates.nne.normal_bps", "old": 400, "new": 410}])
 
 
 if __name__ == "__main__":
