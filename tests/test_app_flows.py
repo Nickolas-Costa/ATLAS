@@ -383,9 +383,13 @@ class AtlasFlowTests(unittest.TestCase):
         self.assertIn("Observações do usuário", sections)
 
     def test_abrir_pagina_de_modelos(self):
-        status, data = self.api("POST", "/api/open-models-page", {})
+        # Nunca abrir o navegador de verdade nem acessar o Hugging Face nos testes.
+        with mock.patch("webbrowser.open") as opener:
+            status, data = self.api("POST", "/api/open-models-page", {})
         self.assertEqual(status, 200)
         self.assertEqual(data["status"], "opened")
+        opener.assert_called_once()
+        self.assertIn("huggingface.co", opener.call_args.args[0])
 
     def test_atualizador_informa_indisponibilidade_em_build_de_desenvolvimento(self):
         status, data = self.api("GET", "/api/updates")
