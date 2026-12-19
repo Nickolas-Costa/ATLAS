@@ -40,7 +40,7 @@ def property_limit(rs: dict, bracket: dict, cell: str) -> dict:
     pl = bracket["property_limit"]
     if pl["kind"] == "fixed":
         return {"cents": pl["cents"], "cell": None, "label": "Limite fixo da faixa",
-                "status": bracket["meta"]["status"]}
+                "status": pl["meta"]["status"]}
     m = rs["urban_matrix"]
     if cell not in m["limits_cents"]:
         raise ValueError(f"Célula inválida: {cell}")

@@ -38,6 +38,10 @@ class EngineBracketTests(unittest.TestCase):
         self.assertIsNone(engine.property_limit(self.rs, f1, "D1")["cents"])
         f3 = engine.find_bracket(self.rs, 600000)
         self.assertEqual(engine.property_limit(self.rs, f3, "A1")["cents"], 40000000)
+    def test_limite_fixo_pendente(self):
+        f3 = engine.find_bracket(self.rs, 600000)  # taxa confirmada, limite pendente
+        self.assertEqual(engine.rate_for(self.rs, f3, "nne", False)["status"], "confirmed")
+        self.assertEqual(engine.property_limit(self.rs, f3, "A1")["status"], "pending")
     def test_celula_invalida(self):
         with self.assertRaises(ValueError):
             engine.property_limit(self.rs, engine.find_bracket(self.rs, 1), "Z9")
