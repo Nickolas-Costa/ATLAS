@@ -7,7 +7,7 @@
 
   const STATUS_LABELS = { confirmed: "Confirmada", user: "Do usuário", pending: "A confirmar" };
   const REGIONS = [["nne", "Norte e Nordeste"], ["demais", "Sul, Sudeste e Centro-Oeste"]];
-  const PROGRAM_NAMES = { pro_cotista: "Pró-Cotista", sbpe: "SBPE" };
+  const PROGRAM_NAMES = { mcmv: "Minha Casa, Minha Vida", pro_cotista: "Pró-Cotista", sbpe: "SBPE" };
   const SUBSIDY_COPY = "Referência de elegibilidade — sujeito às condições do programa. Não é garantia de subsídio.";
   const TABS = [
     ["consulta", "Consulta"],
@@ -65,7 +65,12 @@
     const res = await deps.apiFetch(url, options);
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
-    if (!res.ok) throw new Error((data && data.error) || "Erro " + res.status);
+    if (!res.ok) {
+      const err = new Error((data && data.error) || "Erro " + res.status);
+      err.status = res.status;
+      err.issues = (data && data.issues) || null;
+      throw err;
+    }
     return data;
   }
 
@@ -82,14 +87,17 @@
       '<button type="button" class="mapa-tab" role="tab" id="mapa-tab-' + id + '" data-mapa-tab="' + id + '"' +
       ' aria-controls="mapa-panel-' + id + '" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '">' + label + "</button>"
     ).join("");
-    const placeholders = TABS.slice(1).map(([id, label]) =>
+    const bodies = {
+      materiais: '<div class="empty-state mapa-placeholder"><h4>Materiais</h4><p>Disponível em breve nesta versão.</p></div>',
+      regras: '<div data-mapa-regras><p class="mapa-empty">Carregando regras…</p></div>',
+      historico: '<div data-mapa-historico><p class="mapa-empty">Carregando histórico…</p></div>',
+    };
+    const placeholders = TABS.slice(1).map(([id]) =>
       '<div class="mapa-panel" role="tabpanel" id="mapa-panel-' + id + '" aria-labelledby="mapa-tab-' + id + '" tabindex="0" hidden>' +
-      '<div class="empty-state mapa-placeholder"><h4>' + label + "</h4><p>Disponível em breve nesta versão.</p></div></div>"
+      bodies[id] + "</div>"
     ).join("");
-    const municipalities = [["", "Nenhum — escolher hierarquia e porte"]].concat(
-      state.municipalities.map(m => [String(m.id), m.name + (m.uf ? " / " + m.uf : "")])
-    );
     return (
+      '<div class="mapa-seed-wrap" data-mapa-seed hidden></div>' +
       '<div class="mapa-tabs" role="tablist" aria-label="Áreas do Mapa">' + tabs + "</div>" +
       '<div class="mapa-panel" role="tabpanel" id="mapa-panel-consulta" aria-labelledby="mapa-tab-consulta" tabindex="0">' +
         '<div class="mapa-consulta">' +
@@ -104,8 +112,8 @@
               '<select id="mapa-region">' + optionsHtml(REGIONS, state.region) + "</select></div>" +
             '<label class="mapa-check"><input type="checkbox" id="mapa-cotista"> <span>Cotista do FGTS (3 anos ou mais de trabalho sob o regime)</span></label>' +
             '<div class="form-group"><label for="mapa-municipality">Município salvo</label>' +
-              '<select id="mapa-municipality"' + (state.municipalities.length ? "" : " disabled") + ">" + optionsHtml(municipalities, "") + "</select>" +
-              (state.municipalities.length ? "" : '<span class="mapa-hint">Nenhum município salvo ainda.</span>') +
+              '<select id="mapa-municipality"></select>' +
+              '<span id="mapa-municipality-hint" class="mapa-hint">Nenhum município salvo ainda. Cadastre em Regras.</span>' +
             "</div>" +
             '<div class="form-row">' +
               '<div class="form-group"><label for="mapa-hierarchy">Hierarquia urbana</label>' +
@@ -351,7 +359,26 @@
       classify();
     }
 
+    function renderMunicipalityOptions(reapply) {
+      const sel = $("#mapa-municipality");
+      if (!state.municipalities.some(m => String(m.id) === state.municipalityId)) state.municipalityId = "";
+      sel.innerHTML = optionsHtml([["", "Nenhum — escolher hierarquia e porte"]].concat(
+        state.municipalities.map(m => [String(m.id), m.name + (m.uf ? " / " + m.uf : "")])
+      ), state.municipalityId);
+      sel.disabled = !state.municipalities.length;
+      $("#mapa-municipality-hint").hidden = !!state.municipalities.length;
+      // Reaplica região/célula do município (pode ter sido editado ou excluído).
+      if (reapply) sel.dispatchEvent(new Event("change"));
+    }
+
+    const rules = createRules(root, deps, {
+      getMunicipalities: () => state.municipalities,
+      setMunicipalities: list => { state.municipalities = list; renderMunicipalityOptions(true); },
+      onRulesChanged: onLocationChange,
+    });
+
     function selectTab(id, focus) {
+      if (id === "regras" || id === "historico") rules.ensureLoaded();
       root.querySelectorAll("[data-mapa-tab]").forEach(tab => {
         const on = tab.dataset.mapaTab === id;
         tab.setAttribute("aria-selected", on ? "true" : "false");
@@ -423,9 +450,703 @@
       state.cell = snapshot.cell;
       state.municipalities = (munis && munis.municipalities) || [];
       root.innerHTML = layoutHtml(state);
+      renderMunicipalityOptions(false);
       wire();
+      rules.wire();
+      rules.refreshSeed();
       renderAll();
     });
+  }
+
+  // ==========================================================================
+  // Regras (editor com rascunho), municípios e histórico — carregados na
+  // primeira abertura de Regras/Histórico. O servidor valida e marca "user".
+  // ==========================================================================
+  const META_STATUS = [["confirmed", "Confirmada"], ["user", "Do usuário"], ["pending", "A confirmar"]];
+  const EFFECTIVE = [["em_vigor", "Em vigor"], ["aguardando_regulamentacao", "Aguardando regulamentação"]];
+  const REL_LABELS = { simples: "Relacionamento simples", plus: "Relacionamento plus", plus_one_of: "Plus — atender a um destes" };
+  const PATH_WORDS = {
+    brackets: "Faixas", programs: "Modalidades", urban_matrix: "Matriz urbana", subsidy: "Subsídio", notes: "notas",
+    rates: "taxa", nne: "Norte e Nordeste", demais: "demais regiões", normal_bps: "normal", status: "status",
+    income: "renda", income_min_cents: "renda mínima", income_max_cents: "renda máxima", cotista_eligible: "elegível a cotista",
+    property_limit: "limite do imóvel", cents: "valor", meta: "fonte e status", source: "fonte", date: "data",
+    effective_status: "vigência", limits_cents: "limite", cell_status: "status da célula", default_cell: "célula padrão",
+    income_limit_cents: "renda limite", single_person_limit_cents: "limite unipessoal", rate_bps: "taxa",
+    property_limit_cents: "limite do imóvel", cotista_discount_bps: "desconto cotista", requirements: "requisitos",
+    relationship: "relacionamento", seed_version: "versão do padrão", label: "nome", id: "identificador",
+  };
+  const plainMoney = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // Caminhos no formato das issues do servidor: "brackets[f1-1].rates.nne.normal_bps".
+  function pathTokens(path) {
+    const out = [];
+    String(path).replace(/\[([^\]]+)\]|([^.[\]]+)/g, (m, id, key) => { out.push(id !== undefined ? { id } : { key }); return m; });
+    return out;
+  }
+  function pathStep(cur, t) {
+    if (cur === null || cur === undefined) return undefined;
+    if (t.id !== undefined) return Array.isArray(cur) ? cur.find(x => x && x.id === t.id) : undefined;
+    return cur[t.key];
+  }
+  function getPath(obj, path) { return pathTokens(path).reduce(pathStep, obj); }
+  function setPath(obj, path, value) {
+    const ts = pathTokens(path);
+    const last = ts.pop();
+    let cur = obj;
+    ts.forEach(t => {
+      let next = pathStep(cur, t);
+      if (next === null || next === undefined) { next = {}; cur[t.key] = next; }
+      cur = next;
+    });
+    cur[last.key] = value;
+  }
+  const sameValue = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+  // Issue em "x.income" vale para "x.income_min_cents"; em "x.meta" vale para "x.meta.source".
+  const pathMatches = (field, issue) => !!issue && (field === issue || field.startsWith(issue + "_") || field.startsWith(issue + "."));
+
+  // "4,50" → 450 bps. Aceita vírgula ou ponto (não há milhar em taxa).
+  function parseRateInput(text) {
+    const m = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(String(text || "").replace(/%|\s/g, ""));
+    return m ? Number(m[1]) * 100 + Number((m[2] || "").padEnd(2, "0")) : null;
+  }
+
+  function formatDateTime(iso) {
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? (iso || "") : d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  }
+
+  function pathLabel(path) {
+    if (!path) return "Geral";
+    return pathTokens(path).map(t => t.id !== undefined
+      ? (PROGRAM_NAMES[t.id] || t.id.toUpperCase())
+      : (PATH_WORDS[t.key] || t.key)).join(" › ");
+  }
+
+  function displayValue(kind, v) {
+    if (kind === "money") return formatMoney(v);
+    if (kind === "rate") return formatRate(v);
+    if (kind === "bool") return v ? "Sim" : "Não";
+    if (kind === "status") return STATUS_LABELS[v] || v || "vazio";
+    if (kind === "effective") return (EFFECTIVE.find(e => e[0] === v) || [0, v || "vazio"])[1];
+    if (kind === "lines") return (v || []).length + ((v || []).length === 1 ? " item" : " itens");
+    const s = v ? String(v) : "vazio";
+    return s.length > 40 ? s.slice(0, 40) + "…" : s;
+  }
+
+  function diffValue(path, v) {
+    if (v === null || v === undefined) return "—";
+    if (typeof v === "number") return /_cents(\.|$)/.test(path) ? formatMoney(v) : /_bps$/.test(path) ? formatRate(v) : String(v);
+    if (typeof v === "boolean") return v ? "Sim" : "Não";
+    if (typeof v === "string") return /status$/.test(path) ? displayValue(/effective/.test(path) ? "effective" : "status", v) : v;
+    if (Array.isArray(v) && v.every(x => typeof x !== "object")) return v.join("; ") || "—";
+    if (v.group && v.sub) return v.group + " · " + v.sub + " (subfaixa inteira)";
+    if ("normal_bps" in v) return formatRate(v.normal_bps);
+    const s = JSON.stringify(v);
+    return s.length > 120 ? s.slice(0, 117) + "…" : s;
+  }
+
+  function diffTableHtml(diff, beforeLabel, afterLabel) {
+    if (!diff.length) return '<p class="mapa-empty">Nenhuma diferença nas regras.</p>';
+    return '<p class="mapa-sub">' + diff.length + (diff.length === 1 ? " campo diferente" : " campos diferentes") + "</p>" +
+      '<div class="table-wrap"><table class="data-table mapa-diff-table"><thead><tr><th scope="col">Campo</th>' +
+      '<th scope="col">' + esc(beforeLabel) + '</th><th scope="col">' + esc(afterLabel) + "</th></tr></thead><tbody>" +
+      diff.map(d => '<tr><th scope="row" title="' + esc(d.path) + '">' + esc(pathLabel(d.path)) + "</th>" +
+        "<td>" + esc(diffValue(d.path, d.old)) + "</td><td>" + esc(diffValue(d.path, d.new)) + "</td></tr>").join("") +
+      "</tbody></table></div>";
+  }
+
+  function issuesListHtml(items) {
+    return "<ul>" + items.map(i => '<li class="mapa-issue-' + (i.level === "error" ? "error" : "warning") + '"><strong>' +
+      (i.level === "error" ? "Erro" : "Aviso") + "</strong> · " + esc(pathLabel(i.path)) + ": " + esc(i.message) + "</li>").join("") + "</ul>";
+  }
+
+  function createRules(root, deps, hooks) {
+    const rs = {
+      active: null, draft: null, history: [], issues: [], parseErrors: {}, seed: null, seedOpen: false,
+      loading: null, validateSeq: 0, validating: false, busy: false, diffFor: null, editingMuni: null,
+    };
+    const $ = sel => root.querySelector(sel);
+    const post = (url, body) => requestJson(deps, url, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
+    });
+    let fieldSeq = 0;
+    let validateTimer = null;
+
+    const isDirty = () => !!rs.active && !sameValue(rs.active.payload, rs.draft);
+    const errorCount = () => Object.keys(rs.parseErrors).length + rs.issues.filter(i => i.level === "error").length;
+    const isNewBracketPath = path => {
+      const m = /^brackets\[([^\]]+)\]/.exec(path);
+      return !!m && !rs.active.payload.brackets.some(b => b.id === m[1]);
+    };
+
+    // --- Campos ---
+    function fieldHtml(kind, path, label, opts) {
+      opts = opts || {};
+      const value = getPath(rs.draft, path);
+      const id = "mapa-rf-" + (++fieldSeq);
+      const attrs = ' id="' + id + '" data-path="' + esc(path) + '" data-kind="' + kind + '"' +
+        (opts.nullable ? " data-nullable" : "") + ' aria-describedby="' + id + '-note"' +
+        (opts.inline ? ' aria-label="' + esc(label) + '"' : "");
+      let control;
+      if (kind === "bool") control = '<input type="checkbox"' + attrs + (value ? " checked" : "") + ">";
+      else if (kind === "status" || kind === "effective") control = "<select" + attrs + ">" + optionsHtml(kind === "status" ? META_STATUS : EFFECTIVE, value) + "</select>";
+      else if (kind === "lines" || kind === "longtext") {
+        control = '<textarea rows="' + (kind === "lines" ? 4 : 2) + '"' + attrs + ">" + esc(kind === "lines" ? (value || []).join("\n") : value) + "</textarea>";
+      } else {
+        const shown = kind === "money" ? (value === null || value === undefined ? "" : plainMoney.format(value / 100))
+          : kind === "rate" ? (value === null || value === undefined ? "" : (value / 100).toFixed(2).replace(".", ",")) : (value || "");
+        control = '<input type="' + (kind === "date" ? "date" : "text") + '"' + attrs + ' value="' + esc(shown) + '"' +
+          (kind === "money" || kind === "rate" ? ' inputmode="decimal" autocomplete="off" spellcheck="false"' : "") +
+          (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : "") + ">";
+      }
+      return '<div class="form-group mapa-field' + (opts.inline ? " mapa-field-inline" : "") + (kind === "bool" ? " mapa-field-bool" : "") + '">' +
+        (opts.inline ? "" : '<label for="' + id + '">' + esc(label) + "</label>") + control +
+        '<span class="mapa-field-note" id="' + id + '-note"></span></div>';
+    }
+
+    function readField(el) {
+      const kind = el.dataset.kind;
+      if (kind === "bool") return { value: el.checked };
+      const raw = el.value;
+      if (kind === "money" || kind === "rate") {
+        if (!raw.trim()) return el.hasAttribute("data-nullable") ? { value: null } : { error: "Obrigatório." };
+        const v = kind === "money" ? parseMoneyInput(raw) : parseRateInput(raw);
+        return v === null ? { error: "Valor inválido. Ex.: " + (kind === "money" ? "3.200,01" : "4,50") } : { value: v };
+      }
+      if (kind === "lines") return { value: raw.split("\n").map(x => x.trim()).filter(Boolean) };
+      return { value: kind === "longtext" || kind === "text" ? raw.trim() : raw };
+    }
+
+    function updateNote(el) {
+      const path = el.dataset.path;
+      const kind = el.dataset.kind;
+      const pe = rs.parseErrors[path];
+      const issues = pe ? [] : rs.issues.filter(i => pathMatches(path, i.path));
+      const parts = pe ? ['<span class="mapa-note-error">' + esc(pe) + "</span>"] : issues.map(i =>
+        '<span class="mapa-note-' + (i.level === "error" ? "error" : "warning") + '">' + esc(i.message) + "</span>");
+      const before = getPath(rs.active.payload, path);
+      const after = getPath(rs.draft, path);
+      const changed = !isNewBracketPath(path) && !sameValue(before, after);
+      if (changed) {
+        parts.push('<span class="mapa-note-diff">Atual: ' + esc(displayValue(kind, before)) +
+          (kind === "lines" || kind === "longtext" || kind === "text" ? "" : " → novo: " + esc(displayValue(kind, after))) + "</span>");
+      }
+      root.querySelector("#" + el.id + "-note").innerHTML = parts.join("");
+      el.setAttribute("aria-invalid", pe || issues.some(i => i.level === "error") ? "true" : "false");
+      el.closest(".mapa-field").classList.toggle("mapa-field-changed", changed);
+    }
+
+    function metaHtml(path, title) {
+      const meta = getPath(rs.draft, path) || {};
+      return '<details class="mapa-meta-edit"><summary>' + esc(title) + ' <span data-meta-badge="' + esc(path) + '">' + statusBadge(meta) + "</span></summary>" +
+        '<div class="mapa-meta-grid">' +
+          fieldHtml("text", path + ".source", "Fonte", { placeholder: "Ex.: texto oficial, circular, URL" }) +
+          fieldHtml("date", path + ".date", "Data") +
+          fieldHtml("status", path + ".status", "Status") +
+          fieldHtml("effective", path + ".effective_status", "Vigência") +
+          '<div class="mapa-meta-wide">' + fieldHtml("longtext", path + ".notes", "Notas") + "</div>" +
+        "</div></details>";
+    }
+
+    function sectionHtml(title, desc, body) {
+      return '<section class="mapa-block mapa-rules-section"><div class="mapa-block-head"><h3>' + esc(title) + "</h3>" +
+        (desc ? "<p>" + esc(desc) + "</p>" : "") + "</div>" + body + "</section>";
+    }
+
+    // --- Editor ---
+    function bracketRows(b, siblings, regions, cols) {
+      const p = "brackets[" + b.id + "]";
+      const name = b.group + " · " + b.sub;
+      const fixed = b.property_limit.kind === "fixed";
+      return "<tr>" +
+        '<th scope="row">' + esc(b.sub) + ' <span class="mapa-cell-id">' + esc(b.id) + "</span>" +
+          (isNewBracketPath(p) ? ' <span class="mapa-tag">Nova</span>' : "") + "</th>" +
+        "<td>" + fieldHtml("money", p + ".income_min_cents", "Renda mínima — " + name, { inline: true }) + "</td>" +
+        "<td>" + fieldHtml("money", p + ".income_max_cents", "Renda máxima — " + name, { inline: true }) + "</td>" +
+        regions.map(r => "<td>" + fieldHtml("rate", p + ".rates." + r.id + ".normal_bps", "Taxa normal " + r.name + " — " + name,
+          { inline: true, nullable: true }) + "</td>").join("") +
+        "<td>" + fieldHtml("bool", p + ".cotista_eligible", "Elegível a cotista — " + name, { inline: true }) + "</td>" +
+        "<td>" + (fixed ? fieldHtml("money", p + ".property_limit.cents", "Limite do imóvel — " + name, { inline: true })
+          : '<span class="mapa-sub">Matriz urbana</span>') + "</td>" +
+        '<td><button type="button" class="btn btn-ghost btn-xs" data-action="remove-sub" data-id="' + esc(b.id) + '"' +
+          (siblings < 2 ? " disabled" : "") + ' aria-label="Remover ' + esc(name) + '">Remover</button></td></tr>' +
+        '<tr class="mapa-meta-row"><td colspan="' + cols + '">' + metaHtml(p + ".meta", "Fonte e status de " + name) +
+          (fixed ? metaHtml(p + ".property_limit.meta", "Fonte e status do limite do imóvel") : "") + "</td></tr>";
+    }
+
+    function renderEditor() {
+      fieldSeq = 0;
+      const d = rs.draft;
+      const regions = d.regions;
+      const cols = 6 + regions.length;
+      const groups = [];
+      d.brackets.forEach(b => {
+        let g = groups.find(x => x.name === b.group);
+        if (!g) groups.push(g = { name: b.group, items: [] });
+        g.items.push(b);
+      });
+      const bracketTable =
+        '<div class="table-wrap"><table class="data-table mapa-rules-table"><thead><tr><th scope="col">Subfaixa</th>' +
+        '<th scope="col">Renda mínima (R$)</th><th scope="col">Renda máxima (R$)</th>' +
+        regions.map(r => '<th scope="col">Taxa normal · ' + esc(r.name) + " (%)</th>").join("") +
+        '<th scope="col">Cotista</th><th scope="col">Limite do imóvel (R$)</th><th scope="col"><span class="visually-hidden">Ações</span></th></tr></thead>' +
+        groups.map(g => '<tbody><tr class="mapa-group-row"><th scope="rowgroup" colspan="' + (cols - 1) + '">' + esc(g.name) + "</th>" +
+          '<td><button type="button" class="btn btn-secondary btn-xs" data-action="add-sub" data-group="' + esc(g.name) + '">Adicionar subfaixa</button></td></tr>' +
+          g.items.map(b => bracketRows(b, g.items.length, regions, cols)).join("") + "</tbody>").join("") +
+        "</table></div>";
+
+      const discount = d.programs.filter(p => "cotista_discount_bps" in p).map(p => {
+        const base = "programs[" + p.id + "]";
+        return '<div class="mapa-rules-grid">' + fieldHtml("rate", base + ".cotista_discount_bps", "Desconto na taxa (p.p.)") + "</div>" +
+          metaHtml(base + ".meta", "Fonte e status do desconto");
+      }).join("");
+
+      const m = d.urban_matrix;
+      const matrix = '<div class="table-wrap"><table class="data-table mapa-rules-matrix"><thead><tr><th scope="col">Hierarquia / Porte</th>' +
+        m.population_bands.map(b => '<th scope="col">' + esc(b.id + " · " + b.name) + "</th>").join("") + "</tr></thead><tbody>" +
+        m.hierarchies.map(h => '<tr><th scope="row">' + esc(h.id + " · " + h.name) + "</th>" + m.population_bands.map(b => {
+          const id = h.id + b.id;
+          const st = m.cell_status[id];
+          return "<td>" + fieldHtml("money", "urban_matrix.limits_cents." + id, "Limite " + id + " — " + h.name + ", " + b.name,
+            { inline: true, nullable: true, placeholder: "Não definido" }) +
+            (st === "pending" || st === "user" ? statusBadge(st) : "") + "</td>";
+        }).join("") + "</tr>").join("") + "</tbody></table></div>" +
+        '<p class="mapa-hint">Vale para ' + esc((m.applies_to || []).join(" e ")) + '. Campo vazio = "Não definido". Células alteradas passam a "Do usuário" ao salvar.</p>' +
+        metaHtml("urban_matrix.meta", "Fonte e status da matriz");
+
+      const subsidy = '<div class="mapa-rules-grid">' +
+        fieldHtml("money", "subsidy.income_limit_cents", "Renda familiar limite (R$)") +
+        fieldHtml("money", "subsidy.single_person_limit_cents", "Limite para família unipessoal (R$)") + "</div>" +
+        '<p class="mapa-hint">' + esc(SUBSIDY_COPY) + "</p>" + metaHtml("subsidy.meta", "Fonte e status do subsídio");
+
+      const programs = d.programs.filter(p => "rate_bps" in p).map(p => {
+        const base = "programs[" + p.id + "]";
+        const lists = (Array.isArray(p.requirements) ? [["requirements", "Requisitos (um por linha)"]] : [])
+          .concat(Object.keys(p.relationship || {}).map(k => ["relationship." + k, (REL_LABELS[k] || k) + " (um por linha)"]));
+        return '<div class="mapa-program"><h4>' + esc(PROGRAM_NAMES[p.id] || p.name) + "</h4>" +
+          '<div class="mapa-rules-grid">' + fieldHtml("rate", base + ".rate_bps", "Taxa (% a.a.)") +
+          ("property_limit_cents" in p ? fieldHtml("money", base + ".property_limit_cents", "Limite do imóvel (R$)", { nullable: true }) : "") +
+          "</div>" + lists.map(([k, label]) => fieldHtml("lines", base + "." + k, label)).join("") +
+          metaHtml(base + ".meta", "Fonte e status de " + (PROGRAM_NAMES[p.id] || p.name)) + "</div>";
+      }).join("");
+
+      $("[data-rules-editor]").innerHTML =
+        '<div class="mapa-rules-bar">' +
+          '<p data-bar-status aria-live="polite"></p>' +
+          '<div class="mapa-actions">' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-action="restore-default">Restaurar padrão</button>' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-action="discard">Descartar alterações</button>' +
+            '<button type="button" class="btn btn-primary btn-sm" data-action="save">Salvar versão</button>' +
+          "</div>" +
+        "</div>" +
+        '<p class="mapa-hint">Nada muda na Consulta até salvar. Ao salvar, cada item alterado passa a "Do usuário", ' +
+          "a menos que você mesmo mude o status dele em \"Fonte e status\" (por exemplo, para Confirmada, informando a fonte).</p>" +
+        '<div class="mapa-issues" data-rules-issues aria-live="polite" hidden></div>' +
+        sectionHtml("Faixas e taxas", "Taxas normais (não cotista), em % ao ano. Taxa vazia = não configurada.", bracketTable) +
+        sectionHtml("Desconto cotista", "Reduz a taxa normal nas subfaixas elegíveis. Não se aplica à Faixa 4.", discount) +
+        sectionHtml("Matriz urbana", "Limite do imóvel por hierarquia urbana e porte populacional.", matrix) +
+        sectionHtml("Subsídio", "", subsidy) +
+        sectionHtml("Modalidades", "Alternativas mostradas na Consulta.", programs) +
+        sectionHtml("Notas", "Exibidas no rodapé da Consulta.",
+          '<div class="mapa-rules-notes">' + fieldHtml("lines", "notes", "Notas gerais (uma por linha)") + "</div>");
+      refreshNotes();
+    }
+
+    function refreshNotes() {
+      if (!rs.active || !$("[data-rules-editor] .mapa-rules-bar")) return;
+      root.querySelectorAll("[data-rules-editor] [data-path]").forEach(updateNote);
+      const items = Object.entries(rs.parseErrors).map(([path, message]) => ({ level: "error", path, message })).concat(rs.issues);
+      const box = $("[data-rules-issues]");
+      box.hidden = !items.length;
+      box.innerHTML = items.length ? issuesListHtml(items) : "";
+      renderBar();
+    }
+
+    function renderBar() {
+      const status = $("[data-bar-status]");
+      if (!status) return;
+      const dirty = isDirty();
+      const errors = errorCount();
+      const warnings = rs.issues.length - rs.issues.filter(i => i.level === "error").length;
+      let text = "Versão ativa v" + rs.active.version + " · " + (dirty ? "alterações não salvas" : "sem alterações");
+      if (rs.validating) text += " · validando…";
+      else if (errors) text += " · " + errors + (errors === 1 ? " erro impede" : " erros impedem") + " salvar";
+      else if (warnings) text += " · " + warnings + (warnings === 1 ? " aviso" : " avisos");
+      status.textContent = text;
+      $('[data-action="save"]').disabled = !dirty || errors > 0 || rs.busy;
+      $('[data-action="discard"]').disabled = !dirty || rs.busy;
+      $('[data-action="restore-default"]').disabled = rs.busy;
+    }
+
+    function onFieldChange(el) {
+      const path = el.dataset.path;
+      const r = readField(el);
+      if (r.error) {
+        rs.parseErrors[path] = r.error;
+      } else {
+        delete rs.parseErrors[path];
+        const rate = /^(.*\.rates\.[^.]+)\.normal_bps$/.exec(path);
+        const current = rate && getPath(rs.active.payload, rate[1]);
+        if (rate && r.value === null) setPath(rs.draft, rate[1], null);
+        else if (rate && current && current.normal_bps === r.value) setPath(rs.draft, rate[1], structuredClone(current));
+        else {
+          setPath(rs.draft, path, r.value);
+          // O "status" próprio da taxa (seed) não tem campo no editor: editar o valor o dispensa.
+          if (rate) delete getPath(rs.draft, rate[1]).status;
+        }
+        const meta = /^(.*\.meta)\.(status|effective_status)$/.exec(path);
+        if (meta) root.querySelector('[data-meta-badge="' + CSS.escape(meta[1]) + '"]').innerHTML = statusBadge(getPath(rs.draft, meta[1]));
+      }
+      updateNote(el);
+      scheduleValidate();
+    }
+
+    function scheduleValidate() {
+      clearTimeout(validateTimer);
+      rs.validating = true;
+      ++rs.validateSeq; // invalida resposta em voo de um rascunho anterior
+      refreshNotes();
+      validateTimer = setTimeout(validateNow, 300);
+    }
+
+    async function validateNow() {
+      clearTimeout(validateTimer);
+      const seq = ++rs.validateSeq;
+      rs.validating = true;
+      renderBar();
+      let issues;
+      try {
+        issues = (await post("/api/mapa/ruleset/validate", { payload: rs.draft })).issues || [];
+      } catch (err) {
+        issues = err.issues || [{ level: "error", path: "", message: "Não foi possível validar: " + err.message }];
+      }
+      if (seq !== rs.validateSeq) return;
+      rs.validating = false;
+      rs.issues = issues;
+      refreshNotes();
+    }
+
+    function addSub(group) {
+      const list = rs.draft.brackets;
+      const items = list.filter(b => b.group === group);
+      const last = items[items.length - 1];
+      const prefix = last.id.replace(/\d+$/, "");
+      const n = Math.max.apply(null, list.filter(b => b.id.startsWith(prefix)).map(b => Number(b.id.slice(prefix.length)) || 0)) + 1;
+      const nb = structuredClone(last);
+      nb.id = prefix + n;
+      nb.sub = "Sub " + n;
+      nb.income_min_cents = nb.income_max_cents = last.income_max_cents + 1;
+      nb.meta = Object.assign({}, nb.meta, { source: "", status: "user", notes: "" });
+      list.splice(list.indexOf(last) + 1, 0, nb);
+      renderEditor();
+      scheduleValidate();
+      const input = root.querySelector('[data-path="brackets[' + CSS.escape(nb.id) + '].income_max_cents"]');
+      if (input) input.focus();
+    }
+
+    function removeSub(id) {
+      rs.draft.brackets = rs.draft.brackets.filter(b => b.id !== id);
+      Object.keys(rs.parseErrors).forEach(p => { if (p.startsWith("brackets[" + id + "]")) delete rs.parseErrors[p]; });
+      renderEditor();
+      scheduleValidate();
+    }
+
+    async function discard() {
+      if (!(await deps.confirmDialog("Descartar todas as alterações não salvas?", "Descartar"))) return;
+      rs.draft = structuredClone(rs.active.payload);
+      rs.parseErrors = {};
+      renderEditor();
+      validateNow();
+    }
+
+    // Toda mudança de versão passa por aqui: recarrega editor, histórico, aviso do padrão e Consulta.
+    async function mutate(call, okMsg) {
+      rs.busy = true;
+      renderBar();
+      try {
+        const v = await call();
+        deps.toast(okMsg + " Versão " + v.version + " ativa.", "toast-success");
+        await reload();
+        refreshSeed();
+        hooks.onRulesChanged();
+        return { ok: true };
+      } catch (err) {
+        deps.toast("Mapa: " + err.message, "toast-error");
+        return { ok: false, err };
+      } finally {
+        rs.busy = false;
+        renderBar();
+      }
+    }
+
+    async function restoreDefault(fromSeed) {
+      const msg = (fromSeed
+        ? "Aplicar as novas regras padrão do app? "
+        : "Restaurar as regras padrão do app? ") +
+        "Será criada uma nova versão; as anteriores continuam no Histórico." +
+        (isDirty() ? " As alterações não salvas no editor serão descartadas." : "");
+      if (!(await deps.confirmDialog(msg, fromSeed ? "Aplicar" : "Restaurar padrão"))) return;
+      await mutate(() => post("/api/mapa/ruleset/restore-default"), fromSeed ? "Novas regras padrão aplicadas." : "Regras padrão restauradas.");
+    }
+
+    function openSave() {
+      const dlg = $("[data-save-dialog]");
+      const input = dlg.querySelector("input");
+      input.value = "";
+      dlg.showModal();
+      input.focus();
+    }
+
+    async function saveWithNote(note) {
+      if (!note) return;
+      const res = await mutate(() => post("/api/mapa/ruleset/save", { payload: rs.draft, note }), "Versão salva.");
+      if (!res.ok && res.err.issues) {
+        rs.issues = res.err.issues;
+        refreshNotes();
+      }
+    }
+
+    // --- Municípios (salvos na hora; fora do versionamento) ---
+    function renderMunis() {
+      const box = $("[data-rules-munis]");
+      if (!box || !rs.active) return;
+      const list = hooks.getMunicipalities();
+      const m = rs.active.payload.urban_matrix;
+      const hName = id => (m.hierarchies.find(h => h.id === id) || { name: id }).name;
+      const regionName = id => (REGIONS.find(r => r[0] === id) || [0, id])[1];
+      const editing = list.find(x => x.id === rs.editingMuni) || null;
+      const val = k => (editing ? editing[k] : "") || "";
+      const rows = list.length ? list.map(x =>
+        "<tr><td><strong>" + esc(x.name) + "</strong> / " + esc(x.uf) + "</td><td>" + esc(regionName(x.region)) + "</td>" +
+        '<td><span class="mapa-cell-id">' + esc(x.hierarchy + x.population_band) + "</span> " + esc(hName(x.hierarchy)) + "</td>" +
+        '<td class="mapa-num">' + (x.tax_exemption_limit_cents === null ? "Não configurado" : formatMoney(x.tax_exemption_limit_cents)) + "</td>" +
+        "<td>" + esc(x.source || "—") + (x.date ? '<span class="mapa-sub">' + esc(formatDate(x.date)) + "</span>" : "") + "</td>" +
+        '<td class="mapa-actions"><button type="button" class="btn btn-ghost btn-xs" data-action="muni-edit" data-id="' + x.id + '" aria-label="Editar ' + esc(x.name) + '">Editar</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="muni-delete" data-id="' + x.id + '" aria-label="Excluir ' + esc(x.name) + '">Excluir</button></td></tr>'
+      ).join("") : '<tr><td colspan="6" class="text-center">Nenhum município cadastrado.</td></tr>';
+      const choose = [["", "Selecione…"]];
+      box.innerHTML =
+        '<div class="mapa-block-head"><h3>Municípios</h3><p>Salvos na hora; não entram nas versões de regras nem são apagados ao restaurar.</p></div>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Município</th><th scope="col">Região</th>' +
+        '<th scope="col">Célula</th><th scope="col">Limite de isenção</th><th scope="col">Fonte</th><th scope="col"><span class="visually-hidden">Ações</span></th></tr></thead>' +
+        "<tbody>" + rows + "</tbody></table></div>" +
+        '<form class="panel mapa-muni-form" data-muni-form>' +
+          "<h4>" + (editing ? "Editar " + esc(editing.name) : "Novo município") + "</h4>" +
+          '<div class="mapa-rules-grid">' +
+            '<div class="form-group"><label for="mapa-mun-name">Nome</label><input id="mapa-mun-name" type="text" maxlength="120" required value="' + esc(val("name")) + '"></div>' +
+            '<div class="form-group"><label for="mapa-mun-uf">UF</label><input id="mapa-mun-uf" type="text" maxlength="2" required pattern="[A-Za-z]{2}" value="' + esc(val("uf")) + '"></div>' +
+            '<div class="form-group"><label for="mapa-mun-region">Região</label><select id="mapa-mun-region" required>' + optionsHtml(choose.concat(REGIONS), val("region")) + "</select></div>" +
+            '<div class="form-group"><label for="mapa-mun-hierarchy">Hierarquia urbana</label><select id="mapa-mun-hierarchy" required>' +
+              optionsHtml(choose.concat(m.hierarchies.map(h => [h.id, h.id + " · " + h.name])), val("hierarchy")) + "</select></div>" +
+            '<div class="form-group"><label for="mapa-mun-band">Porte populacional</label><select id="mapa-mun-band" required>' +
+              optionsHtml(choose.concat(m.population_bands.map(b => [b.id, b.id + " · " + b.name])), val("population_band")) + "</select></div>" +
+            '<div class="form-group"><label for="mapa-mun-tax">Limite de isenção de impostos (R$)</label>' +
+              '<input id="mapa-mun-tax" type="text" inputmode="decimal" autocomplete="off" placeholder="Vazio = não configurado" aria-describedby="mapa-mun-tax-hint" value="' +
+              esc(editing && editing.tax_exemption_limit_cents !== null ? plainMoney.format(editing.tax_exemption_limit_cents / 100) : "") + '">' +
+              '<span id="mapa-mun-tax-hint" class="mapa-hint">Ex.: 250.000,00</span></div>' +
+            '<div class="form-group"><label for="mapa-mun-source">Fonte</label><input id="mapa-mun-source" type="text" maxlength="300" value="' + esc(val("source")) + '"></div>' +
+            '<div class="form-group"><label for="mapa-mun-date">Data</label><input id="mapa-mun-date" type="date" value="' + esc(val("date")) + '"></div>' +
+          "</div>" +
+          '<div class="form-group"><label for="mapa-mun-notes">Notas</label><textarea id="mapa-mun-notes" rows="2">' + esc(val("notes")) + "</textarea></div>" +
+          '<p class="mapa-hint">Hierarquia e porte vêm da classificação oficial do município; o app não os deduz da população.</p>' +
+          '<div class="mapa-actions">' +
+            (editing ? '<button type="button" class="btn btn-ghost btn-sm" data-action="muni-cancel">Cancelar edição</button>' : "") +
+            '<button type="submit" class="btn btn-secondary btn-sm">' + (editing ? "Salvar município" : "Adicionar município") + "</button>" +
+          "</div>" +
+        "</form>";
+    }
+
+    async function refreshMunis() {
+      const data = await requestJson(deps, "/api/mapa/municipalities");
+      hooks.setMunicipalities(data.municipalities || []);
+      renderMunis();
+    }
+
+    async function saveMuni(form) {
+      const v = k => form.querySelector("#mapa-mun-" + k).value.trim();
+      const taxInput = form.querySelector("#mapa-mun-tax");
+      const tax = v("tax") ? parseMoneyInput(v("tax")) : null;
+      const badTax = !!v("tax") && tax === null;
+      taxInput.setAttribute("aria-invalid", badTax ? "true" : "false");
+      form.querySelector("#mapa-mun-tax-hint").textContent = badTax ? "Valor inválido. Use o formato 250.000,00." : "Ex.: 250.000,00";
+      if (badTax) { taxInput.focus(); return; }
+      const body = {
+        name: v("name"), uf: v("uf").toUpperCase(), region: v("region"), hierarchy: v("hierarchy"),
+        population_band: v("band"), tax_exemption_limit_cents: tax, source: v("source"), date: v("date"), notes: v("notes"),
+      };
+      if (rs.editingMuni !== null) body.id = rs.editingMuni;
+      try {
+        await post("/api/mapa/municipalities/save", body);
+        deps.toast("Município salvo.", "toast-success");
+        rs.editingMuni = null;
+        await refreshMunis();
+      } catch (err) {
+        deps.toast("Mapa: " + err.message, "toast-error");
+      }
+    }
+
+    async function deleteMuni(id) {
+      const m = hooks.getMunicipalities().find(x => x.id === id);
+      if (!m || !(await deps.confirmDialog("Excluir o município " + m.name + "? A Consulta que o usa volta à seleção manual.", "Excluir"))) return;
+      try {
+        await post("/api/mapa/municipalities/delete", { id });
+        if (rs.editingMuni === id) rs.editingMuni = null;
+        deps.toast("Município excluído.", "toast-success");
+        await refreshMunis();
+      } catch (err) {
+        deps.toast("Mapa: " + err.message, "toast-error");
+      }
+    }
+
+    // --- Histórico ---
+    function renderHistory() {
+      const box = $("[data-mapa-historico]");
+      box.innerHTML =
+        '<div class="mapa-block-head"><h3>Versões das regras</h3><p>Restaurar cria uma nova versão; nenhuma versão é apagada.</p></div>' +
+        '<div class="table-wrap"><table class="data-table mapa-history-table"><thead><tr><th scope="col">Versão</th><th scope="col">Data</th>' +
+        '<th scope="col">Nota</th><th scope="col"><span class="visually-hidden">Ações</span></th></tr></thead><tbody>' +
+        rs.history.map(h => "<tr" + (h.version === rs.diffFor ? ' class="mapa-row-active"' : "") + ">" +
+          '<td class="mapa-num">v' + h.version + (h.is_active ? ' <span class="mapa-tag">Ativa</span>' : "") + "</td>" +
+          '<td class="mapa-num">' + esc(formatDateTime(h.created_at)) + "</td><td>" + esc(h.note || "—") + "</td>" +
+          '<td class="mapa-actions">' + (h.is_active ? "" :
+            '<button type="button" class="btn btn-ghost btn-xs" data-action="diff" data-version="' + h.version + '" aria-expanded="' + (h.version === rs.diffFor) + '">Ver diferenças</button>' +
+            '<button type="button" class="btn btn-secondary btn-xs" data-action="restore-version" data-version="' + h.version + '">Restaurar esta versão</button>') +
+          "</td></tr>").join("") +
+        '</tbody></table></div><div class="mapa-history-detail" data-history-detail aria-live="polite"></div>';
+    }
+
+    async function showDiff(version) {
+      rs.diffFor = rs.diffFor === version ? null : version;
+      renderHistory();
+      if (rs.diffFor === null) return;
+      const box = $("[data-history-detail]");
+      box.innerHTML = '<p class="mapa-empty">Carregando diferenças…</p>';
+      const activeV = rs.active.version;
+      try {
+        const d = await requestJson(deps, "/api/mapa/diff?from=" + version + "&to=" + activeV);
+        if (rs.diffFor !== version) return;
+        box.innerHTML = "<h4>Diferenças entre a v" + version + " e a versão ativa</h4>" +
+          diffTableHtml(d.diff, "v" + version, "Ativa (v" + activeV + ")");
+      } catch (err) {
+        if (rs.diffFor === version) box.innerHTML = '<p class="mapa-warning" role="alert">' + esc(err.message) + "</p>";
+      }
+    }
+
+    async function restoreVersion(version) {
+      const msg = "Restaurar a versão " + version + "? Será criada uma nova versão com essas regras; a atual continua no Histórico." +
+        (isDirty() ? " As alterações não salvas no editor serão descartadas." : "");
+      if (!(await deps.confirmDialog(msg, "Restaurar"))) return;
+      const res = await mutate(() => post("/api/mapa/ruleset/restore-version", { version }), "Versão " + version + " restaurada.");
+      if (!res.ok && res.err.issues) {
+        $("[data-history-detail]").innerHTML = '<p class="mapa-warning" role="alert">A versão ' + version +
+          " não pode ser restaurada: as regras dela não passam na validação atual.</p>" + issuesListHtml(res.err.issues);
+      }
+    }
+
+    // --- Aviso de novo padrão (seed) ---
+    async function refreshSeed() {
+      try {
+        rs.seed = (await requestJson(deps, "/api/mapa/seed-update")).update;
+      } catch (err) {
+        rs.seed = null;
+      }
+      renderSeed();
+    }
+
+    function renderSeed() {
+      const box = $("[data-mapa-seed]");
+      box.hidden = !rs.seed;
+      box.innerHTML = !rs.seed ? "" :
+        '<div class="mapa-seed" role="status"><p><strong>Novas regras padrão disponíveis</strong> · padrão v' + esc(rs.seed.seed_version) +
+        " do app. Nada muda até você aplicar.</p>" +
+        '<div class="mapa-actions"><button type="button" class="btn btn-ghost btn-sm" data-action="seed-diff" aria-expanded="' + rs.seedOpen + '">' +
+        (rs.seedOpen ? "Ocultar mudanças" : "Ver mudanças") + "</button>" +
+        '<button type="button" class="btn btn-secondary btn-sm" data-action="seed-apply">Aplicar</button></div></div>' +
+        (rs.seedOpen ? diffTableHtml(rs.seed.diff, "Regras ativas", "Novo padrão") : "");
+    }
+
+    // --- Carga e eventos ---
+    async function reload() {
+      const [active, hist] = await Promise.all([
+        requestJson(deps, "/api/mapa/ruleset"),
+        requestJson(deps, "/api/mapa/history"),
+      ]);
+      rs.active = active;
+      rs.draft = structuredClone(active.payload);
+      rs.history = hist.history;
+      rs.parseErrors = {};
+      rs.issues = [];
+      rs.diffFor = null;
+      const panel = $("[data-mapa-regras]");
+      if (!panel.querySelector("[data-rules-editor]")) {
+        panel.innerHTML = '<div data-rules-editor class="mapa-rules"></div><section class="mapa-block" data-rules-munis></section>' +
+          '<dialog class="mapa-dialog" data-save-dialog aria-labelledby="mapa-save-title"><form method="dialog" data-save-form>' +
+            '<h3 id="mapa-save-title">Salvar nova versão</h3>' +
+            "<p>A versão atual continua no Histórico e pode ser restaurada.</p>" +
+            '<div class="form-group"><label for="mapa-save-note">Nota da versão</label>' +
+              '<input id="mapa-save-note" type="text" maxlength="200" required pattern=".*\\S.*" autocomplete="off" aria-describedby="mapa-save-hint" placeholder="Ex.: taxa da Faixa 1 conforme nova circular">' +
+              '<span id="mapa-save-hint" class="mapa-hint">Obrigatória, até 200 caracteres.</span></div>' +
+            '<div class="modal-actions"><button value="cancel" formnovalidate class="btn btn-secondary btn-sm">Cancelar</button>' +
+            '<button value="ok" class="btn btn-primary btn-sm">Salvar versão</button></div>' +
+          "</form></dialog>";
+      }
+      renderEditor();
+      renderMunis();
+      renderHistory();
+      validateNow();
+    }
+
+    function ensureLoaded() {
+      if (!rs.loading) {
+        rs.loading = reload().catch(err => {
+          rs.loading = null;
+          const html = '<div class="mapa-load-error" role="alert"><span>Não foi possível carregar as regras: ' + esc(err.message) +
+            '</span><button type="button" class="btn btn-secondary btn-sm" data-action="reload">Tentar novamente</button></div>';
+          $("[data-mapa-regras]").innerHTML = html;
+          $("[data-mapa-historico]").innerHTML = html;
+        });
+      }
+      return rs.loading;
+    }
+
+    const ACTIONS = {
+      "reload": () => ensureLoaded(),
+      "add-sub": b => addSub(b.dataset.group),
+      "remove-sub": b => removeSub(b.dataset.id),
+      "discard": () => discard(),
+      "restore-default": () => restoreDefault(false),
+      "save": () => openSave(),
+      "muni-edit": b => { rs.editingMuni = Number(b.dataset.id); renderMunis(); $("#mapa-mun-name").focus(); },
+      "muni-cancel": () => { rs.editingMuni = null; renderMunis(); },
+      "muni-delete": b => deleteMuni(Number(b.dataset.id)),
+      "diff": b => showDiff(Number(b.dataset.version)),
+      "restore-version": b => restoreVersion(Number(b.dataset.version)),
+      "seed-diff": () => { rs.seedOpen = !rs.seedOpen; renderSeed(); },
+      "seed-apply": () => restoreDefault(true),
+    };
+
+    function wire() {
+      root.addEventListener("click", e => {
+        const b = e.target.closest("[data-action]");
+        if (b && !b.disabled && ACTIONS[b.dataset.action]) ACTIONS[b.dataset.action](b);
+      });
+      root.addEventListener("change", e => {
+        if (e.target.matches("[data-rules-editor] [data-path]")) onFieldChange(e.target);
+      });
+      root.addEventListener("submit", e => {
+        if (e.target.matches("[data-muni-form]")) {
+          e.preventDefault();
+          saveMuni(e.target);
+        } else if (e.target.matches("[data-save-form]")) {
+          // Trata o submit direto (o evento "close" do <dialog> é assíncrono).
+          e.preventDefault();
+          e.target.closest("dialog").close();
+          if (e.submitter && e.submitter.value === "ok") saveWithNote(e.target.querySelector("input").value.trim());
+        }
+      });
+    }
+
+    return { ensureLoaded, refreshSeed, wire };
   }
 
   window.AtlasMapa = {

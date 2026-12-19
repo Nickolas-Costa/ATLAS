@@ -116,6 +116,9 @@ def _get(handler, route, params):
     elif route == "ruleset":
         v = _param(params, "version")
         handler._json(_found(store.get_version, _int(v, "version")) if v else store.active())
+    elif route == "diff":
+        a, b = (_found(store.get_version, _int(_param(params, k), k))["payload"] for k in ("from", "to"))
+        handler._json({"diff": engine.diff(a, b)})
     elif route == "history":
         handler._json({"history": store.history()})
     elif route == "seed-update":

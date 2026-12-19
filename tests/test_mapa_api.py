@@ -109,6 +109,16 @@ class MapaApiTests(unittest.TestCase):
         self.assertEqual(self.get("/api/mapa/ruleset?version=999")[0], 404)
         self.assertEqual(self.post("/api/mapa/ruleset/restore-version", {"version": 999})[0], 404)
 
+    def test_diff_entre_versoes(self):
+        self._save(lambda rs: rs["brackets"][0]["rates"]["nne"].update(normal_bps=410))
+        s, d = self.get("/api/mapa/diff?from=1&to=2")
+        self.assertEqual(s, 200)
+        taxa = [x for x in d["diff"] if x["path"] == "brackets[f1-1].rates.nne.normal_bps"]
+        self.assertEqual(taxa, [{"path": "brackets[f1-1].rates.nne.normal_bps", "old": 400, "new": 410}])
+        self.assertEqual(self.get("/api/mapa/diff?from=1&to=1")[1], {"diff": []})
+        self.assertEqual(self.get("/api/mapa/diff?from=1&to=999")[0], 404)
+        self.assertEqual(self.get("/api/mapa/diff?from=1")[0], 400)
+
     def test_brand_traversal(self):
         for name in ("..%2Fatlas.sqlite", "x.exe", "../atlas.sqlite"):
             self.assertEqual(self.call("GET", f"/api/mapa/brand?name={name}")[0], 400, name)

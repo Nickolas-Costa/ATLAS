@@ -13,7 +13,7 @@
 .mapa-tab:hover { color: var(--text-primary); }
 .mapa-tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--brand); font-weight: 600; }
 
-.mapa-panel { display: flex; flex-direction: column; gap: var(--space-4); outline-offset: 4px; }
+.mapa-panel { display: flex; flex-direction: column; gap: var(--space-4); outline-offset: 4px; min-width: 0; position: relative; }
 .mapa-panel[hidden] { display: none; }
 .mapa-placeholder { padding: var(--space-6) 0; }
 
@@ -91,9 +91,90 @@
 .mapa-footnote ul { padding-left: var(--space-4); }
 .mapa-warning { color: var(--danger); font-weight: 500; }
 
+/* --- Aviso de novo padrão --- */
+.mapa-seed-wrap { display: flex; flex-direction: column; gap: var(--space-2); }
+.mapa-seed-wrap[hidden] { display: none; }
+.mapa-seed {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4); background: var(--surface-1);
+  border: 1px solid var(--border-subtle); border-left: 2px solid var(--info); border-radius: var(--radius-md);
+  font-size: 13px;
+}
+.mapa-actions { display: inline-flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+
+/* --- Editor de regras --- */
+.mapa-rules, .mapa-rules-section, [data-mapa-regras], [data-mapa-historico] { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.mapa-rules-bar {
+  position: sticky; top: calc(-1 * var(--space-4)); z-index: 5; /* cobre o padding do painel rolável */
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3); background: var(--surface-1);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+}
+.mapa-rules-bar p { font-size: 13px; color: var(--text-secondary); }
+.mapa-issues { font-size: 12.5px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+.mapa-issues[hidden] { display: none; }
+.mapa-issues ul, .mapa-history-detail ul { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.mapa-issue-error strong { color: var(--danger); }
+.mapa-issue-warning strong { color: var(--warning); }
+.mapa-rules-section h3, .mapa-history-detail h4, .mapa-program h4, .mapa-muni-form h4 { font-size: 15px; line-height: 22px; font-weight: 600; }
+.mapa-rules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
+.mapa-program { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.mapa-program:first-of-type { border-top: none; padding-top: 0; }
+.mapa-rules-notes textarea { min-height: 80px; }
+
+.mapa-field textarea { resize: vertical; }
+.mapa-field-note { display: flex; flex-direction: column; font-size: 11.5px; line-height: 16px; }
+.mapa-field-note:empty { display: none; }
+.mapa-note-error { color: var(--danger); }
+.mapa-note-warning { color: var(--warning); }
+.mapa-note-diff { color: var(--text-muted); }
+.mapa-field-changed input, .mapa-field-changed select, .mapa-field-changed textarea { border-color: var(--info); }
+.mapa-field [aria-invalid="true"] { border-color: var(--danger); }
+.mapa-field-inline input[type="text"] { width: 112px; font-variant-numeric: tabular-nums; }
+.mapa-field-inline input[data-kind="rate"] { width: 76px; }
+.mapa-field-bool input { width: 15px; height: 15px; padding: 0; accent-color: var(--brand); }
+
+.mapa-rules-table td, .mapa-rules-table th, .mapa-rules-matrix td { padding: 6px 10px; }
+.mapa-rules-table th[scope="row"] { white-space: nowrap; font-weight: 500; }
+.mapa-rules-table .mapa-group-row th, .mapa-rules-table .mapa-group-row td { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.mapa-rules-table .mapa-meta-row td { padding-top: 0; }
+.mapa-rules-matrix td .mapa-badge { margin-top: 4px; }
+.mapa-meta-edit { font-size: 12.5px; }
+.mapa-meta-edit + .mapa-meta-edit { margin-top: var(--space-1); }
+.mapa-meta-edit summary { cursor: pointer; color: var(--text-secondary); padding: 2px 0; }
+.mapa-meta-edit[open] summary { margin-bottom: var(--space-2); }
+.mapa-meta-grid {
+  display: grid; grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(140px, 1fr)); gap: var(--space-2) var(--space-3);
+  max-width: 900px; padding: var(--space-2) 0;
+}
+.mapa-meta-wide { grid-column: 1 / -1; }
+
+.mapa-muni-form { gap: var(--space-3); }
+.mapa-muni-form [aria-invalid="true"] { border-color: var(--danger); }
+.mapa-muni-form .mapa-actions { justify-content: flex-end; }
+td.mapa-actions { display: table-cell; white-space: nowrap; text-align: right; }
+
+/* --- Diálogo de salvar --- */
+.mapa-dialog {
+  margin: auto; max-width: 440px; width: calc(100% - 32px);
+  background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border-default); border-radius: var(--radius-xl); padding: var(--space-5);
+  box-shadow: 0 12px 30px rgba(0,0,0,.25);
+}
+.mapa-dialog::backdrop { background: rgba(0,0,0,.5); }
+.mapa-dialog form { display: flex; flex-direction: column; gap: var(--space-3); }
+.mapa-dialog h3 { font-size: 18px; font-weight: 600; }
+.mapa-dialog p { font-size: 13px; color: var(--text-secondary); }
+
+/* --- Histórico --- */
+.mapa-history-detail { display: flex; flex-direction: column; gap: var(--space-2); }
+.mapa-history-table .mapa-row-active td { background: var(--surface-2); }
+.mapa-diff-table th[scope="row"] { color: var(--text-secondary); font-weight: 500; white-space: normal; }
+
 @media (max-width: 960px) {
   .mapa-consulta { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .mapa-facts { grid-template-columns: minmax(0, 1fr); }
+  .mapa-meta-grid { grid-template-columns: minmax(0, 1fr); }
 }
