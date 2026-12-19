@@ -8,7 +8,7 @@ data/
 *.sqlite
 *.sqlite3
 *.json
-!seed_data/*.json
+!seed_data/**/*.json
 vector_index.json
 archived_versions/
 

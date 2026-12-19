@@ -1,0 +1,482 @@
+{
+  "schema": 1,
+  "seed_version": 1,
+  "domain": "habitacional",
+  "label": "Condições habitacionais 2027",
+  "effective_from": null,
+  "regions": [
+    {
+      "id": "nne",
+      "name": "Norte e Nordeste"
+    },
+    {
+      "id": "demais",
+      "name": "Demais regiões"
+    }
+  ],
+  "programs": [
+    {
+      "id": "mcmv",
+      "name": "Minha Casa, Minha Vida",
+      "cotista_discount_bps": 50,
+      "meta": {
+        "source": "Guia de financiamento 2026 (material anterior)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": "Redução de 0,5 p.p. para quem comprova 3 anos ou mais de trabalho sob o regime do FGTS, somados em uma ou mais empresas. Não se aplica à Faixa 4."
+      }
+    },
+    {
+      "id": "pro_cotista",
+      "name": "Pró-Cotista",
+      "rate_bps": 866,
+      "property_limit_cents": 50000000,
+      "requirements": [
+        "Aplica-se apenas a imóveis novos e em construção",
+        "Pelo menos um dos participantes deve comprovar 3 anos de trabalho sob o regime do FGTS",
+        "Possuir vínculo atual ou saldo na conta vinculada do FGTS de no mínimo 10% do valor de avaliação do imóvel na data da assinatura"
+      ],
+      "meta": {
+        "source": "Guia de financiamento 2026 (material anterior)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": ""
+      }
+    },
+    {
+      "id": "sbpe",
+      "name": "SBPE",
+      "rate_bps": 1138,
+      "relationship": {
+        "simples": [
+          "Possuir conta corrente ativa na CAIXA",
+          "Ter cartão de crédito CAIXA ativo",
+          "Chave Pix CPF"
+        ],
+        "plus": [
+          "Atender a todos os critérios do Relacionamento Simples"
+        ],
+        "plus_one_of": [
+          "Receber o salário pela CAIXA (mais indicado para clientes com renda comprovada)",
+          "Liberar o Open Finance (mais indicado para clientes assalariados)"
+        ]
+      },
+      "meta": {
+        "source": "Guia de financiamento 2026 (material anterior)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": ""
+      }
+    }
+  ],
+  "brackets": [
+    {
+      "id": "f1-1",
+      "program": "mcmv",
+      "group": "Faixa 1",
+      "sub": "Sub 1",
+      "income_min_cents": 0,
+      "income_max_cents": 216000,
+      "rates": {
+        "nne": {
+          "normal_bps": 400
+        },
+        "demais": {
+          "normal_bps": 425
+        }
+      },
+      "cotista_eligible": true,
+      "property_limit": {
+        "kind": "urban_matrix"
+      },
+      "meta": {
+        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": "Taxa da tabela auxiliar."
+      }
+    },
+    {
+      "id": "f1-2",
+      "program": "mcmv",
+      "group": "Faixa 1",
+      "sub": "Sub 2",
+      "income_min_cents": 216001,
+      "income_max_cents": 285000,
+      "rates": {
+        "nne": {
+          "normal_bps": 425
+        },
+        "demais": {
+          "normal_bps": 450
+        }
+      },
+      "cotista_eligible": true,
+      "property_limit": {
+        "kind": "urban_matrix"
+      },
+      "meta": {
+        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": ""
+      }
+    },
+    {
+      "id": "f1-3",
+      "program": "mcmv",
+      "group": "Faixa 1",
+      "sub": "Sub 3",
+      "income_min_cents": 285001,
+      "income_max_cents": 320000,
+      "rates": {
+        "nne": {
+          "normal_bps": 450
+        },
+        "demais": {
+          "normal_bps": 475
+        }
+      },
+      "cotista_eligible": true,
+      "property_limit": {
+        "kind": "urban_matrix"
+      },
+      "meta": {
+        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": ""
+      }
+    },
+    {
+      "id": "f2-1",
+      "program": "mcmv",
+      "group": "Faixa 2",
+      "sub": "Sub 1",
+      "income_min_cents": 320001,
+      "income_max_cents": 350000,
+      "rates": {
+        "nne": {
+          "normal_bps": 475
+        },
+        "demais": {
+          "normal_bps": 500
+        }
+      },
+      "cotista_eligible": true,
+      "property_limit": {
+        "kind": "urban_matrix"
+      },
+      "meta": {
+        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": "Guia 2026 + tabela auxiliar."
+      }
+    },
+    {
+      "id": "f2-2",
+      "program": "mcmv",
+      "group": "Faixa 2",
+      "sub": "Sub 2",
+      "income_min_cents": 350001,
+      "income_max_cents": 400000,
+      "rates": {
+        "nne": {
+          "normal_bps": 550
+        },
+        "demais": null
+      },
+      "cotista_eligible": true,
+      "property_limit": {
+        "kind": "urban_matrix"
+      },
+      "meta": {
+        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": "Região 'demais' não configurada."
+      }
+    },
+    {
+      "id": "f2-3",
+      "program": "mcmv",
+      "group": "Faixa 2",
+      "sub": "Sub 3",
+      "income_min_cents": 400001,
+      "income_max_cents": 500000,
+      "rates": {
+        "nne": {
+          "normal_bps": 650
+        },
+        "demais": {
+          "normal_bps": 700
+        }
+      },
+      "cotista_eligible": true,
+      "property_limit": {
+        "kind": "urban_matrix"
+      },
+      "meta": {
+        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": ""
+      }
+    },
+    {
+      "id": "f3-1",
+      "program": "mcmv",
+      "group": "Faixa 3",
+      "sub": "Sub 1",
+      "income_min_cents": 500001,
+      "income_max_cents": 760000,
+      "rates": {
+        "nne": {
+          "normal_bps": 750
+        },
+        "demais": {
+          "normal_bps": 750,
+          "status": "pending"
+        }
+      },
+      "cotista_eligible": true,
+      "property_limit": {
+        "kind": "fixed",
+        "cents": 40000000,
+        "meta": {
+          "source": "Guia 2026",
+          "date": "2026-12-17",
+          "status": "pending",
+          "effective_status": "em_vigor",
+          "notes": ""
+        }
+      },
+      "meta": {
+        "source": "Texto oficial CCFGTS (reunião extraordinária de 17/12/2026)",
+        "date": "2026-12-17",
+        "status": "confirmed",
+        "effective_status": "aguardando_regulamentacao",
+        "notes": "Antes 8,16%. Região 'demais' = N/NE (texto oficial não distingue)."
+      }
+    },
+    {
+      "id": "f3-2",
+      "program": "mcmv",
+      "group": "Faixa 3",
+      "sub": "Sub 2",
+      "income_min_cents": 760001,
+      "income_max_cents": 960000,
+      "rates": {
+        "nne": {
+          "normal_bps": 816
+        },
+        "demais": {
+          "normal_bps": 816,
+          "status": "pending"
+        }
+      },
+      "cotista_eligible": true,
+      "property_limit": {
+        "kind": "fixed",
+        "cents": 40000000,
+        "meta": {
+          "source": "Guia 2026",
+          "date": "2026-12-17",
+          "status": "pending",
+          "effective_status": "em_vigor",
+          "notes": ""
+        }
+      },
+      "meta": {
+        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
+        "date": "2026-12-17",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": "Inferido: faixa não citada no texto oficial; mantida a taxa anterior de 8,16%."
+      }
+    },
+    {
+      "id": "f4-1",
+      "program": "mcmv",
+      "group": "Faixa 4",
+      "sub": "Sub 1",
+      "income_min_cents": 960001,
+      "income_max_cents": 1160000,
+      "rates": {
+        "nne": {
+          "normal_bps": 900
+        },
+        "demais": {
+          "normal_bps": 900,
+          "status": "pending"
+        }
+      },
+      "cotista_eligible": false,
+      "property_limit": {
+        "kind": "fixed",
+        "cents": 60000000,
+        "meta": {
+          "source": "Guia 2026",
+          "date": "2026-12-17",
+          "status": "pending",
+          "effective_status": "em_vigor",
+          "notes": ""
+        }
+      },
+      "meta": {
+        "source": "Texto oficial CCFGTS (reunião extraordinária de 17/12/2026)",
+        "date": "2026-12-17",
+        "status": "confirmed",
+        "effective_status": "aguardando_regulamentacao",
+        "notes": "Antes 10%. Região 'demais' = N/NE (texto oficial não distingue)."
+      }
+    },
+    {
+      "id": "f4-2",
+      "program": "mcmv",
+      "group": "Faixa 4",
+      "sub": "Sub 2",
+      "income_min_cents": 1160001,
+      "income_max_cents": 1300000,
+      "rates": {
+        "nne": {
+          "normal_bps": 1000
+        },
+        "demais": {
+          "normal_bps": 1000,
+          "status": "pending"
+        }
+      },
+      "cotista_eligible": false,
+      "property_limit": {
+        "kind": "fixed",
+        "cents": 60000000,
+        "meta": {
+          "source": "Guia 2026",
+          "date": "2026-12-17",
+          "status": "pending",
+          "effective_status": "em_vigor",
+          "notes": ""
+        }
+      },
+      "meta": {
+        "source": "Texto oficial CCFGTS (reunião extraordinária de 17/12/2026)",
+        "date": "2026-12-17",
+        "status": "confirmed",
+        "effective_status": "em_vigor",
+        "notes": "Texto oficial cita 11,8 mil como início da faixa."
+      }
+    }
+  ],
+  "urban_matrix": {
+    "hierarchies": [
+      {
+        "id": "A",
+        "name": "Grande Metrópole Nacional"
+      },
+      {
+        "id": "B",
+        "name": "Metrópoles"
+      },
+      {
+        "id": "C",
+        "name": "Capitais Regionais"
+      },
+      {
+        "id": "D",
+        "name": "Centros Sub-Regionais"
+      }
+    ],
+    "population_bands": [
+      {
+        "id": "1",
+        "name": "Acima de 750 mil hab."
+      },
+      {
+        "id": "2",
+        "name": "De 300 a 750 mil hab."
+      },
+      {
+        "id": "3",
+        "name": "De 100 a 300 mil hab."
+      },
+      {
+        "id": "4",
+        "name": "Abaixo de 100 mil hab."
+      }
+    ],
+    "limits_cents": {
+      "A1": 29000000,
+      "A2": 28000000,
+      "A3": 26000000,
+      "A4": 24500000,
+      "B1": 28000000,
+      "B2": 27000000,
+      "B3": 25500000,
+      "B4": 24000000,
+      "C1": 27500000,
+      "C2": 26500000,
+      "C3": 25000000,
+      "C4": 23500000,
+      "D1": null,
+      "D2": 24500000,
+      "D3": 24000000,
+      "D4": 22500000
+    },
+    "default_cell": "D4",
+    "applies_to": [
+      "Faixa 1",
+      "Faixa 2"
+    ],
+    "cell_status": {
+      "A1": "confirmed",
+      "A2": "confirmed",
+      "A3": "confirmed",
+      "A4": "confirmed",
+      "B1": "confirmed",
+      "B2": "confirmed",
+      "B3": "confirmed",
+      "B4": "confirmed",
+      "C1": "confirmed",
+      "C2": "confirmed",
+      "C3": "confirmed",
+      "C4": "confirmed",
+      "D1": "confirmed",
+      "D2": "confirmed",
+      "D3": "pending",
+      "D4": "pending"
+    },
+    "meta": {
+      "source": "Texto oficial CCFGTS (reunião extraordinária de 17/12/2026)",
+      "date": "2026-12-17",
+      "status": "confirmed",
+      "effective_status": "em_vigor",
+      "notes": "D3 e D4 aparecem só no gráfico (pending); D1 inexistente."
+    }
+  },
+  "subsidy": {
+    "income_limit_cents": 400000,
+    "single_person_limit_cents": 305000,
+    "guaranteed": false,
+    "meta": {
+      "source": "Guia de financiamento 2026 (material anterior)",
+      "date": "2026-12-17",
+      "status": "pending",
+      "effective_status": "em_vigor",
+      "notes": "Referência: aplicável até renda familiar de R$ 4.000,00; famílias unipessoais (sem dependente) até R$ 3.050,00. Sujeito às demais condições do programa."
+    }
+  },
+  "notes": [
+    "Taxas armazenadas como taxa normal (não cotista); cotista = normal − desconto do programa, quando elegível."
+  ]
+}
