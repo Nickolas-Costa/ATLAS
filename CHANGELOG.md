@@ -10,6 +10,27 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.6.0] — Mapa: condições habitacionais e guia CAIXA
+
+### Added
+- Aba **Mapa** (logo após Início, card principal da Home): consulta de
+  condições habitacionais por renda, região, cotista e município/classificação
+  urbana (faixa, taxa normal/cotista, limite do imóvel, subsídio de referência).
+- Base de regras versionada com fonte, data e status por regra (confirmada /
+  do usuário / pendente) e vigência; só o texto oficial do CCFGTS de
+  17/12/2026 consta como confirmado.
+- Editor de regras com validação, histórico (diff, restauração sem apagar
+  versões), restaurar padrão, aviso de novas regras padrão e cadastro de
+  municípios.
+- Gerador do Guia de Financiamento Habitacional (A4 paisagem) com prévia e
+  impressão/PDF; logos e fontes lidos de `%LOCALAPPDATA%\Atlas\brand`, fora
+  do repositório; marca do parceiro configurável.
+- Documentação do módulo em `docs/MAPA.md`.
+
+### Changed
+- Home: o Mapa passa a ser a capacidade principal (`DECISIONS §22/§23`); a
+  busca documental permanece na Home e na navegação.
+
 ## [0.5.3] — Hub do Atlas e atualização in-app
 
 ### Added
