@@ -74,12 +74,33 @@ Pré-requisito: `python app.py` (ou o `Atlas.exe`).
 ### Home hub
 1. Confirme que o app abre em **Início**, sem redirecionar para outra aba
    depois que as sessões recentes carregam.
-2. Confira os quatro destinos: **Buscar e compreender**, **Organizar
+2. Confira os destinos (o **Mapa** em destaque; aba logo após Início):
+   **Buscar e compreender**, **Organizar
    documentos**, **Usar ferramentas** e **Normalizar matrícula**.
 3. Use cada card e confirme que ele abre a área correspondente. O botão
    **Buscar na base** também deve abrir Buscar.
 4. Verifique que a Busca permanece destacada como caminho principal e que a
    Home não exibe estatísticas ou dados inventados.
+
+### Aba Mapa
+(Detalhes em `docs/MAPA.md`.)
+1. **Consulta**: informe renda, região, cotista e município/célula; confira
+   faixa, taxa normal/cotista, limite do imóvel e status (confirmada / do
+   usuário / pendente). Teste as fronteiras 2.160,00 / 2.160,01 / 9.600,01 /
+   13.000,01 (acima do teto indica SBPE).
+2. **Regras (editor)**: altere uma taxa, informe nota e salve; o item passa a
+   "do usuário". Faixas sobrepostas ou taxa negativa devem bloquear o salvar
+   com erro inline.
+3. **Histórico**: veja o diff entre versões e restaure uma; a restauração cria
+   nova versão (nenhuma some). "Restaurar padrão" também.
+4. **Municípios**: adicione/edite/exclua; sobrevivem a "Restaurar padrão".
+5. **Materiais / Guia**: ajuste título, blocos, região e célula; a prévia A4
+   atualiza; **Imprimir / Salvar PDF** gera A4 paisagem igual à prévia, com
+   regras pendentes marcadas e rodapé com data e aviso legal.
+6. **Offline**: sem rede, o Mapa funciona igual (sem CDN/fontes remotas).
+7. **Marca ausente**: sem `%LOCALAPPDATA%\Atlas\brand`, a prévia avisa e o
+   guia sai sem logo e com fonte do sistema; **Abrir pasta da marca** abre a
+   pasta; com `caixa-logo.svg|png` e `parceiro-logo.svg|png` os logos aparecem.
 
 ### Ferramenta: Matrícula
 1. Cole o texto recebido em **Texto de entrada**.

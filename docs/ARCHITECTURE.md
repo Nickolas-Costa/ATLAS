@@ -3,7 +3,7 @@
 > Estado técnico atual e direção alvo (`DECISIONS.md §7`).
 > Complexidade só entra com problema concreto que a justifique.
 
-## Estado atual (v0.5.1) — app desktop, Python no back
+## Estado atual (v0.6.0) — app desktop, Python no back
 
 ```
 app.py                →  entrypoint único (janela pywebview; fallback navegador)
@@ -24,6 +24,14 @@ server.py             →  ThreadingHTTPServer stdlib, só loopback 127.0.0.1,
        /api/glossary/{add,update,delete} /api/professions/{add,update,delete,match,restore}
        /api/tools/{normalize-matricula,organize-matricula}
        /api/open-models-{page,folder}
+  GET  /api/mapa/{snapshot,ruleset,diff,history,seed-update,municipalities,
+                  materials,brand-status,brand}   (delegado a mapa/api.py)
+  POST /api/mapa/{ruleset/{validate,save,restore-default,restore-version},
+                  classify,municipalities/{save,delete},materials/{save,delete},
+                  brand/open-folder}
+mapa/               →  módulo Mapa (docs/MAPA.md): engine (motor puro), store
+                        (versões das regras, municípios, materiais no
+                        atlas.sqlite), api (handlers das rotas); sem dependência nova
 rag/assistant.py    →  AtlasAssistant (orquestrador; alias legado CaixaRAGAssistant)
 rag/                →  chunker, versioning (substituição validada e transacional),
                         retriever (similaridade de cosseno + boost textual +
@@ -37,11 +45,13 @@ parsers/            →  txt/md, rtf, pdf (via pypdf), docx, xlsx/csv, zip
                         (todos offline; ZIP com limites anti-traversal/bomb)
 ui/                 →  HTML/CSS/JS estáticos + assets/ (identidade oficial);
                         Home hub para Busca, Biblioteca, Ferramentas e Matrícula
-seed_data/          →  professions.json (seed idempotente, embutido no build)
+seed_data/          →  professions.json (seed idempotente, embutido no build);
+                        mapa/habitacional.json (regras padrão versionadas)
 tests/              →  unittest isolados (jornada, segurança, UI, sintaxe JS)
 data do usuário     →  %LOCALAPPDATA%\Atlas (gitignored; migra uma vez do legado)
                         documents/, atlas.sqlite, vector_index.json, models/,
-                        logs/, webview/
+                        logs/, webview/, brand/ (logos/fontes do Mapa, fornecidos
+                        pelo usuário; config.BRAND_DIR; nunca no repositório)
 ```
 
 Fluxo de documentos: **Parsing → Chunking → Embeddings → Indexação/recuperação**,

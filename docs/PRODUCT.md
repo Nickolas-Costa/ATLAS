@@ -36,6 +36,16 @@ Hierarquia do produto: **Encontrar → Entender → Cruzar → Preparar → Exec
 externamente.** Ferramentas locais podem reduzir fricção dentro desses
 fluxos, mas não substituem a orientação em meio à informação como propósito.
 
+## Mapa
+
+O **Mapa** é a capacidade principal do app no dia a dia: uma base estruturada
+de regras (primeira aplicação: condições de financiamento habitacional CAIXA)
+com fonte, data e status por regra, que alimenta consulta (renda, região,
+cotista, município → faixa, taxa, limite do imóvel) e materiais
+personalizados (Guia de Financiamento Habitacional em PDF). É **informativo**:
+não faz análise de crédito nem simulação oficial. Um simulador futuro
+reutilizará as mesmas regras. Detalhes em `MAPA.md`.
+
 ## Camadas
 
 1. **Conhecimento** — documentos, normativos, manuais, versões, fontes,
@@ -57,8 +67,9 @@ SIOPI/Rauzee, plataforma de automação corporativa, chatbot genérico.
 ## Experiência principal
 
 A Home organiza as capacidades em destinos claros e leva a cada fluxo sem
-interpor etapas. Busca e respostas documentais apoiadas por fontes continuam
-centrais; documentos e ferramentas permanecem visíveis. A experiência de
+interpor etapas. O **Mapa** é o destino de maior destaque e tem aba logo após
+Início (`DECISIONS §22`). Busca e respostas documentais apoiadas por fontes
+continuam centrais; documentos e ferramentas permanecem visíveis. A experiência de
 Matrícula mantém entrada e resultado revisáveis, mas não ocupa o lugar da
 proposta global do produto.
 

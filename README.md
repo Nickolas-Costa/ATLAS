@@ -21,6 +21,12 @@ Documentacao complementar: [produto](docs/PRODUCT.md),
 
 ## O que o Atlas faz
 
+- **Mapa:** base de regras de financiamento habitacional CAIXA com fonte e
+  status por regra: consulta (faixa, taxa, limite do imóvel), editor com
+  histórico e gerador do Guia de Financiamento Habitacional em PDF. Informativo:
+  não substitui simulação, análise de crédito nem as condições oficiais da
+  CAIXA. Logos e fontes da marca ficam em `%LOCALAPPDATA%\Atlas\brand` (fora
+  do repositório). Ver [docs/MAPA.md](docs/MAPA.md).
 - **Atlas Search:** busca instantânea em documentos e itens, com `/` focando a busca pelo teclado.
 - **Respostas com fonte:** toda resposta indica documento, versão e trecho de origem, com inspetor de citações lateral.
 - **Biblioteca local:** cada categoria mantém apenas a versão vigente; a nova versão validada substitui a anterior.
@@ -34,7 +40,7 @@ Documentacao complementar: [produto](docs/PRODUCT.md),
 ## Como usar
 
 1. Abra o **Atlas** pelo atalho no Desktop ou no menu Iniciar. A tela inicial
-   resume os caminhos do app: **Buscar**, **Documentos**, **Ferramentas** e
+   resume os caminhos do app: **Mapa**, **Buscar**, **Documentos**, **Ferramentas** e
    **Matrícula**.
 2. Para encontrar e compreender informação, escolha **Buscar**. Use
    **Atlas Search** para achar conteúdo ou pergunte no campo de consulta

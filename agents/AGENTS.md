@@ -47,12 +47,17 @@ core/             models, database (WAL/FK), vector_store (JSON atômico),
 rag/              chunker, versioning (transacional), retriever,
                   llm_engine (GGUF ou extrativo), assistant (orquestrador)
 parsers/          txt/md, rtf, pdf (pypdf), docx, xlsx/csv, zip (endurecido)
+mapa/             engine (puro: faixa/taxa/limite/validate/diff), store
+                  (versões, municípios, materiais), api (rotas /api/mapa/*);
+                  doc em docs/MAPA.md; UI em ui/js/mapa.js + mapa-guia.js +
+                  ui/css/mapa.css (carregados sob demanda)
 ui/               HTML/CSS/JS vanilla; EntityList (pai) → Glossary/Occupations;
                   boot isolado por init em try/catch
 tests/            unittest isolados; test_ui_syntax (trava SyntaxError fatal)
 packaging/        Atlas.spec (onedir/windowed), installer/Atlas.iss (por usuário),
                   tools/{create_shortcut,import_professions}.py
-seed_data/        professions.json (seed idempotente, nunca sobrescreve edição)
+seed_data/        professions.json (seed idempotente, nunca sobrescreve edição);
+                  mapa/habitacional.json (regras padrão; mudou → subir seed_version)
 ```
 
 ## 4. Contratos que não podem quebrar
@@ -63,6 +68,9 @@ seed_data/        professions.json (seed idempotente, nunca sobrescreve edição
   `[0,1]`; anônimo (`save_history: false`) não persiste nem audita.
 - **Ingestão**: validar parse/chunks/embeddings ANTES de purgar a versão
   vigente; índice em escrita atômica; `file_path` relativo/ID interno.
+- **Mapa**: valores em centavos/bps (nunca float); só texto oficial é
+  `confirmed`; regra pendente nunca sai como confirmada; histórico nunca é
+  apagado; logos/fontes/manual da marca nunca entram no repo (`docs/MAPA.md`).
 - **UI**: sem `onclick` inline; `getElementById` precisa existir no HTML
   (test_ui_syntax + contrato cobrem); inits novos entram em `bootSteps`;
   `aria-*`, foco visível, `prefers-reduced-motion`.
@@ -74,7 +82,7 @@ seed_data/        professions.json (seed idempotente, nunca sobrescreve edição
 ```powershell
 python -m unittest discover -s tests -v   # suíte (isolada, ~segundos)
 python -m unittest tests.test_ui_syntax -v
-python -m compileall -q app.py run.py server.py config.py core rag parsers tests
+python -m compileall -q app.py run.py server.py config.py core rag parsers mapa tests
 git diff --check
 build_exe.bat --app-only                  # exe; feche o Atlas.exe antes
 ```

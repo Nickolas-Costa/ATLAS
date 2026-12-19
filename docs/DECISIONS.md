@@ -6,7 +6,7 @@
 
 **Status:** Em definição
 **Versão:** 1.0
-**Última atualização:** 2026-12-07
+**Última atualização:** 2026-12-19
 
 > **Registro de rebrand 2026-09-07 (branch `redesign/atlas-v1.0.0`):**
 > produto renomeado `CAIXA RAG` → **Atlas** em código, UI, docs e scripts;
@@ -109,6 +109,10 @@ O Atlas **não deve se transformar em**:
 - substituto de Rauzee;
 - plataforma geral de automação corporativa;
 - chatbot genérico com documentos anexados.
+
+O **Mapa** (§11) é consulta informativa de regras: não é análise de crédito,
+simulação oficial nem decisão de enquadramento; sempre apresenta fonte, data e
+status (confirmada / do usuário / pendente) e nunca trata subsídio como garantido.
 
 Automação completa de SIOPI/Rauzee permanece no projeto **OSSYNC**, não no Atlas.
 
@@ -325,6 +329,26 @@ a ferramenta já esteja suficientemente boa. Ela continua como ferramenta de
 apoio; a Home resume as áreas do produto. O formato aceito continua aberto:
 até haver exemplos aprovados, a aplicação não deve chamar a saída de matrícula
 válida.
+
+### Mapa
+
+Capacidade de consulta e geração de materiais a partir de uma **base
+estruturada de regras** (primeira aplicação: condições de financiamento
+habitacional CAIXA). Conceito: uma base de regras → um motor → várias
+apresentações (consulta, guia em PDF e, no futuro, simulador).
+
+- **Fonte única**: regras em JSON versionado (`seed_data/mapa/`) + SQLite; o
+  motor Python decide e a UI só desenha. Sem regra duplicada na UI.
+- **Fonte e status por regra**: só texto oficial citado é `confirmed`; o resto
+  é `pending`; edição do usuário vira `user`. Dado pendente nunca aparece como
+  confirmado nos materiais.
+- **Editável e auditável**: histórico de versões que nunca é apagado;
+  restaurar cria nova versão; novas regras padrão em releases só são
+  aplicadas pelo usuário.
+- **Identidade**: o app segue a identidade Atlas; identidade CAIXA existe só
+  nos materiais gerados. Logos, fontes e manual da marca ficam fora do
+  repositório (pasta do usuário).
+- **Limite**: informativo (§4). Documentação técnica em `docs/MAPA.md`.
 
 ---
 
@@ -628,6 +652,14 @@ resumir e abrir diretamente:
 3. Ferramentas locais, incluindo Matrícula;
 4. atalhos úteis sem métricas ou painéis administrativos.
 
+**Revisão (2026-12-19, Mapa):** a Home continua sendo o hub, mas o **Mapa passa
+a ser a capacidade principal**, com o card de maior destaque. Justificativa do
+usuário: dar ao app uma função central e diária — as ferramentas estavam "de
+canto" no modelo anterior. A busca documental permanece na Home (entrada de
+busca mantida) e na navegação; deixa de ser o único destaque. Isto substitui a
+lista acima na parte de "busca em posição de destaque": o destaque passa a ser
+do Mapa, e a Busca continua visível e útil sem IA.
+
 O relato de uso frequente do normalizador ajuda a priorizar sua qualidade, mas
 não transforma Matrícula na identidade ou na Home do produto. O normalizador
 deve continuar acessível por Ferramentas e pela Home. Não afirmar validade
@@ -641,6 +673,7 @@ Navegação atual:
 
 ```text
 Início
+Mapa
 Buscar
 Documentos
 Ferramentas
@@ -649,7 +682,8 @@ Configurações
 Auditoria
 ```
 
-A Home é a primeira entrada e funciona como hub; Recentes permanece ligado ao
+A aba **Mapa** vem logo após Início (§22, revisão 2026-12-19). A Home é a
+primeira entrada e funciona como hub; Recentes permanece ligado ao
 contexto de consulta. A navegação deve continuar simples e manter as
 capacidades do Atlas visíveis, sem fazer uma ferramenta isolada parecer o
 produto inteiro.
