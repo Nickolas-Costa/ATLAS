@@ -198,7 +198,8 @@
             "<td" + (active ? ' class="mapa-cell-active" aria-current="true"' : "") + ">" +
             '<span class="mapa-cell-id">' + esc(id) + "</span> " +
             '<span class="mapa-num">' + (cents === null || cents === undefined ? "Não definido" : formatMoney(cents)) + "</span>" +
-            (status === "pending" || status === "user" ? " " + statusBadge(status) : "") +
+            (cents === null || cents === undefined || status === "pending" || status === "user"
+              ? " " + statusBadge(cents === null || cents === undefined ? "pending" : status) : "") +
             (active ? ' <span class="mapa-tag">Selecionada</span>' : "") + "</td>"
           );
         }).join("");
