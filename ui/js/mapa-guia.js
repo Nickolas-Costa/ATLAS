@@ -76,7 +76,7 @@
       }
       html += '<td class="gs-rate">' + rate(r.rate.normal_bps, r.rate.status) + waiting(r.rate.effective_status) + "</td>";
       html += '<td class="gs-rate gs-rate-reduced">' +
-        (r.cotista_eligible ? rate(r.rate.cotista_bps, r.rate.status) + waiting(r.rate.effective_status) : '<span class="gs-none">—</span>') + "</td>";
+        (r.cotista_eligible ? rate(r.rate.cotista_bps, r.rate.cotista_status) + waiting(r.rate.effective_status) : '<span class="gs-none">—</span>') + "</td>";
       html += "</tr>";
     });
     const pc = program(snapshot, "pro_cotista"), sbpe = program(snapshot, "sbpe");
@@ -89,7 +89,9 @@
     const pcLimit = shortMoney(pc.property_limit_cents);
     html += progRow("Pró-Cotista", "Cotista do FGTS" + pend(pc.meta.status),
       pcLimit ? '<span class="gs-limit-value">até ' + esc(pcLimit) + pend(pc.meta.status) + "</span>" : TBC, pc);
-    html += progRow("SBPE", "Sem limite de renda" + pend(sbpe.meta.status), '<span class="gs-limit-value">Sem limite</span>', sbpe);
+    const sbpeLimit = shortMoney(sbpe.property_limit_cents);
+    html += progRow("SBPE", "Sem limite de renda" + pend(sbpe.meta.status),
+      sbpeLimit ? '<span class="gs-limit-value">até ' + esc(sbpeLimit) + pend(sbpe.meta.status) + "</span>" : TBC, sbpe);
 
     return '<table class="gs-table">' +
       "<colgroup><col class=\"gs-c-group\"><col class=\"gs-c-income\"><col class=\"gs-c-limit\"><col class=\"gs-c-rate\"><col class=\"gs-c-rate\"></colgroup>" +
@@ -97,7 +99,7 @@
         '<th scope="col" rowspan="2" class="gs-h-left">Modalidade</th>' +
         '<th scope="col" rowspan="2" class="gs-h-left">Enquadramento<small>renda familiar mensal</small></th>' +
         '<th scope="col" rowspan="2">Limite do imóvel</th>' +
-        '<th scope="colgroup" colspan="2" class="gs-h-region">Taxas para ' + esc(REGION_NAMES[options.region] || options.region) + "<small>juros ao ano</small></th>" +
+        '<th scope="colgroup" colspan="2" class="gs-h-region">Taxas para ' + esc(REGION_NAMES[snapshot.region] || snapshot.region) + "<small>juros ao ano</small></th>" +
       "</tr><tr>" +
         '<th scope="col" class="gs-h-sub">Taxa normal</th>' +
         '<th scope="col" class="gs-h-sub gs-h-reduced">Taxa reduzida<small>cotista FGTS</small></th>' +
@@ -134,22 +136,25 @@
     const money = c => (c === null || c === undefined ? TBC : esc(U.formatMoney(c)));
     const noDiscount = Array.from(new Set((snapshot.rows || []).filter(r => !r.cotista_eligible).map(r => r.group)));
     const discount = mcmv.cotista_discount_bps === null || mcmv.cotista_discount_bps === undefined
-      ? TBC : esc((mcmv.cotista_discount_bps / 100).toLocaleString("pt-BR")) + " p.p.";
+      ? TBC : "−" + esc((mcmv.cotista_discount_bps / 100).toLocaleString("pt-BR")) + " p.p.";
+    // Textos de regra vêm do conjunto de regras (notas), não do template.
+    const others = (snapshot.programs || []).filter(p => p.id !== "mcmv").map(p => p.name);
+    const reqs = pc.requirements || [];
     const pcLimit = shortMoney(pc.property_limit_cents);
     const item = (title, body) => '<div class="gs-strip-item"><h3><span class="gs-stem" aria-hidden="true"></span>' + title + "</h3><p>" + body + "</p></div>";
     return '<div class="gs-strip gs-block">' +
       item("Subsídio" + pend(sub.meta.status),
         "Referência para renda familiar de até " + money(sub.income_limit_cents) + "; sem dependentes, até " +
-        money(sub.single_person_limit_cents) + ". Sujeito às condições do programa — não é garantido.") +
-      item("Desconto cotista FGTS" + pend(mcmv.meta.status),
-        "Redução de " + discount + " na taxa para quem comprova 3 anos ou mais de trabalho sob o regime do FGTS, em uma ou mais empresas." +
-        (noDiscount.length ? " Não se aplica à " + esc(noDiscount.join(" e ")) + "." : "")) +
+        money(sub.single_person_limit_cents) + "." + (sub.guaranteed ? "" : " Sujeito às condições do programa — não é garantido.")) +
+      item("Desconto cotista FGTS " + discount + pend(mcmv.meta.status),
+        mcmv.meta.notes ? esc(mcmv.meta.notes)
+          : "Redução na taxa para cotistas do FGTS." + (noDiscount.length ? " Não se aplica à " + esc(noDiscount.join(" e ")) + "." : "")) +
       item("Sem subsídio" + pend(sub.meta.status),
-        "Renda familiar acima de " + money(sub.income_limit_cents) + " e as modalidades Pró-Cotista e SBPE.") +
+        "Renda familiar acima de " + money(sub.income_limit_cents) + (others.length ? " e as modalidades " + esc(others.join(" e ")) : "") + ".") +
       item("Pró-Cotista" + pend(pc.meta.status),
         options.blocks.pro_cotista
           ? "Taxa de " + rate(pc.rate_bps, pc.meta.status) + " ao ano para imóvel de até " + (pcLimit ? esc(pcLimit) : TBC) + ". Requisitos no quadro ao lado."
-          : esc((pc.requirements || []).join("; ")) + ".") +
+          : reqs.length ? esc(reqs.join("; ")) + "." : TBC) +
       "</div>";
   }
 
@@ -321,7 +326,7 @@
         html += '<div class="mg-notice" role="status"><div><strong>Logo da CAIXA não encontrado.</strong> ' +
           "O guia será impresso sem logo. Coloque o arquivo oficial na pasta da marca com um destes nomes: " +
           "<code>caixa-logo.svg</code> ou <code>caixa-logo.png</code> (versão positiva, para fundo branco). " +
-          "Opcionais: <code>parceiro-logo.svg|png</code> e fontes Caixa Display/Text em <code>.woff2</code>, <code>.ttf</code> ou <code>.otf</code>.</div>" +
+          "Opcionais: <code>parceiro-logo.svg|png</code> e fontes Caixa Display/Text em <code>.woff2</code>, <code>.ttf</code> ou <code>.otf</code>. Use nomes em minúsculas, sem espaços (ex.: <code>caixa-display-bold.ttf</code>).</div>" +
           '<div class="mg-notice-actions"><button type="button" class="btn btn-secondary btn-sm" data-mg="open-folder">Abrir pasta da marca</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" data-mg="recheck">Verificar novamente</button></div></div>';
       }
@@ -373,8 +378,7 @@
 
     function render() {
       if (!st.snapshot) { stage.innerHTML = ""; fit(); renderNotices(); return; }
-      const m = currentMunicipality();
-      const snap = Object.assign({}, st.snapshot, { municipality: m });
+      const snap = Object.assign({}, st.snapshot, { municipality: st.snapshotMunicipality });
       const sheet = TEMPLATES[st.template].render(snap, st.options, Object.assign({ token: deps.atlasToken }, st.brand));
       stage.replaceChildren(sheet);
       const body = sheet.querySelector(".gs-body");
@@ -384,13 +388,14 @@
     }
 
     async function refreshSnapshot() {
-      const seq = ++st.seq, o = st.options;
+      const seq = ++st.seq, o = st.options, muni = currentMunicipality();
       const params = new URLSearchParams({ region: o.region, cell: o.cell });
       if (o.municipalityId) params.set("municipality_id", o.municipalityId);
       try {
         const snap = await call("/api/mapa/snapshot?" + params.toString());
         if (seq !== st.seq) return;
         st.snapshot = snap;
+        st.snapshotMunicipality = muni;
         st.snapshotError = null;
       } catch (err) {
         if (seq !== st.seq) return;
@@ -475,15 +480,17 @@
       host.appendChild(sheet);
       document.body.appendChild(host);
       document.documentElement.classList.add("mapa-printing");
+      // Idempotente: roda no afterprint e logo após window.print() retornar (WebView2).
       const restore = () => {
         window.removeEventListener("afterprint", restore);
         document.documentElement.classList.remove("mapa-printing");
-        if (sheet.parentNode === host) stage.replaceChildren(sheet);
+        if (sheet.parentNode === host && !stage.querySelector(".mapa-sheet")) stage.replaceChildren(sheet);
         host.remove();
         fit();
       };
       window.addEventListener("afterprint", restore);
       window.print();
+      restore();
     }
 
     const ACTIONS = {

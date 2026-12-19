@@ -6,7 +6,11 @@ script inteiro — nenhum botão funcionava. Este teste faz análise estática
 que o boot isolado cubra todos os inits.
 """
 
+import json
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -173,6 +177,41 @@ class UiSyntaxTests(unittest.TestCase):
         self.assertIsNone(error, f"mapa-guia.js com erro de sintaxe: {error}")
         self.assertIn("js/mapa-guia.js", MAPA_JS.read_text(encoding="utf-8"))
         self.assertNotIn("mapa-guia.js", INDEX_HTML.read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(shutil.which("node"), "node não instalado")
+    def test_mapa_guia_render_respeita_status(self):
+        """Renderiza o guia (DOM mínimo) com o snapshot real do seed."""
+        import sys
+        sys.path.insert(0, str(ROOT))
+        from mapa import engine
+        from mapa.store import MapaStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rs = MapaStore(Path(tmp) / "a.sqlite").active()["payload"]
+            snap = engine.resolve_snapshot(rs, "demais", "D4", None)
+            snap["updated_at"] = "2026-12-17T10:00:00"
+            script = (
+                "const window = globalThis; window.window = window;"
+                "globalThis.document = { createElement: () => ({ setAttribute() {}, innerHTML: '' }) };"
+                f"eval(require('fs').readFileSync({json.dumps(str(MAPA_JS))}, 'utf8'));"
+                f"eval(require('fs').readFileSync({json.dumps(str(MAPA_GUIA_JS))}, 'utf8'));"
+                "const snap = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+                "const el = window.AtlasMapa.templates['guia-completo'].render(snap, "
+                "{ region: 'nne', title: '<b>x</b>' }, {});"
+                "process.stdout.write(el.innerHTML);"
+            )
+            html = subprocess.run(["node", "-e", script], input=json.dumps(snap), capture_output=True,
+                                  text=True, encoding="utf-8", check=True).stdout
+        rows = re.findall(r"<tr.*?</tr>", html)
+        f31 = next(r for r in rows if "5.000,01 a" in r)
+        reduced = re.search(r'gs-rate-reduced">(.*?)</td>', f31).group(1)
+        self.assertIn("7,00%", reduced)
+        self.assertIn('class="gs-mark"', reduced)  # desconto cotista pending → nunca confirmado
+        sbpe = next(r for r in rows if ">SBPE<" in r)
+        self.assertIn("a confirmar", re.search(r'gs-limit">(.*?)</td>', sbpe).group(1))
+        self.assertIn("Taxas para Sul, Sudeste e Centro-Oeste", html)  # região do snapshot, não das opções
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", html)
+        self.assertIn("Material informativo. Não substitui simulação, análise de crédito ou as condições oficiais da CAIXA.", html)
 
     def test_mapa_nao_carrega_no_boot(self):
         html = INDEX_HTML.read_text(encoding="utf-8")

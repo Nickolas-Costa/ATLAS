@@ -184,7 +184,9 @@
             (active ? ' <span class="mapa-tag">Faixa da consulta</span>' : "") + "</td>" +
           '<td class="mapa-num">' + incomeRange(row) + "</td>" +
           '<td class="mapa-num">' + formatRate(row.rate.normal_bps) + "</td>" +
-          '<td class="mapa-num">' + (row.cotista_eligible ? formatRate(row.rate.cotista_bps) : "Não se aplica") + "</td>" +
+          '<td class="mapa-num">' + (row.cotista_eligible ? formatRate(row.rate.cotista_bps) +
+            // O desconto cotista tem status próprio: só mostra quando difere do da taxa normal.
+            (row.rate.cotista_status && row.rate.cotista_status !== row.rate.status ? " " + statusBadge(row.rate.cotista_status) : "") : "Não se aplica") + "</td>" +
           '<td><span class="mapa-num">' + formatMoney(limit.cents) + '</span><span class="mapa-sub">' + esc(limit.label) + "</span></td>" +
           '<td class="mapa-status">' + statusBadge(row.rate) + "</td></tr>"
         );
@@ -290,7 +292,8 @@
         '<p class="mapa-headline">' + esc(b.group) + " · " + esc(b.sub) + " " + statusBadge(b.meta) + "</p>" +
         considered + '<p class="mapa-sub">Faixa de ' + incomeRange(b) + "</p>" +
         '<dl class="mapa-facts">' +
-          fact("Taxa aplicada", '<span class="mapa-value">' + formatRate(rate.applied_bps) + "</span> " + statusBadge(rate), rateDetail) +
+          fact("Taxa aplicada", '<span class="mapa-value">' + formatRate(rate.applied_bps) + "</span> " +
+            statusBadge({ status: rate.applied_status || rate.status, effective_status: rate.effective_status }), rateDetail) +
           fact("Limite do imóvel", '<span class="mapa-value">' + formatMoney(limit.cents) + "</span> " + statusBadge(limit.status), esc(limit.label)) +
           fact("Subsídio", (r.subsidy && r.subsidy.reference_eligible ? "Dentro da referência" : "Fora da referência") +
             " " + statusBadge(r.subsidy && r.subsidy.status), SUBSIDY_COPY) +

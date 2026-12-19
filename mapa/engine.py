@@ -29,12 +29,17 @@ def rate_for(rs: dict, bracket: dict, region: str, cotista: bool) -> dict:
     meta = bracket["meta"]
     rate = bracket["rates"].get(region)
     normal = rate["normal_bps"] if rate else None
-    desconto = next(p["cotista_discount_bps"] for p in rs["programs"] if p["id"] == bracket["program"])
-    cot = normal - desconto if normal is not None and bracket["cotista_eligible"] else None
+    prog = next(p for p in rs["programs"] if p["id"] == bracket["program"])
+    cot = normal - prog["cotista_discount_bps"] if normal is not None and bracket["cotista_eligible"] else None
     status = _mais_fraco(meta["status"], rate.get("status", "confirmed") if rate else "pending")
+    # A taxa cotista depende também do desconto do programa, que tem status próprio.
+    cot_status = _mais_fraco(status, prog["meta"]["status"]) if cot is not None else None
+    applied_cot = cotista and cot is not None
     return {"normal_bps": normal, "cotista_bps": cot,
-            "applied_bps": cot if cotista and cot is not None else normal,
-            "status": status, "effective_status": meta["effective_status"]}
+            "applied_bps": cot if applied_cot else normal,
+            "status": status, "cotista_status": cot_status,
+            "applied_status": cot_status if applied_cot else status,
+            "effective_status": meta["effective_status"]}
 
 
 def cell_label(rs: dict, cell: str) -> str:
