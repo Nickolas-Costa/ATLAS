@@ -111,6 +111,15 @@ class EngineDiffTests(unittest.TestCase):
         new = copy.deepcopy(self.rs); b = copy.deepcopy(new["brackets"][0]); b["id"] = "f1-x"
         b["meta"]["status"] = "confirmed"; new["brackets"].append(b)
         self.assertEqual(engine.mark_user_changes(self.rs, new)["brackets"][-1]["meta"]["status"], "user")
+    def test_item_novo_marca_meta_aninhado(self):
+        new = copy.deepcopy(self.rs); b = copy.deepcopy(next(x for x in new["brackets"] if x["id"] == "f4-1"))
+        b["id"] = "f4-9"; b["meta"]["status"] = "confirmed"; b["property_limit"]["meta"]["status"] = "confirmed"
+        new["brackets"].append(b)
+        out = engine.mark_user_changes(self.rs, new)["brackets"][-1]
+        self.assertEqual((out["meta"]["status"], out["property_limit"]["meta"]["status"]), ("user", "user"))
+        b["property_limit"]["meta"]["status"] = "pending"
+        out = engine.mark_user_changes(self.rs, new)["brackets"][-1]
+        self.assertEqual(out["property_limit"]["meta"]["status"], "pending")
     def test_celula_editada_vira_user(self):
         new = copy.deepcopy(self.rs); new["urban_matrix"]["limits_cents"]["A1"] += 100
         out = engine.mark_user_changes(self.rs, new); b = out["brackets"][0]

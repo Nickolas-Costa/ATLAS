@@ -179,10 +179,20 @@ def _own(x):
 def mark_user_changes(old: dict, new: dict) -> dict:
     out = copy.deepcopy(new)
 
-    def walk(o, n):
-        if o is None and isinstance(n, dict) and isinstance(n.get("meta"), dict):
-            if n["meta"].get("status") != "pending":
+    def mark_new(n):
+        # Item novo: todo `meta` aninhado (ex.: limite fixo copiado) vira "user", salvo "pending".
+        if isinstance(n, dict):
+            if isinstance(n.get("meta"), dict) and n["meta"].get("status") != "pending":
                 n["meta"]["status"] = "user"
+            for v in n.values():
+                mark_new(v)
+        elif isinstance(n, list):
+            for v in n:
+                mark_new(v)
+
+    def walk(o, n):
+        if o is None:
+            mark_new(n)
         elif isinstance(n, dict) and isinstance(n.get("meta"), dict) and isinstance(o, dict) \
                 and isinstance(o.get("meta"), dict):
             if _own(o) != _own(n) and o["meta"].get("status") == n["meta"].get("status"):

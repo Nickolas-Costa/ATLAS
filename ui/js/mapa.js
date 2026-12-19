@@ -676,6 +676,7 @@
 
     function renderEditor() {
       fieldSeq = 0;
+      rs.parseErrors = {}; // campos são redesenhados com o valor do rascunho: erro de digitação antigo não vale mais
       const d = rs.draft;
       const regions = d.regions;
       const cols = 6 + regions.length;
@@ -773,7 +774,7 @@
       else if (errors) text += " · " + errors + (errors === 1 ? " erro impede" : " erros impedem") + " salvar";
       else if (warnings) text += " · " + warnings + (warnings === 1 ? " aviso" : " avisos");
       status.textContent = text;
-      $('[data-action="save"]').disabled = !dirty || errors > 0 || rs.busy;
+      $('[data-action="save"]').disabled = !dirty || errors > 0 || rs.busy || rs.validating;
       $('[data-action="discard"]').disabled = !dirty || rs.busy;
       $('[data-action="restore-default"]').disabled = rs.busy;
     }
@@ -837,6 +838,7 @@
       nb.sub = "Sub " + n;
       nb.income_min_cents = nb.income_max_cents = last.income_max_cents + 1;
       nb.meta = Object.assign({}, nb.meta, { source: "", status: "user", notes: "" });
+      if (nb.property_limit.meta) Object.assign(nb.property_limit.meta, { source: "", status: "user", notes: "" });
       list.splice(list.indexOf(last) + 1, 0, nb);
       renderEditor();
       scheduleValidate();
@@ -846,7 +848,6 @@
 
     function removeSub(id) {
       rs.draft.brackets = rs.draft.brackets.filter(b => b.id !== id);
-      Object.keys(rs.parseErrors).forEach(p => { if (p.startsWith("brackets[" + id + "]")) delete rs.parseErrors[p]; });
       renderEditor();
       scheduleValidate();
     }
@@ -1086,8 +1087,8 @@
             '<div class="form-group"><label for="mapa-save-note">Nota da versão</label>' +
               '<input id="mapa-save-note" type="text" maxlength="200" required pattern=".*\\S.*" autocomplete="off" aria-describedby="mapa-save-hint" placeholder="Ex.: taxa da Faixa 1 conforme nova circular">' +
               '<span id="mapa-save-hint" class="mapa-hint">Obrigatória, até 200 caracteres.</span></div>' +
-            '<div class="modal-actions"><button value="cancel" formnovalidate class="btn btn-secondary btn-sm">Cancelar</button>' +
-            '<button value="ok" class="btn btn-primary btn-sm">Salvar versão</button></div>' +
+            '<div class="modal-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="save-cancel">Cancelar</button>' +
+            '<button type="submit" class="btn btn-primary btn-sm">Salvar versão</button></div>' +
           "</form></dialog>";
       }
       renderEditor();
@@ -1116,6 +1117,7 @@
       "discard": () => discard(),
       "restore-default": () => restoreDefault(false),
       "save": () => openSave(),
+      "save-cancel": b => b.closest("dialog").close(),
       "muni-edit": b => { rs.editingMuni = Number(b.dataset.id); renderMunis(); $("#mapa-mun-name").focus(); },
       "muni-cancel": () => { rs.editingMuni = null; renderMunis(); },
       "muni-delete": b => deleteMuni(Number(b.dataset.id)),
@@ -1141,7 +1143,7 @@
           // Trata o submit direto (o evento "close" do <dialog> é assíncrono).
           e.preventDefault();
           e.target.closest("dialog").close();
-          if (e.submitter && e.submitter.value === "ok") saveWithNote(e.target.querySelector("input").value.trim());
+          saveWithNote(e.target.querySelector("input").value.trim());
         }
       });
     }
