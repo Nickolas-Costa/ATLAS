@@ -10,6 +10,40 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.7.1] — Ingestão sem travamentos e revisão visual
+
+### Changed
+- **Paleta 60/30/10**: superfícies em Tinta Atlas (navy) como base,
+  Atlas Blue para interação e Âmbar (`--accent`) só para a ação
+  primária de cada tela, números de citação e contadores. Tema claro
+  recalibrado na mesma lógica. Regras em `docs/DESIGN.md` §3.3.
+- **Chat no estilo ChatGPT**: resposta do Atlas sem caixa, pergunta do
+  usuário em balão, compositor único (campo que cresce com o texto,
+  modo de busca, IA local e Enviar na mesma linha).
+- **Home**: grade de cartões trocada por lista de atalhos com um item
+  em destaque; sobrelinhas ("eyebrows") e faixas laterais coloridas
+  removidas em Home, Matrícula, toasts e citações.
+- **Painéis e tabelas**: sem sombra/efeito de flutuar no hover; tabela
+  de Documentos sem rolagem horizontal e com destaque de linha.
+
+### Fixed
+- **Travamento em 35% ao anexar documentos**: o divisor de trechos entrava
+  em laço infinito quando uma linha de tabela longa (células `a | b | c`,
+  sem ponto final) vinha logo após uma quebra de linha. O início do trecho
+  andava para trás e o app gerava trechos sem parar até esgotar a memória
+  e fechar. Agora a quebra só acontece na segunda metade da janela e o
+  avanço é garantido; um `.doc` de 50 páginas com tabelas indexa em ~1 s.
+- **Proteção contra travamentos**: ingestão com tempo limite total (300 s)
+  e encerramento por ociosidade (60 s sem sinal de vida), com mensagem
+  clara em vez de ficar parado. Conversão de arquivos limitada a 120 s.
+  Limite de 20.000 trechos por documento.
+- **Uma ingestão por vez**: um segundo envio enquanto outro processa é
+  recusado com aviso (antes, dois envios simultâneos disputavam o índice
+  vetorial).
+- A barra de progresso não acumula mais consultas quando o servidor está
+  ocupado; jobs antigos são descartados da memória.
+- Hierarquia de títulos no inspetor de citações (estado vazio).
+
 ## [0.7.0] — Leitor de documentos, pacotes ZIP e Biblioteca
 
 Inclui o Mapa (0.6.0, não publicado separadamente).

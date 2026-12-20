@@ -8,6 +8,7 @@ import re
 import hashlib
 from typing import List
 import config
+from core.jobguard import checkpoint
 
 class LocalEmbedder:
     _PREFIX_RE = re.compile(r'^(mn|co|or|rh|hab|\d+)', re.IGNORECASE)
@@ -114,4 +115,8 @@ class LocalEmbedder:
         return accumulated
 
     def embed_batch(self, texts: List[str]) -> List[List[float]]:
-        return [self.embed_text(t) for t in texts]
+        vectors = []
+        for text in texts:
+            checkpoint()
+            vectors.append(self.embed_text(text))
+        return vectors

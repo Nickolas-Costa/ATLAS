@@ -6,6 +6,7 @@ Suporta caracteres Windows CP1252, unicode \\uN e preservação de numeração h
 import re
 from pathlib import Path
 from typing import Dict, Any, List
+from core.jobguard import checkpoint
 from parsers.base import BaseDocumentParser, InvalidDocumentError, group_paragraphs
 from parsers.text_parser import TextDocumentParser
 
@@ -93,7 +94,9 @@ class RTFDocumentParser(BaseDocumentParser):
         uc_skip = 1
         pending_skip = 0
         out: List[str] = []
-        for match in self._TOKEN.finditer(rtf):
+        for count, match in enumerate(self._TOKEN.finditer(rtf)):
+            if not count & 0xFFF:
+                checkpoint()
             word, arg, hexcode, char, brace, tchar = match.groups()
             if brace:
                 pending_skip = 0

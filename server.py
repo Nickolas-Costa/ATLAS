@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,23 +15,39 @@ from urllib.parse import parse_qs, urlparse
 
 import config
 from core.converter import DocumentConverter
+from core.jobguard import JobAborted, guard
 from rag.assistant import AtlasAssistant
 
 UPLOAD_JOBS: Dict[str, Dict[str, Any]] = {}
 JOBS_LOCK = threading.Lock()
+# Uma ingestão por vez: duas em paralelo disputariam o índice vetorial e a CPU.
+INGEST_LOCK = threading.Lock()
+FINISHED_JOB_TTL_SECONDS = 600
+
+
+class IngestBusyError(Exception):
+    """Já existe um documento em processamento."""
 
 class UploadJobManager:
     @staticmethod
     def create_job() -> str:
         job_id = f"job_{uuid.uuid4().hex[:10]}"
+        now = time.monotonic()
         with JOBS_LOCK:
+            # Jobs encerrados ficam só o suficiente para a interface ler o resultado.
+            for old_id in [
+                jid for jid, job in UPLOAD_JOBS.items()
+                if job["status"] != "processing" and now - job["_heartbeat"] > FINISHED_JOB_TTL_SECONDS
+            ]:
+                del UPLOAD_JOBS[old_id]
             UPLOAD_JOBS[job_id] = {
                 "job_id": job_id,
                 "percent": 5,
                 "message": "Iniciando processamento...",
                 "status": "processing",
                 "result": None,
-                "error": None
+                "error": None,
+                "_heartbeat": now,
             }
         return job_id
 
@@ -40,11 +57,36 @@ class UploadJobManager:
             if job_id in UPLOAD_JOBS:
                 UPLOAD_JOBS[job_id]["percent"] = percent
                 UPLOAD_JOBS[job_id]["message"] = message
+                UPLOAD_JOBS[job_id]["_heartbeat"] = time.monotonic()
+
+    @staticmethod
+    def heartbeat(job_id: str) -> Optional[str]:
+        """Sinal de vida da tarefa; devolve o motivo se ela deve parar."""
+        with JOBS_LOCK:
+            job = UPLOAD_JOBS.get(job_id)
+            if job is None:
+                return "Processamento descartado"
+            if job["status"] != "processing":
+                return job.get("error") or "Processamento interrompido"
+            job["_heartbeat"] = time.monotonic()
+            return None
+
+    @staticmethod
+    def _expire_if_idle(job: dict) -> None:
+        # Chamado com JOBS_LOCK. A thread presa não pode ser morta, mas a
+        # interface é liberada e a tarefa para no próximo checkpoint.
+        if job["status"] == "processing" and time.monotonic() - job["_heartbeat"] > config.INGEST_IDLE_SECONDS:
+            error = (
+                f"O processamento parou de responder por mais de {config.INGEST_IDLE_SECONDS}s "
+                "e foi encerrado. Tente salvar o arquivo como .docx ou .pdf."
+            )
+            job.update(percent=100, status="failed", error=error, message=f"Erro: {error}")
 
     @staticmethod
     def complete_job(job_id: str, result: dict):
         with JOBS_LOCK:
             if job_id in UPLOAD_JOBS:
+                UPLOAD_JOBS[job_id]["_heartbeat"] = time.monotonic()
                 UPLOAD_JOBS[job_id]["percent"] = 100
                 UPLOAD_JOBS[job_id]["message"] = "Concluído com sucesso!"
                 UPLOAD_JOBS[job_id]["status"] = "completed"
@@ -53,7 +95,8 @@ class UploadJobManager:
     @staticmethod
     def fail_job(job_id: str, error_msg: str):
         with JOBS_LOCK:
-            if job_id in UPLOAD_JOBS:
+            if job_id in UPLOAD_JOBS and UPLOAD_JOBS[job_id]["status"] == "processing":
+                UPLOAD_JOBS[job_id]["_heartbeat"] = time.monotonic()
                 UPLOAD_JOBS[job_id]["percent"] = 100
                 UPLOAD_JOBS[job_id]["message"] = f"Erro: {error_msg}"
                 UPLOAD_JOBS[job_id]["status"] = "failed"
@@ -76,7 +119,11 @@ class UploadJobManager:
     @staticmethod
     def get_job(job_id: str) -> Optional[dict]:
         with JOBS_LOCK:
-            return UPLOAD_JOBS.get(job_id)
+            job = UPLOAD_JOBS.get(job_id)
+            if job is None:
+                return None
+            UploadJobManager._expire_if_idle(job)
+            return {k: v for k, v in job.items() if not k.startswith("_")}
 
 
 def get_version() -> str:
@@ -304,6 +351,10 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             self._dispatch_post_api(parsed.path, payload)
         except OverflowError as exc:
             self._json({"error": str(exc)}, 413)
+        except IngestBusyError as exc:
+            self._json({"error": str(exc)}, 409)
+        except JobAborted as exc:
+            self._json({"error": str(exc)}, 408)
         except (ValueError, TypeError) as exc:
             self._json({"error": str(exc)}, 400)
         except Exception:
@@ -495,6 +546,10 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 raise ValueError("Conteúdo vazio")
             data, is_binary, out_suffix = content, False, ".txt"
 
+        if not INGEST_LOCK.acquire(blocking=False):
+            raise IngestBusyError(
+                "Já existe um documento em processamento. Aguarde terminar para enviar o próximo."
+            )
         job_id = UploadJobManager.create_job()
         assistant_ref = self.assistant
         notes_val = str(payload.get("notes", "")).strip()[:2000] or None
@@ -513,25 +568,30 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                         handle.write(data)
 
                 def _progress_cb(pct, msg):
-                    if UploadJobManager.is_cancelled(job_id):
-                        raise RuntimeError("Processamento cancelado pelo usuário")
+                    # Depois de 85% o banco já está sendo gravado: não interromper no meio.
+                    if pct < 100:
+                        reason = UploadJobManager.heartbeat(job_id)
+                        if reason:
+                            raise RuntimeError(reason)
                     UploadJobManager.update_job(job_id, pct, msg)
 
-                result = assistant_ref.ingest_by_category(
-                    temp_path,
-                    friendly_name,
-                    code,
-                    title,
-                    version_label,
-                    effective_date or None,
-                    notes=notes_val,
-                    keywords=keywords_val,
-                    progress_callback=_progress_cb,
-                )
+                with guard(config.INGEST_TIMEOUT_SECONDS, lambda: UploadJobManager.heartbeat(job_id)):
+                    result = assistant_ref.ingest_by_category(
+                        temp_path,
+                        friendly_name,
+                        code,
+                        title,
+                        version_label,
+                        effective_date or None,
+                        notes=notes_val,
+                        keywords=keywords_val,
+                        progress_callback=_progress_cb,
+                    )
                 UploadJobManager.complete_job(job_id, result)
             except Exception as exc:
                 UploadJobManager.fail_job(job_id, str(exc))
             finally:
+                INGEST_LOCK.release()
                 if temp_path and temp_path.exists():
                     try:
                         temp_path.unlink()
@@ -540,8 +600,12 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
 
         is_async = payload.get("async") is True
         if is_async:
-            t = threading.Thread(target=_run_ingest, daemon=True)
-            t.start()
+            try:
+                t = threading.Thread(target=_run_ingest, daemon=True)
+                t.start()
+            except Exception:
+                INGEST_LOCK.release()
+                raise
             self._json({"job_id": job_id, "status": "processing"})
         else:
             _run_ingest()
@@ -579,7 +643,8 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 temp_path = Path(name)
                 with os.fdopen(fd, "wb") as handle:
                     handle.write(raw_bytes)
-                parsed = DocumentParserFactory.parse_file(temp_path)
+                with guard(config.CONVERT_TIMEOUT_SECONDS):
+                    parsed = DocumentParserFactory.parse_file(temp_path)
                 doc_title = payload.get("title") or parsed.get("title") or Path(filename).stem
                 code = parsed.get("code") or "DOC"
                 pages_data = parsed.get("pages", [])

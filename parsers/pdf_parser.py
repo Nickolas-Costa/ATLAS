@@ -5,6 +5,7 @@ Parser para Arquivos PDF de Normativos (100% Offline, local-first)
 import re
 from pathlib import Path
 from typing import Dict, Any, List
+from core.jobguard import JobAborted, checkpoint
 from parsers.base import BaseDocumentParser, EmptyDocumentError, InvalidDocumentError
 from parsers.text_parser import TextDocumentParser
 
@@ -24,6 +25,7 @@ class PDFDocumentParser(BaseDocumentParser):
             import pypdf
             reader = pypdf.PdfReader(str(file_path))
             for idx, page in enumerate(reader.pages, 1):
+                checkpoint()
                 text = page.extract_text() or ""
                 raw_full_text += f"\n\n--- Página {idx} ---\n" + text
                 
@@ -37,6 +39,8 @@ class PDFDocumentParser(BaseDocumentParser):
                     "text": text,
                     "tables": []
                 })
+        except JobAborted:
+            raise
         except Exception as e:
             # Sem fallback binário: bytes comprimidos do PDF virariam lixo indexado na busca.
             raise InvalidDocumentError(f"PDF inválido ou corrompido ({file_path.name}): {e}") from e

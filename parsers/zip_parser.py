@@ -10,6 +10,8 @@ import stat
 from pathlib import Path
 from pathlib import PurePosixPath
 from typing import Dict, Any, List
+
+from core.jobguard import checkpoint
 from parsers.base import BaseDocumentParser, ArchiveSecurityError, EmptyDocumentError
 
 class ZipPackageParser(BaseDocumentParser):
@@ -112,6 +114,7 @@ class ZipPackageParser(BaseDocumentParser):
 
             extracted.sort(key=lambda item: self._package_order_key(item[0], file_path.stem))
             for display, ext_file in extracted:
+                checkpoint()
                 try:
                     parsed_files.append((display, DocumentParserFactory.parse_file(ext_file)))
                 except DocumentParserError as exc:

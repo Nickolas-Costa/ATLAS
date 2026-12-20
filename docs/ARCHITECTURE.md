@@ -3,7 +3,7 @@
 > Estado técnico atual e direção alvo (`DECISIONS.md §7`).
 > Complexidade só entra com problema concreto que a justifique.
 
-## Estado atual (v0.7.0) — app desktop, Python no back
+## Estado atual (v0.7.1) — app desktop, Python no back
 
 ```
 app.py                →  entrypoint único (janela pywebview; fallback navegador)

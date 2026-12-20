@@ -5,6 +5,7 @@ Divisor Semântico de Texto e Chunker de Normativos com Preservação de Hierarq
 import uuid
 from typing import List, Dict, Any
 import config
+from core.jobguard import checkpoint
 from core.models import DocumentMetadata, DocumentChunk
 
 class NormativeChunker:
@@ -64,13 +65,8 @@ class NormativeChunker:
             else:
                 start = 0
                 while start < len(text):
-                    end = start + self.chunk_size
-                    if end < len(text):
-                        split_idx = text.rfind("\n", start, end)
-                        if split_idx == -1 or split_idx <= start:
-                            split_idx = text.rfind(". ", start, end)
-                        if split_idx != -1 and split_idx > start:
-                            end = split_idx + 1
+                    checkpoint()
+                    end = self._chunk_end(text, start)
 
                     chunk_text = text[start:end].strip()
                     if chunk_text:
@@ -89,8 +85,29 @@ class NormativeChunker:
                             content=chunk_text,
                             is_active=True
                         ))
-                    start = end - self.overlap
-                    if start >= len(text) or end >= len(text):
+                    if end >= len(text):
                         break
+                    # A sobreposição nunca pode levar o início para trás: isso
+                    # repetia o mesmo trecho para sempre (travamento em 35%).
+                    start = max(end - self.overlap, start + 1)
+
+            if len(chunks) > config.MAX_CHUNKS_PER_DOCUMENT:
+                raise ValueError(
+                    f"Documento gerou mais de {config.MAX_CHUNKS_PER_DOCUMENT} trechos. "
+                    "Divida o arquivo em partes menores."
+                )
 
         return chunks
+
+    def _chunk_end(self, text: str, start: int) -> int:
+        """Fim do trecho: o melhor ponto de quebra na segunda metade da janela."""
+        end = start + self.chunk_size
+        if end >= len(text):
+            return len(text)
+        # Quebrar só depois da metade garante trechos de tamanho útil e avanço real.
+        floor = start + self.chunk_size // 2
+        for sep in ("\n", ". ", " | ", " "):
+            idx = text.rfind(sep, floor, end)
+            if idx != -1:
+                return idx + 1
+        return end

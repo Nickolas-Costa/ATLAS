@@ -102,6 +102,12 @@ UPLOAD_ALLOWED_EXTS = frozenset({
 # Configurações do RAG & Chunking
 CHUNK_SIZE = 600           # Tamanho do chunk em caracteres
 CHUNK_OVERLAP = 120        # Sobreposição semântica
+MAX_CHUNKS_PER_DOCUMENT = 20000  # Acima disso o arquivo deve ser dividido
+
+# Proteção contra travamentos na ingestão/conversão de documentos
+INGEST_TIMEOUT_SECONDS = 300      # Tempo total máximo de uma ingestão
+INGEST_IDLE_SECONDS = 60          # Sem nenhum sinal de vida nesse intervalo, a tarefa é encerrada
+CONVERT_TIMEOUT_SECONDS = 120     # Tempo máximo para converter um arquivo
 EMBEDDING_DIM = 256        # Dimensão padrão do vetor
 SIMILARITY_THRESHOLD = 0.35 # Score mínimo de relevância
 TOP_K_CHUNKS = 5           # Número de trechos contextuais para o LLM

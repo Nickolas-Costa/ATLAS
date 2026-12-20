@@ -1302,8 +1302,12 @@ async function handleUploadCategory() {
     }
 
     // Polling do progresso real
+    // Uma consulta por vez: com o servidor ocupado, requisições não se acumulam.
+    let pollBusy = false;
     await new Promise((resolve, reject) => {
       const pollTimer = setInterval(async () => {
+        if (pollBusy) return;
+        pollBusy = true;
         try {
           const pollRes = await apiFetch(`/api/upload-progress?job_id=${encodeURIComponent(jobId)}`);
           const job = await pollRes.json();
@@ -1350,8 +1354,10 @@ async function handleUploadCategory() {
           clearInterval(pollTimer);
           if (cancelBtn) cancelBtn.classList.add("hidden");
           reject(err);
+        } finally {
+          pollBusy = false;
         }
-      }, 200);
+      }, 400);
     });
 
   } catch (err) {

@@ -2,6 +2,7 @@
 Fábrica e Roteador de Parsers de Documentos com Suporte Completo a ZIP, RTF, PDF, DOCX e XLSX
 """
 
+from core.jobguard import JobAborted
 from pathlib import Path
 from typing import Dict, Any
 from parsers.base import (
@@ -49,7 +50,7 @@ class DocumentParserFactory:
 
         try:
             parsed = parser.parse(file_path)
-        except (EmptyDocumentError, InvalidDocumentError, UnsupportedDocumentError):
+        except (EmptyDocumentError, InvalidDocumentError, UnsupportedDocumentError, JobAborted):
             raise
         except Exception as exc:
             raise InvalidDocumentError(f"Falha ao processar {file_path.name}: {exc}") from exc
