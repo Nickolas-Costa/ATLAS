@@ -10,6 +10,56 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.7.0] — Leitor de documentos, pacotes ZIP e Biblioteca
+
+Inclui o Mapa (0.6.0, não publicado separadamente).
+
+### Fixed
+- **Word 97-2003 (.doc/.dot)**: texto lido pela piece table do arquivo
+  (antes saía corrompido, em caracteres asiáticos). Tabelas viram
+  `campo | valor`, hyperlinks mostram só o texto visível. `.doc` que na
+  verdade é RTF ou HTML (comum em intranets) também é lido. Arquivo
+  protegido por senha ou Word 6/95 gera erro claro em vez de lixo indexado.
+- **RTF**: leitor reescrito como máquina de estados; RTF salvo pelo Word
+  (tabelas de fontes, estilos, listas, temas) não vaza mais para o texto.
+- **Upload**: o rótulo de versão padrão (`v1 · Vigente`) era recusado pelo
+  servidor, e todo upload sem versão preenchida falhava ("Versão inválido").
+- **Biblioteca**: após um upload, Categoria/Código ficavam preenchidos e o
+  próximo arquivo substituía o anterior sem aviso. Agora os campos são
+  limpos e substituir uma versão vigente pede confirmação.
+- **Vigência**: não há mais data inventada (`2026-03-01` ou mês atual);
+  sem data no arquivo ou no formulário, aparece "não informada".
+- **Visor**: cabeçalho não se espreme mais; botão PDF só aparece para PDF
+  (clicar num trecho de .doc/.zip não abre mais o binário).
+- **PDF**: sem texto selecionável (digitalizado) gera mensagem clara; PDF
+  ilegível não indexa mais bytes binários como texto.
+- **CSV** do Excel em português (cp1252, `;`) mantém acentos e colunas.
+- **Exportar PDF**: documento inteiro, multipágina, com acentos e xref
+  válido (antes só as 30 primeiras linhas). DOCX/ODT exportados não quebram
+  com caracteres de controle vindos de .doc.
+
+### Added
+- **Pacotes ZIP**: aceitam .doc/.dot/.odt e todos os formatos suportados;
+  um anexo ilegível não derruba o pacote; nomes com acento de ZIPs do
+  Windows (cp850) aparecem corretos; arquivos de lixo (`__MACOSX`, `~$`,
+  `Thumbs.db`) ignorados; primeira seção "Conteúdo do pacote" lista o que
+  foi indexado e o que ficou de fora (e por quê).
+- Exportar como **Markdown (.md)**.
+- Observações e palavras-chave disponíveis para qualquer arquivo anexado.
+- Pacote ZIP: o manual principal (mesmo nome do pacote, "principal" ou
+  "manual") vem antes dos demais textos e dos anexos/formulários/tabelas.
+
+### Changed
+- Limite de upload: 8 MB → 30 MB (pacotes ZIP), com aviso no app antes do
+  envio.
+- Nova dependência: `olefile` 0.47 (BSD) para Word 97-2003.
+- Leitor RTF ~4x mais rápido em arquivos grandes (texto lido em blocos).
+
+### Atualizando
+- Documentos `.doc`/`.dot`/`.rtf`/`.zip` anexados em versões anteriores foram
+  indexados pelo leitor antigo e podem conter trechos ilegíveis: anexe-os de
+  novo na mesma categoria para substituir.
+
 ## [0.6.0] — Mapa: condições habitacionais e guia CAIXA
 
 ### Added
