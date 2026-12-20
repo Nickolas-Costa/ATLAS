@@ -26,6 +26,26 @@ class EmptyDocumentError(DocumentParserError):
 class ArchiveSecurityError(InvalidDocumentError):
     pass
 
+def group_paragraphs(paragraphs: List[str], limit: int = 1200) -> List[str]:
+    """Junta parágrafos em blocos de ~limit caracteres (unidade de "página" sem paginação real)."""
+    blocks, current = [], []
+    for para in paragraphs:
+        current.append(para)
+        if len("\n".join(current)) > limit:
+            blocks.append("\n".join(current))
+            current = []
+    if current:
+        blocks.append("\n".join(current))
+    return blocks
+
+
+def blocks_to_pages(blocks: List[str]) -> List[Dict[str, Any]]:
+    return [
+        {"page_number": i, "section_title": block.split("\n", 1)[0][:60], "text": block, "tables": []}
+        for i, block in enumerate(blocks, 1)
+    ] or [{"page_number": 1, "section_title": "Documento", "text": "", "tables": []}]
+
+
 class BaseDocumentParser(ABC):
     @abstractmethod
     def parse(self, file_path: Path) -> Dict[str, Any]:

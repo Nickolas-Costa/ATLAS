@@ -179,7 +179,7 @@ class AtlasFlowTests(unittest.TestCase):
                 "friendly_name": "Manual de Teste Zebra",
                 "code": "MANUAL_ZEBRA",
                 "title": "Manual de Teste Zebra",
-                "version_label": "v1-teste",
+                "version_label": "v2 · Março/2026",  # padrão da UI (já foi recusado)
                 "effective_date": "2026-01-01",
                 "content": TEST_MANUAL_CONTENT,
             },

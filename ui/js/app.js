@@ -1014,9 +1014,12 @@ async function openDocViewer(docCode, targetChunkId) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Falha ao carregar");
     const doc = data.document;
+    const isPdf = (doc.file_type || "").toLowerCase() === ".pdf";
+    // Só PDF tem visualização fiel; demais formatos mostram os trechos extraídos.
+    document.getElementById("btn-view-pdf").classList.toggle("hidden", !isPdf);
     document.getElementById("viewer-title").textContent = `${doc.friendly_name} [${doc.code}]`;
     document.getElementById("viewer-meta").textContent =
-      `${doc.version_label} · vigência ${doc.effective_date} · ${doc.total_chunks} trechos`;
+      `${doc.version_label} · vigência ${doc.effective_date || "não informada"} · ${doc.total_chunks} trechos`;
 
     let targetPage = 1;
     body.innerHTML = "";
@@ -1038,18 +1041,18 @@ async function openDocViewer(docCode, targetChunkId) {
       div.appendChild(head);
       div.appendChild(p);
 
-      div.addEventListener("click", () => {
-        const page = ch.page_number || 1;
-        if (iframe) iframe.src = getDocumentFileUrl(docCode, page);
-        switchViewerMode("pdf");
-      });
+      if (isPdf) {
+        div.addEventListener("click", () => {
+          if (iframe) iframe.src = getDocumentFileUrl(docCode, ch.page_number || 1);
+          switchViewerMode("pdf");
+        });
+      }
 
       body.appendChild(div);
     });
 
-    const isPdf = (doc.file_type || "").toLowerCase() === ".pdf";
     if (iframe) {
-      iframe.src = getDocumentFileUrl(docCode, targetPage);
+      iframe.src = isPdf ? getDocumentFileUrl(docCode, targetPage) : "about:blank";
     }
 
     if (isPdf) {
@@ -1102,6 +1105,8 @@ function copyFinalDecision() {
 
 // --- Upload por categoria (arquivo real ou texto colado) ---
 let pendingUploadFile = null;
+let catalogDocs = [];
+const MAX_UPLOAD_MB = 30; // espelha config.MAX_UPLOAD_BYTES
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -1163,13 +1168,13 @@ function openDocsUploadWithFile(file) {
   toast("Arquivo pronto para anexar: " + file.name, "toast-success");
 }
 
-// PDF anexado: esconde o texto integral, mostra observações + palavras-chave.
+// Arquivo anexado: esconde o texto integral, mostra observações + palavras-chave.
 function toggleUploadFieldsForFile(filename) {
-  const isPdf = /\.pdf$/i.test(filename || "");
+  const hasFile = Boolean(filename);
   const contentGroup = document.getElementById("up-content-group");
   const notesGroup = document.getElementById("up-notes-group");
-  if (contentGroup) contentGroup.classList.toggle("hidden", isPdf);
-  if (notesGroup) notesGroup.classList.toggle("hidden", !isPdf);
+  if (contentGroup) contentGroup.classList.toggle("hidden", hasFile);
+  if (notesGroup) notesGroup.classList.toggle("hidden", !hasFile);
 }
 
 function initGlobalDropzone() {
@@ -1223,6 +1228,14 @@ async function handleUploadCategory() {
     return;
   }
 
+  // Mesma regra do servidor: categoria (ou código) igual substitui a versão vigente.
+  const effectiveCode = (code || friendlyName.toUpperCase().replace(/ /g, "_")).toUpperCase();
+  const replaced = catalogDocs.find(d => (d.friendly_name || "").toUpperCase() === friendlyName.toUpperCase())
+    || catalogDocs.find(d => (d.code || "").toUpperCase() === effectiveCode);
+  if (replaced && !await confirmDialog(
+    `"${replaced.friendly_name}" [${replaced.code}] ${replaced.version_label} já está na biblioteca. O novo arquivo vai substituir essa versão. Continuar?`,
+    "Substituir")) return;
+
   progressBox.classList.remove("hidden");
   statusBox.classList.add("hidden");
   progressFill.classList.remove("indeterminate");
@@ -1240,6 +1253,9 @@ async function handleUploadCategory() {
       async: true
     };
     if (pendingUploadFile) {
+      if (pendingUploadFile.size > MAX_UPLOAD_MB * 1024 * 1024) {
+        throw new Error(`Arquivo com ${(pendingUploadFile.size / 1048576).toFixed(1)} MB: o limite é ${MAX_UPLOAD_MB} MB. Divida o pacote ZIP em partes menores.`);
+      }
       payload.filename = pendingUploadFile.name;
       payload.content_b64 = await fileToBase64(pendingUploadFile);
       const notesEl = document.getElementById("up-notes");
@@ -1309,6 +1325,8 @@ async function handleUploadCategory() {
             statusBox.textContent = msgText;
             statusBox.classList.remove("hidden");
             pendingUploadFile = null;
+            ["up-friendly-name", "up-code", "up-version-label", "up-effective-date", "up-content", "up-notes", "up-keywords"]
+              .forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
             const fileInput = document.getElementById("up-file-input");
             if (fileInput) fileInput.value = "";
             const zone = document.getElementById("upload-dropzone");
@@ -1386,6 +1404,7 @@ async function loadCatalog() {
     const res = await apiFetch("/api/catalog?all=false");
     const data = await res.json();
     const docs = data.catalog || [];
+    catalogDocs = docs;
     catalogCount = docs.length;
 
     filterSelect.innerHTML = "";
@@ -1421,7 +1440,7 @@ async function loadCatalog() {
       const tr = document.createElement("tr");
       const cells = [
         d.friendly_name, d.code, d.title,
-        d.version_label, d.effective_date,
+        d.version_label, d.effective_date || "—",
         String(d.total_chunks), d.file_type || ""
       ];
       cells.forEach((value, i) => {
@@ -2350,12 +2369,12 @@ async function downloadConvertedDocument({ docCode, text, title, format, content
 }
 
 async function promptConvertDocument(docCode, friendlyName) {
-  const choices = ["pdf", "docx", "txt", "rtf", "odt", "html"];
-  const fmt = prompt(`Escolha o formato final para salvar/converter "${friendlyName}":\n\nOpções: pdf, docx, txt, rtf, odt, html`, "pdf");
+  const choices = ["pdf", "docx", "txt", "md", "rtf", "odt", "html"];
+  const fmt = prompt(`Escolha o formato final para salvar/converter "${friendlyName}":\n\nOpções: pdf, docx, txt, md, rtf, odt, html`, "pdf");
   if (!fmt) return;
   const cleanFmt = fmt.trim().toLowerCase().replace(".", "");
   if (!choices.includes(cleanFmt)) {
-    toast("Formato inválido. Escolha entre: pdf, docx, txt, rtf, odt, html", "toast-error");
+    toast("Formato inválido. Escolha entre: pdf, docx, txt, md, rtf, odt, html", "toast-error");
     return;
   }
   downloadConvertedDocument({ docCode, title: friendlyName, format: cleanFmt });

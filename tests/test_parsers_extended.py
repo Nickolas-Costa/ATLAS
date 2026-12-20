@@ -14,7 +14,10 @@ from parsers.odt_parser import ODTDocumentParser
 from parsers.doc_parser import DocDocumentParser
 from core.converter import DocumentConverter
 from core.embedder import LocalEmbedder
+from parsers.base import InvalidDocumentError
 from server import UploadJobManager
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 class TestParsersExtended(unittest.TestCase):
     def setUp(self):
@@ -66,27 +69,122 @@ class TestParsersExtended(unittest.TestCase):
             self.assertEqual(parsed["code"], "MO_100")
             self.assertGreater(len(parsed["pages"]), 0)
 
-    def test_doc_legacy_parser(self):
-        doc_file = self.temp_path / "legado.doc"
-        # Cria arquivo binário contendo trechos legíveis UTF-16 / ASCII
-        text = "Normativo Consignado CO_999\nRegras de consignado."
-        binary_content = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + text.encode("utf-16-le")
-        doc_file.write_bytes(binary_content)
+    EXPECTED_WORD_TEXT = (
+        "MANUAL NORMATIVO MO 99999 - Habitação\n"
+        "1. Diretrizes de comprovação de renda e análise de crédito.\n"
+        "Documento | Situação\n"
+        "Certidão de matrícula | Obrigatório\n"
+        "Consulte o portal interno para detalhes."
+    )
 
-        parsed = DocumentParserFactory.parse_file(doc_file)
-        self.assertIn("CO_999", parsed["code"])
+    def _full_text(self, path):
+        return "\n".join(p["text"] for p in DocumentParserFactory.parse_file(path)["pages"])
+
+    def test_doc_word97_real_file(self):
+        # Gerado pelo Word (97-2003): acentos, tabela e hyperlink (campo) devem sair legíveis.
+        self.assertEqual(self._full_text(FIXTURES / "word97_sample.doc"), self.EXPECTED_WORD_TEXT)
+
+    def test_dot_extension_uses_same_word97_reader(self):
+        dot = self.temp_path / "modelo.dot"
+        dot.write_bytes((FIXTURES / "word97_sample.doc").read_bytes())
+        self.assertEqual(self._full_text(dot), self.EXPECTED_WORD_TEXT)
+
+    def test_rtf_from_word_ignores_nested_tables(self):
+        self.assertEqual(self._full_text(FIXTURES / "word_sample.rtf"), self.EXPECTED_WORD_TEXT)
+
+    def test_doc_that_is_really_rtf_or_html(self):
+        fake_rtf = self.temp_path / "intranet.doc"
+        fake_rtf.write_bytes((FIXTURES / "word_sample.rtf").read_bytes())
+        self.assertEqual(self._full_text(fake_rtf), self.EXPECTED_WORD_TEXT)
+        fake_html = self.temp_path / "pagina.doc"
+        fake_html.write_bytes("<html><body><p>Regra de crédito CO_999</p></body></html>".encode("utf-8"))
+        self.assertIn("Regra de crédito CO_999", self._full_text(fake_html))
+
+    def test_doc_garbage_is_rejected_not_indexed(self):
+        bogus = self.temp_path / "lixo.doc"
+        bogus.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + "texto".encode("utf-16-le"))
+        with self.assertRaises(InvalidDocumentError):
+            DocumentParserFactory.parse_file(bogus)
+
+    def test_zip_package_with_doc_junk_and_broken_member(self):
+        package = self.temp_path / "MO99999.zip"
+        with zipfile.ZipFile(package, "w") as z:
+            z.write(FIXTURES / "word97_sample.doc", "MO99999_principal.doc")
+            z.write(FIXTURES / "word_sample.rtf", "anexos/Anexo_I.rtf")
+            z.writestr("anexos/quebrado.docx", b"nao e zip")
+            z.writestr("__MACOSX/._MO99999_principal.doc", b"x")
+            z.writestr("~$rascunho.doc", b"x")
+            z.writestr("planilha.xls", b"x")
+        parsed = DocumentParserFactory.parse_file(package)
+        inventory = parsed["pages"][0]["text"]
+        self.assertIn("MO99999_principal.doc", inventory)
+        self.assertIn("Anexo_I.rtf", inventory)
+        self.assertIn("quebrado.docx (", inventory)
+        self.assertIn("planilha.xls (formato não suportado)", inventory)
+        self.assertNotIn("rascunho", inventory)
+        self.assertNotIn("MACOSX", inventory)
+        self.assertIn("[MO99999_principal]", parsed["pages"][1]["section_title"])
+
+    def test_zip_main_manual_comes_before_annexes(self):
+        from parsers.zip_parser import ZipPackageParser
+        names = ["MO43000_Anexo_II_Formulario.doc", "MO43000_tabela.xlsx", "MO43000_orientacoes.pdf", "MO43000.doc"]
+        ordered = sorted(names, key=lambda n: ZipPackageParser._package_order_key(n, "MO43000"))
+        self.assertEqual(ordered[0], "MO43000.doc")           # mesmo nome do pacote
+        self.assertEqual(ordered[1], "MO43000_orientacoes.pdf")  # texto comum antes de anexos
+        self.assertEqual(set(ordered[2:]), {"MO43000_Anexo_II_Formulario.doc", "MO43000_tabela.xlsx"})
+
+    def test_zip_cp850_filenames_are_readable(self):
+        from parsers.zip_parser import ZipPackageParser
+        # ZIP do Explorer: bytes cp850 sem flag UTF-8, que o zipfile decodifica como cp437.
+        info = zipfile.ZipInfo("Anexo_Instrução.doc".encode("cp850").decode("cp437"))
+        self.assertEqual(ZipPackageParser._display_name(info), "Anexo_Instrução.doc")
+
+    def test_csv_from_excel_ptbr(self):
+        csv_file = self.temp_path / "tarifas.csv"
+        csv_file.write_bytes("Serviço;Tarifa\nAvaliação;R$ 3.100,00\n".encode("cp1252"))
+        text = self._full_text(csv_file)
+        self.assertIn("Avaliação", text)
+        self.assertIn("R$ 3.100,00", text)
+
+    def test_pdf_without_text_has_clear_error(self):
+        from parsers.base import EmptyDocumentError
+        scanned = self.temp_path / "digitalizado.pdf"
+        from pypdf import PdfWriter
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        with open(scanned, "wb") as handle:
+            writer.write(handle)
+        with self.assertRaises(EmptyDocumentError) as ctx:
+            DocumentParserFactory.parse_file(scanned)
+        self.assertIn("digitalizado", str(ctx.exception))
 
     def test_document_converter(self):
         title = "Normativo Teste"
         content = "Linha 1 do normativo.\nLinha 2 do normativo."
         pages = [{"page_number": 1, "section_title": "Regras Geral", "text": content}]
 
-        for fmt in ["pdf", "docx", "txt", "rtf", "odt", "html"]:
+        for fmt in ["pdf", "docx", "txt", "md", "rtf", "odt", "html"]:
             output_bytes = DocumentConverter.convert_text_to_format(
                 title=title, content=content, target_format=fmt, pages=pages, code="MN_001", friendly_name="Normativo"
             )
             self.assertIsInstance(output_bytes, bytes)
             self.assertGreater(len(output_bytes), 10)
+
+    def test_pdf_export_is_valid_and_multipage(self):
+        import io
+        from pypdf import PdfReader
+        pages = [{"page_number": i, "section_title": f"Seção {i}", "text": "Linha de ação (teste)\n" * 60} for i in range(3)]
+        data = DocumentConverter.convert_text_to_format("Título", "", "pdf", pages, "MN_1", "Normativo")
+        reader = PdfReader(io.BytesIO(data), strict=True)
+        self.assertGreater(len(reader.pages), 2)
+        self.assertIn("Linha de ação (teste)", reader.pages[0].extract_text())
+
+    def test_docx_export_survives_control_chars(self):
+        import io
+        import xml.dom.minidom
+        data = DocumentConverter.convert_text_to_format("T", "quebra\x0cde página\x07", "docx")
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            xml.dom.minidom.parseString(z.read("word/document.xml"))
 
     def test_embedder_token_cache_performance(self):
         embedder = LocalEmbedder()

@@ -89,7 +89,7 @@ class TextDocumentParser(BaseDocumentParser):
 
         if header_ver:
             v_label = header_ver.group(1).strip()
-            eff_date = header_date.group(1).strip() if header_date else "2026-03-01"
+            eff_date = header_date.group(1).strip() if header_date else ""
             return v_label, eff_date
 
         # 2. Procura versão e mês no filename
@@ -117,6 +117,5 @@ class TextDocumentParser(BaseDocumentParser):
             v_label = f"v{ver_num} - {month_names[m_idx]}/{date_match.group(1)}"
             return v_label, eff_date
 
-        from datetime import datetime
-        now = datetime.now()
-        return f"v{ver_num} - Vigência {now.strftime('%m/%Y')}", now.strftime("%Y-%m-01")
+        # Sem data no arquivo: não inventa vigência (a UI mostra "não informada").
+        return f"v{ver_num}", ""

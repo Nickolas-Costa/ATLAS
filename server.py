@@ -468,7 +468,10 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
         friendly_name = self._clean_metadata(payload.get("friendly_name", "Normativo Geral"), "Nome")
         code = self._clean_metadata(payload.get("code", "NORMATIVO_ATLAS"), "Código", 80)
         title = self._clean_metadata(payload.get("title", friendly_name), "Título")
-        version_label = self._clean_metadata(payload.get("version_label", "v1"), "Versão", 80)
+        # Rótulo só é exibido (nunca vira caminho): aceita "v2 · Março/2026".
+        version_label = str(payload.get("version_label") or "v1").strip()
+        if len(version_label) > 80 or re.search(r"[\x00-\x1f<>]", version_label):
+            raise ValueError("Versão inválida")
         effective_date = str(payload.get("effective_date", "")).strip()
         if effective_date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", effective_date):
             raise ValueError("Data de vigência inválida")
@@ -627,6 +630,7 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             "pdf": "application/pdf",
             "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "txt": "text/plain; charset=utf-8",
+            "md": "text/markdown; charset=utf-8",
             "rtf": "application/rtf",
             "odt": "application/vnd.oasis.opendocument.text",
             "html": "text/html; charset=utf-8"

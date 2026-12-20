@@ -91,8 +91,9 @@ SERVER_HOST = "127.0.0.1"  # Restrito a localhost
 SERVER_PORT = 0
 ALLOW_EXTERNAL_CONNECTIONS = False
 ENABLE_TELEMETRY = False
-MAX_REQUEST_BYTES = 10 * 1024 * 1024
-MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+# Pacotes ZIP de normativos chegam a dezenas de MB; o corpo JSON leva o arquivo em base64 (+33%).
+MAX_UPLOAD_BYTES = 30 * 1024 * 1024
+MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES * 4 // 3 + 1024 * 1024
 UPLOAD_ALLOWED_EXTS = frozenset({
     ".txt", ".md", ".rtf", ".pdf", ".docx", ".docm", ".dotx", ".dotm",
     ".doc", ".dot", ".odt", ".xlsx", ".csv", ".zip"

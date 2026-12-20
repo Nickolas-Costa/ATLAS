@@ -20,17 +20,24 @@ class XlsxDocumentParser(BaseDocumentParser):
 
         if file_path.suffix.lower() == ".csv":
             try:
-                with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-                    reader = csv.reader(f)
-                    rows = list(reader)
-                    table_md = self._rows_to_markdown_table(rows)
-                    pages_data.append({
-                        "page_number": 1,
-                        "section_title": "Planilha / Tabela de Dados",
-                        "text": table_md,
-                        "tables": [table_md]
-                    })
-                    raw_text_accum.append(table_md)
+                raw = file_path.read_bytes()
+                try:
+                    text = raw.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    text = raw.decode("cp1252", errors="replace")  # CSV do Excel em pt-BR
+                try:
+                    dialect = csv.Sniffer().sniff(text[:4096], delimiters=";,\t")
+                except csv.Error:
+                    dialect = csv.excel
+                rows = list(csv.reader(text.splitlines(), dialect))
+                table_md = self._rows_to_markdown_table(rows)
+                pages_data.append({
+                    "page_number": 1,
+                    "section_title": "Planilha / Tabela de Dados",
+                    "text": table_md,
+                    "tables": [table_md]
+                })
+                raw_text_accum.append(table_md)
             except Exception as e:
                 raise InvalidDocumentError(f"CSV inválido ({file_path.name}): {e}") from e
         else:

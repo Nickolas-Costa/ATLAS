@@ -6,7 +6,7 @@ Suporta caracteres Windows CP1252, unicode \\uN e preservação de numeração h
 import re
 from pathlib import Path
 from typing import Dict, Any, List
-from parsers.base import BaseDocumentParser, InvalidDocumentError
+from parsers.base import BaseDocumentParser, InvalidDocumentError, group_paragraphs
 from parsers.text_parser import TextDocumentParser
 
 class RTFDocumentParser(BaseDocumentParser):
@@ -30,7 +30,8 @@ class RTFDocumentParser(BaseDocumentParser):
         # Divisão em seções / itens hierárquicos (ex: 8.1, 8.1.5, CAPÍTULO II, Art. 4º)
         raw_sections = re.split(r'\n(?=(?:[0-9]{1,2}(?:\.[0-9]{1,2}){1,4}\b|[#=]{1,3}\s+|\b(?:CAP[IÍ]TULO|ITEM|SE[CÇ][AÃ]O|ART\.?)\s+\d+))', text)
         if len(raw_sections) <= 1:
-            raw_sections = [p.strip() for p in text.split("\n\n") if p.strip()]
+            # Sem numeração de itens: agrupa parágrafos em blocos como DOC/DOCX.
+            raw_sections = group_paragraphs([p.strip() for p in text.split("\n\n") if p.strip()])
 
         pages = []
         for idx, sec in enumerate(raw_sections, 1):
@@ -58,53 +59,85 @@ class RTFDocumentParser(BaseDocumentParser):
             "pages": pages
         }
 
+    # Grupos que não são texto do documento (tabelas internas, metadados, imagens, código de campos).
+    _SKIP_DESTINATIONS = frozenset({
+        "fonttbl", "colortbl", "stylesheet", "info", "pict", "object", "themedata",
+        "colorschememapping", "datastore", "latentstyles", "listtable", "listoverridetable",
+        "rsidtbl", "generator", "xmlnstbl", "fldinst", "filetbl", "revtbl", "mmathPr",
+        "header", "headerl", "headerr", "headerf", "footer", "footerl", "footerr", "footerf",
+        "bkmkstart", "bkmkend", "pgdsctbl", "listtext", "pntext", "pntxta", "pntxtb",
+    })
+    _SPECIAL = {
+        "par": "\n", "line": "\n", "sect": "\n", "page": "\n", "row": "\n",
+        "cell": " | ", "tab": "\t", "emdash": "\u2014", "endash": "\u2013",
+        "bullet": "\u2022", "lquote": "\u2018", "rquote": "\u2019",
+        "ldblquote": "\u201c", "rdblquote": "\u201d", "emspace": " ", "enspace": " ", "qmspace": " ",
+    }
+    _TOKEN = re.compile(
+        r"\\([a-z]{1,32})(-?\d{1,10})?[ ]?|\\'([0-9a-f]{2})|\\([^a-z])|([{}])|[\r\n]+|([^\\{}\r\n]+)",
+        re.IGNORECASE | re.DOTALL,
+    )
+
     def _strip_rtf(self, raw_bytes: bytes) -> str:
-        """Decodifica e limpa texto RTF sem bibliotecas pesadas externas."""
+        """RTF -> texto por máquina de estados (respeita grupos aninhados e \\ucN)."""
+        rtf = raw_bytes.decode("latin-1")
+        codepage_match = re.search(r"\\ansicpg(\d+)", rtf[:2000])
+        codepage = f"cp{codepage_match.group(1)}" if codepage_match else "cp1252"
         try:
-            rtf_text = raw_bytes.decode('cp1252', errors='ignore')
-        except Exception:
-            rtf_text = raw_bytes.decode('utf-8', errors='ignore')
+            "".encode(codepage)
+        except LookupError:
+            codepage = "cp1252"
 
-        # Substituição de escapes hexadecimais como \'e1 -> á
-        def hex_replace(match):
-            hex_val = match.group(1)
-            try:
-                return bytes.fromhex(hex_val).decode('cp1252')
-            except Exception:
-                return ""
+        stack = []
+        ignorable = False
+        uc_skip = 1
+        pending_skip = 0
+        out: List[str] = []
+        for match in self._TOKEN.finditer(rtf):
+            word, arg, hexcode, char, brace, tchar = match.groups()
+            if brace:
+                pending_skip = 0
+                if brace == "{":
+                    stack.append((uc_skip, ignorable))
+                elif stack:
+                    uc_skip, ignorable = stack.pop()
+            elif char:
+                pending_skip = 0
+                if char == "*":
+                    ignorable = True
+                elif not ignorable:
+                    if char == "~":
+                        out.append("\xa0")
+                    elif char in "{}\\":
+                        out.append(char)
+                    elif char == "_":
+                        out.append("-")
+            elif word:
+                pending_skip = 0
+                if word in self._SKIP_DESTINATIONS:
+                    ignorable = True
+                elif ignorable:
+                    pass
+                elif word in self._SPECIAL:
+                    out.append(self._SPECIAL[word])
+                elif word == "uc":
+                    uc_skip = int(arg or 1)
+                elif word == "u":
+                    code = int(arg or 0)
+                    out.append(chr(code + 65536 if code < 0 else code))
+                    pending_skip = uc_skip
+            elif hexcode:
+                if pending_skip > 0:
+                    pending_skip -= 1
+                elif not ignorable:
+                    out.append(bytes([int(hexcode, 16)]).decode(codepage, errors="replace"))
+            elif tchar:
+                if pending_skip > 0:  # \ucN: pula os N caracteres de fallback após \u
+                    skipped = min(pending_skip, len(tchar))
+                    tchar, pending_skip = tchar[skipped:], pending_skip - skipped
+                if tchar and not ignorable:
+                    out.append(tchar)
 
-        rtf_text = re.sub(r"\\\'([0-9a-fA-F]{2})", hex_replace, rtf_text)
-
-        # Substituição de caracteres Unicode \u1234?
-        def unicode_replace(match):
-            code_point = int(match.group(1))
-            if code_point < 0:
-                code_point += 65536
-            try:
-                return chr(code_point)
-            except Exception:
-                return ""
-
-        rtf_text = re.sub(r"\\u(-?\d+)\??", unicode_replace, rtf_text)
-
-        # Remove grupos de fontes, cores, estilos de cabeçalho
-        rtf_text = re.sub(r"\{\\fonttbl[^{}]*\}", "", rtf_text)
-        rtf_text = re.sub(r"\{\\colortbl[^{}]*\}", "", rtf_text)
-        rtf_text = re.sub(r"\{\\stylesheet[^{}]*\}", "", rtf_text)
-        rtf_text = re.sub(r"\{\\info[^{}]*\}", "", rtf_text)
-        rtf_text = re.sub(r"\{\\\*\\[^{}]*\}", "", rtf_text)
-
-        # Trata quebras de parágrafo e linha no RTF
-        rtf_text = re.sub(r"\\par\b", "\n", rtf_text)
-        rtf_text = re.sub(r"\\line\b", "\n", rtf_text)
-        rtf_text = re.sub(r"\\tab\b", "    ", rtf_text)
-
-        # Remove tags de controle RTF restantes (ex: \b, \i, \fs24, \cf1)
-        rtf_text = re.sub(r"\\[a-zA-Z0-9\-]+\b ?", "", rtf_text)
-
-        # Remove chaves de agrupamento
-        rtf_text = rtf_text.replace("{", "").replace("}", "")
-
-        # Normaliza espaços e quebras de linha
-        lines = [line.strip() for line in rtf_text.splitlines() if line.strip()]
+        lines = [re.sub(r"\s*\|\s*$", "", line.strip()) for line in "".join(out).replace("\xa0", " ").splitlines()]
+        lines = [line for line in lines if line]
         return "\n\n".join(lines)

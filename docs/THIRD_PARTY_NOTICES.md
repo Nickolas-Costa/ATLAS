@@ -11,6 +11,7 @@ O Atlas é construído sobre software de código aberto e componentes Microsoft.
 | pythonnet / clr_loader | 3.1.0 / 0.3.1 | MIT | Ponte .NET do pywebview no Windows |
 | bottle / proxy_tools | 0.13.4 / 0.1.0 | MIT | Dependências do pywebview |
 | pypdf | 6.14.2 | BSD-3-Clause | Extração de texto de PDFs |
+| olefile | 0.47 | BSD-2-Clause | Leitura de Word 97-2003 (.doc/.dot) |
 | cffi / pycparser / typing_extensions | 2.1.1 / 3.0 / 4.16.0 | MIT / BSD / PSF | Dependências transitivas |
 | Microsoft Edge WebView2 Runtime | Evergreen (sistema) | Microsoft (proprietário) | Motor web da janela; **não** redistribuído — usa o do sistema ou instalador oficial offline opcional |
 

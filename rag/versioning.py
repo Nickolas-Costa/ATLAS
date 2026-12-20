@@ -75,7 +75,7 @@ class VersioningManager:
         title = custom_title or parsed.get("title") or file_path.stem
         category = friendly_name
         version_label = custom_version_label or parsed.get("version_label", "v1 - Vigente")
-        effective_date = custom_effective_date or parsed.get("effective_date", "2026-03-01")
+        effective_date = custom_effective_date or parsed.get("effective_date") or ""
 
         # 2. Localizar versão anterior por Nome Amigável ou Código
         existing_doc = self.db.find_latest_by_friendly_name_or_code(friendly_name)

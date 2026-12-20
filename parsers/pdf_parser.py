@@ -5,7 +5,7 @@ Parser para Arquivos PDF de Normativos (100% Offline, local-first)
 import re
 from pathlib import Path
 from typing import Dict, Any, List
-from parsers.base import BaseDocumentParser, InvalidDocumentError
+from parsers.base import BaseDocumentParser, EmptyDocumentError, InvalidDocumentError
 from parsers.text_parser import TextDocumentParser
 
 class PDFDocumentParser(BaseDocumentParser):
@@ -38,25 +38,14 @@ class PDFDocumentParser(BaseDocumentParser):
                     "tables": []
                 })
         except Exception as e:
-            # Tentativa 2: Extração binária simples de texto embutido
-            print(f"[PDFParser] Usando extração básica para {file_path.name}: {e}")
-            try:
-                with open(file_path, "rb") as f:
-                    content_bytes = f.read()
-                # Extrai streams de texto legíveis
-                strings = re.findall(b"[a-zA-Z0-9.,;:!? /()\n-]{4,}", content_bytes)
-                extracted_text = " ".join([s.decode("latin1", errors="ignore") for s in strings])
-                raw_full_text = extracted_text
-                pages_data.append({
-                    "page_number": 1,
-                    "section_title": "Conteúdo Extraído",
-                    "text": extracted_text[:8000],
-                    "tables": []
-                })
-            except Exception as fallback_error:
-                raise InvalidDocumentError(
-                    f"PDF inválido ou ilegível ({file_path.name}): {fallback_error}"
-                ) from fallback_error
+            # Sem fallback binário: bytes comprimidos do PDF virariam lixo indexado na busca.
+            raise InvalidDocumentError(f"PDF inválido ou corrompido ({file_path.name}): {e}") from e
+
+        if not any(p["text"].strip() for p in pages_data):
+            raise EmptyDocumentError(
+                f"{file_path.name} não tem texto selecionável (PDF digitalizado/imagem). "
+                "Use um PDF com texto ou a versão .doc/.docx do normativo."
+            )
 
         filename = file_path.stem
         code = self._text_fallback._extract_code(filename, raw_full_text)

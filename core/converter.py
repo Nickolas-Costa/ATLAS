@@ -1,14 +1,19 @@
 """
 Módulo de Conversão e Exportação de Documentos (100% Offline & Nativo)
 Permite salvar/converter qualquer documento da biblioteca ou texto avulso para os formatos:
-PDF, DOCX, TXT, RTF, ODT e HTML.
+PDF, DOCX, TXT, Markdown, RTF, ODT e HTML.
 """
 
 import html
+import re
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, Any, List, Optional
+
+def _strip_control(text: str) -> str:
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", text or "")
+
 
 class DocumentConverter:
     @staticmethod
@@ -23,8 +28,16 @@ class DocumentConverter:
         """Converte o conteúdo do documento para o formato de destino especificado."""
         fmt = target_format.lower().lstrip(".")
 
+        # Caracteres de controle (ex.: \\x0c de .doc) invalidam XML de DOCX/ODT.
+        content = _strip_control(content)
+        if pages:
+            pages = [{**p, "text": _strip_control(str(p.get("text", ""))),
+                      "section_title": _strip_control(str(p.get("section_title", "")))} for p in pages]
+
         if fmt == "txt":
             return DocumentConverter._to_txt(title, content, pages)
+        elif fmt == "md":
+            return DocumentConverter._to_md(title, content, pages, code, friendly_name)
         elif fmt == "html":
             return DocumentConverter._to_html(title, content, pages, code, friendly_name)
         elif fmt == "rtf":
@@ -51,6 +64,15 @@ class DocumentConverter:
                 lines.append("")
         else:
             lines.append(content)
+        return "\n".join(lines).encode("utf-8")
+
+    @staticmethod
+    def _to_md(title: str, content: str, pages: Optional[List[Dict[str, Any]]], code: str, friendly_name: str) -> bytes:
+        lines = [f"# {title}", "", f"_{friendly_name} [{code}]_", ""]
+        for p in pages or [{"section_title": "", "text": content}]:
+            if p.get("section_title"):
+                lines += [f"## {p['section_title']}", ""]
+            lines += [p.get("text", ""), ""]
         return "\n".join(lines).encode("utf-8")
 
     @staticmethod
@@ -218,39 +240,58 @@ class DocumentConverter:
 
     @staticmethod
     def _to_pdf(title: str, content: str, pages: Optional[List[Dict[str, Any]]], code: str, friendly_name: str) -> bytes:
-        # Gera documento PDF legível nativo com estrutura estática simplificada
-        lines_out = [f"%PDF-1.4"]
-        lines_out.append("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj")
-        lines_out.append("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj")
-        lines_out.append("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj")
-        lines_out.append("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj")
+        """PDF texto multipágina (Helvetica/WinAnsi), sem dependências."""
+        import textwrap
 
-        stream_lines = [
-            "BT",
-            "/F1 18 Tf",
-            "50 740 Td",
-            f"({title[:60].encode('latin-1', 'ignore').decode('latin-1')}) Tj",
-            "0 -24 Td",
-            "/F1 11 Tf",
-            f"({friendly_name[:60].encode('latin-1', 'ignore').decode('latin-1')} [{code[:30]}]) Tj",
-            "0 -30 Td",
+        def pdf_str(text: str) -> str:
+            raw = text.encode("cp1252", "replace").decode("latin-1")
+            return raw.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+        lines = [(16, title), (10, f"{friendly_name} [{code}]"), (10, "")]
+        sections = pages or [{"section_title": "", "text": content}]
+        for p in sections:
+            if p.get("section_title"):
+                lines.append((12, str(p["section_title"])))
+            for para in str(p.get("text", "")).splitlines() or [""]:
+                wrapped = textwrap.wrap(para, 95) or [""]
+                lines.extend((10, w) for w in wrapped)
+            lines.append((10, ""))
+
+        page_streams, current, y = [], [], 790
+        for size, text in lines:
+            step = size + 4
+            if y - step < 50:
+                page_streams.append(current)
+                current, y = [], 790
+            y -= step
+            current.append(f"BT /F1 {size} Tf 50 {y} Td ({pdf_str(text)}) Tj ET")
+        page_streams.append(current)
+
+        n = len(page_streams)
+        font_id = 3 + 2 * n
+        objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [" + " ".join(f"{3 + 2 * i} 0 R" for i in range(n)) + f"] /Count {n} >>",
         ]
+        for i, ops in enumerate(page_streams):
+            stream = "\n".join(ops).encode("latin-1")
+            objects.append(
+                f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+                f"/Resources << /Font << /F1 {font_id} 0 R >> >> /Contents {4 + 2 * i} 0 R >>"
+            )
+            objects.append(stream)
+        objects.append("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
 
-        text_to_render = content
-        if pages:
-            text_to_render = "\n\n".join(f"=== Page {p.get('page_number',1)}: {p.get('section_title','')}\n{p.get('text','')}" for p in pages)
-
-        for l in text_to_render.splitlines()[:30]:
-            clean_l = l.strip().replace("(", "\\(").replace(")", "\\)")
-            if clean_l:
-                escaped = clean_l[:80].encode('latin-1', 'ignore').decode('latin-1')
-                stream_lines.append(f"({escaped}) Tj")
-                stream_lines.append("0 -16 Td")
-
-        stream_lines.append("ET")
-        stream_content = "\n".join(stream_lines)
-
-        lines_out.append(f"5 0 obj\n<< /Length {len(stream_content)} >>\nstream\n{stream_content}\nendstream\nendobj")
-        lines_out.append("xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000062 00000 n \n0000000117 00000 n \n0000000244 00000 n \n0000000318 00000 n \ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n500\n%%EOF")
-
-        return "\n".join(lines_out).encode("latin-1", errors="ignore")
+        out = bytearray(b"%PDF-1.4\n")
+        offsets = []
+        for idx, obj in enumerate(objects, 1):
+            offsets.append(len(out))
+            if isinstance(obj, bytes):
+                out += f"{idx} 0 obj\n<< /Length {len(obj)} >>\nstream\n".encode() + obj + b"\nendstream\nendobj\n"
+            else:
+                out += f"{idx} 0 obj\n{obj}\nendobj\n".encode("latin-1")
+        xref = len(out)
+        out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+        out += b"".join(f"{off:010d} 00000 n \n".encode() for off in offsets)
+        out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+        return bytes(out)

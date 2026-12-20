@@ -6,7 +6,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, Any, List
-from parsers.base import BaseDocumentParser, InvalidDocumentError
+from parsers.base import BaseDocumentParser, InvalidDocumentError, blocks_to_pages, group_paragraphs
 from parsers.text_parser import TextDocumentParser
 
 class DocxDocumentParser(BaseDocumentParser):
@@ -33,30 +33,7 @@ class DocxDocumentParser(BaseDocumentParser):
             raise InvalidDocumentError(f"DOCX inválido ({file_path.name}): {e}") from e
 
         raw_content = "\n\n".join(paragraphs)
-        pages_data = []
-
-        # Agrupar parágrafos em blocos/páginas simuladas
-        chunk_accum = []
-        current_page = 1
-        for p in paragraphs:
-            chunk_accum.append(p)
-            if len("\n".join(chunk_accum)) > 1200:
-                pages_data.append({
-                    "page_number": current_page,
-                    "section_title": chunk_accum[0][:60],
-                    "text": "\n".join(chunk_accum),
-                    "tables": []
-                })
-                chunk_accum = []
-                current_page += 1
-
-        if chunk_accum or not pages_data:
-            pages_data.append({
-                "page_number": current_page,
-                "section_title": chunk_accum[0][:60] if chunk_accum else "Documento",
-                "text": "\n".join(chunk_accum) if chunk_accum else raw_content,
-                "tables": []
-            })
+        pages_data = blocks_to_pages(group_paragraphs(paragraphs))
 
         filename = file_path.stem
         code = self._text_fallback._extract_code(filename, raw_content)

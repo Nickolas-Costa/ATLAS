@@ -730,11 +730,11 @@ body {
 .chat-column.viewing-doc .final-decision-panel,
 .chat-column.viewing-doc .chat-input-wrapper { display: none; }
 .doc-viewer-header {
-  display: flex; align-items: center; gap: var(--space-3);
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
-.doc-viewer-title { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.doc-viewer-title { display: flex; flex-direction: column; min-width: 0; flex: 1 1 240px; }
 .doc-viewer-title strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-viewer-title span { font-size: 12px; color: var(--text-muted); }
 .segmented-sm .segmented-btn { padding: 3px 10px; font-size: 12px; }
@@ -758,7 +758,7 @@ body {
   animation: target-pulse 1.8s ease-out 1;
 }
 .doc-chunk-head { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
-.doc-chunk p { font-size: 13px; line-height: 20px; white-space: pre-wrap; }
+.doc-chunk p { font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .doc-chunk mark { background: var(--atlas-blue-900); color: var(--text-primary); border-radius: 2px; padding: 0 2px; }
 body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
 
