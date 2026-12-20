@@ -41,3 +41,6 @@ desktop.ini
 build/
 dist/
 packaging/redist/*.exe
+
+# Referências de terceiros (simulador CAIXA): estudo local, nunca versionar
+mapa/regras simulador caixa/
