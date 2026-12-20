@@ -37,7 +37,7 @@ if errorlevel 1 (
 )
 
 echo Construindo Atlas %ATLAS_VERSION% em modo unico executavel (Standalone single-file)...
-python -m PyInstaller --noconfirm "packaging\Atlas-OneFile.spec"
+python -m PyInstaller --noconfirm --clean "packaging\Atlas-OneFile.spec"
 if errorlevel 1 (
   popd
   exit /b 1
@@ -66,6 +66,7 @@ set "ISCC_EXE="
 for %%I in (ISCC.exe) do if not "%%~$PATH:I"=="" set "ISCC_EXE=%%~$PATH:I"
 if not defined ISCC_EXE if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set "ISCC_EXE=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 if not defined ISCC_EXE if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC_EXE=%ProgramFiles%\Inno Setup 6\ISCC.exe"
+if not defined ISCC_EXE if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" set "ISCC_EXE=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
 if not defined ISCC_EXE (
   echo ERRO: Inno Setup 6 nao encontrado. Use --app-only para gerar somente a aplicacao.
   popd

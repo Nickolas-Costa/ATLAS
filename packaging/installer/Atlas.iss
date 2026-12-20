@@ -57,14 +57,13 @@ Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/si
 Filename: "{app}\{#AppExeName}"; Description: "Executar Atlas"; Flags: nowait postinstall skipifsilent
 
 [Code]
-function WebView2InRoot(RootKey: Integer; RegView: Integer): Boolean;
+function WebView2InRoot(RootKey: Integer): Boolean;
 var
   Clients: TArrayOfString;
   ClientName, Version: String;
   I: Integer;
 begin
   Result := False;
-  SetRegView(RegView);
   if not RegGetSubkeyNames(RootKey, 'Software\Microsoft\EdgeUpdate\Clients', Clients) then
     exit;
 
@@ -86,10 +85,10 @@ end;
 
 function WebView2RuntimeInstalled: Boolean;
 begin
-  Result := WebView2InRoot(HKCU, rv32Bit) or
-            WebView2InRoot(HKCU, rv64Bit) or
-            WebView2InRoot(HKLM, rv32Bit) or
-            WebView2InRoot(HKLM, rv64Bit);
+  Result := WebView2InRoot(HKCU32) or
+            WebView2InRoot(HKCU64) or
+            WebView2InRoot(HKLM32) or
+            WebView2InRoot(HKLM64);
 end;
 
 function WebView2RuntimeNeeded: Boolean;
@@ -99,7 +98,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  { User data lives outside {app}; upgrades and uninstall leave it untouched. }
+  // User data lives outside the app folder; upgrades and uninstall leave it untouched.
   if CurStep = ssInstall then
     ForceDirectories(ExpandConstant('{localappdata}\Atlas'));
 end;
