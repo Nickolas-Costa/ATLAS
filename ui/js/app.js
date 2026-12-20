@@ -393,6 +393,11 @@ function initEventListeners() {
   const userInput = document.getElementById("user-input");
 
   btnSend.addEventListener("click", () => handleSendQuery());
+  // Caixa de pergunta cresce com o texto até o max-height do CSS.
+  userInput.addEventListener("input", () => {
+    userInput.style.height = "auto";
+    userInput.style.height = userInput.scrollHeight + "px";
+  });
   userInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -509,7 +514,7 @@ function startLocalChat(navigate = true) {
   hideDecisionPanel();
   document.getElementById("inspector-content").innerHTML = `
     <div class="empty-state">
-      <h4>Nenhuma consulta ativa</h4>
+      <h3>Nenhuma consulta ativa</h3>
       <p>Consulte para ver documento, versão, item e relevância de cada fonte.</p>
     </div>`;
   loadSessionsList();
@@ -789,6 +794,7 @@ async function handleSendQuery() {
 
   appendMessage("user", question);
   input.value = "";
+  input.style.height = "";
 
   const loadingId = appendMessage("bot", "Consultando documentos e verificando parâmetros vigentes…");
   const deepReasoning = document.getElementById("toggle-deep-reasoning").checked;
@@ -907,7 +913,7 @@ function renderInspectorCitations(data) {
   if (!citations.length) {
     container.innerHTML = `
       <div class="empty-state">
-        <h4>Nenhum documento aplicável</h4>
+        <h3>Nenhum documento aplicável</h3>
         <p>A pergunta não encontrou correspondência nos documentos vigentes.</p>
       </div>`;
     return;

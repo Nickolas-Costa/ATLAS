@@ -268,22 +268,55 @@ O gradiente não é necessário para o logo funcionar. As versões monocromátic
 
 ---
 
+## 3.3 Mapa de cores 60 / 30 / 10
+
+A interface distribui a cor em três papéis fixos:
+
+| Papel | Proporção | Cor | Onde aparece |
+|---|---|---|---|
+| Principal | 60% | **Tinta Atlas**: superfícies navy (`--bg`, `--surface-*`) | canvas, sidebar, painéis, tabelas |
+| Destaque | 30% | **Atlas Blue** + texto gelo (`--brand`, `--text-*`) | links, foco, seleção, navegação ativa, ícones |
+| Quebra | 10% | **Âmbar** (`--accent`) | o que precisa chamar a atenção |
+
+```text
+--accent         escuro #FF8B3D   claro #E8661E
+--accent-strong  escuro #FFA062   claro #D4560F   (hover)
+--on-accent      escuro #0B121C   claro #0F1B2B   (texto sobre âmbar)
+```
+
+### O âmbar é permitido em
+
+- **uma** ação primária por tela (`.btn-primary`: Enviar, Anexar documento, Converter e baixar);
+- números de citação no chat e no inspetor;
+- contadores (pílula dos colapsáveis);
+- a linha em destaque da Home.
+
+### O âmbar não é usado em
+
+- texto corrido, títulos ou ícones decorativos;
+- bordas de cards, faixas laterais ou fundos de seção;
+- estados semânticos: alerta continua `--warning`, erro continua `--danger`.
+
+Se uma tela tem dois botões âmbar, um deles deve ser secundário.
+
+---
+
 # 4. Tema escuro
 
 ## 4.1 Backgrounds e superfícies
 
 ```text
-Background       #0E1114
-Surface 1        #15191D
-Surface 2        #1B2025
-Surface 3        #22282F
-Surface Hover    #262D34
+Background       #0B121C
+Surface 1        #101A27
+Surface 2        #152131
+Surface 3        #1C2A3D
+Surface Hover    #213148
 ```
 
 ### Uso
 
 **Background**  
-Canvas principal.
+Canvas principal. Os neutros são levemente tingidos de azul-marinho ("Tinta Atlas"), nunca cinza puro.
 
 **Surface 1**  
 Sidebar, painéis principais, containers integrados.
@@ -299,10 +332,10 @@ Elementos elevados ou selecionados.
 ## 4.2 Texto
 
 ```text
-Text Primary       #F2F4F5
-Text Secondary     #B4BAC2
-Text Muted         #7D858F
-Text Disabled      #565D66
+Text Primary       #EEF2F7
+Text Secondary     #B3BDCB
+Text Muted         #8391A3
+Text Disabled      #566479
 Text Inverse       #15191D
 ```
 
@@ -311,9 +344,9 @@ Text Inverse       #15191D
 ## 4.3 Bordas
 
 ```text
-Border Subtle      #252B31
-Border Default     #30373F
-Border Strong      #414A54
+Border Subtle      #1E2B3C
+Border Default     #2A3A50
+Border Strong      #3A4D66
 ```
 
 Evitar borda em todos os componentes.
@@ -332,20 +365,20 @@ Nunca apenas decoração.
 # 5. Tema claro
 
 ```text
-Background         #F6F7F8
+Background         #F4F6F9
 Surface 1          #FFFFFF
-Surface 2          #F1F3F5
-Surface 3          #E9EDF1
-Surface Hover      #E3E7EB
+Surface 2          #EEF2F7
+Surface 3          #E4EAF2
+Surface Hover      #DCE4EE
 
-Text Primary       #171A1E
-Text Secondary     #555D66
-Text Muted         #7A828C
-Text Disabled      #A5ABB2
+Text Primary       #0F1B2B
+Text Secondary     #4A5768
+Text Muted         #687588
+Text Disabled      #A3AEBC
 
-Border Subtle      #E4E7EA
-Border Default     #D7DCE1
-Border Strong      #C2C8CE
+Border Subtle      #E3E8EF
+Border Default     #D3DBE5
+Border Strong      #B9C4D2
 
 Brand Primary      #3977E6
 ```
