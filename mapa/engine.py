@@ -119,6 +119,7 @@ def validate(rs: dict) -> list[dict]:
                 out.append(_item("error", f"{p}.{k}", "Percentual acima de 100%" if v >= 0 else "Valor negativo"))
         if sfh.get("max_term_months") is not None and sfh["max_term_months"] <= 0:
             out.append(_item("error", f"{p}.max_term_months", "Prazo deve ser maior que zero"))
+    out += _validate_eligibility(rs)
     por_prog = {}
     for b in rs["brackets"]:
         por_prog.setdefault(b["program"], []).append(b)
@@ -131,6 +132,42 @@ def validate(rs: dict) -> list[dict]:
             elif b["income_min_cents"] - a["income_max_cents"] > 1:
                 out.append(_item("warning", f"brackets[{b['id']}].income_min_cents",
                                  f"Lacuna de renda após a faixa {a['id']}"))
+    return out
+
+
+NOTICE_WHEN = ("mcmv", "novo", "usado")
+
+
+def _validate_eligibility(rs: dict) -> list[dict]:
+    """Bloco opcional (dados v2 não o têm)."""
+    el = rs.get("eligibility")
+    if el is None:
+        return []
+    out = []
+    progs = {p["id"] for p in rs["programs"]}
+    for key in ("owns_nearby_property", "prior_subsidy"):
+        q = el.get(key)
+        if q is not None and not str(q["question"]).strip():
+            out.append(_item("error", f"eligibility.{key}.question", "Pergunta vazia"))
+    owns = el.get("owns_nearby_property")
+    if owns is not None and (not owns["excludes"] or not set(owns["excludes"]) <= progs):
+        out.append(_item("error", "eligibility.owns_nearby_property.excludes", "Programa excluído inexistente"))
+    prior = el.get("prior_subsidy")
+    if prior is not None and prior["effect"] != "subsidy_only":
+        out.append(_item("error", "eligibility.prior_subsidy.effect", "Efeito desconhecido"))
+    ids = set()
+    for n in el.get("notices", []):
+        p = f"eligibility.notices[{n['id']}]"
+        if n["id"] in ids:
+            out.append(_item("error", f"{p}.id", f"Id duplicado: {n['id']}"))
+        ids.add(n["id"])
+        if n["when"] not in NOTICE_WHEN:
+            out.append(_item("error", f"{p}.when", "Quando mostrar deve ser mcmv, novo ou usado"))
+        if not str(n["title"]).strip():
+            out.append(_item("error", f"{p}.title", "Título vazio"))
+        if not isinstance(n["body"], list):
+            out.append(_item("error", f"{p}.body", "Texto deve ser uma lista de linhas"))
+        n["meta"]["status"]  # estrutura: KeyError vira 422 em _structural
     return out
 
 
@@ -153,13 +190,28 @@ def sbpe_regime(rs: dict, property_value_cents: int | None) -> dict:
             "fgts_allowed": r.get("fgts_allowed")}
 
 
+def _eligibility(rs: dict, has_bracket: bool, owns_nearby_property: bool | None) -> dict:
+    """R1: imóvel na região exclui programas. None = não respondido (resultado de hoje, MCMV "a confirmar")."""
+    owns = (rs.get("eligibility") or {}).get("owns_nearby_property")
+    excluded = set(owns["excludes"]) if owns and owns_nearby_property else set()
+    status = None if not owns else "pending" if owns_nearby_property is None else owns["meta"]["status"]
+    return {"mcmv": has_bracket and "mcmv" not in excluded,
+            "excluded_by": ["owns_nearby_property"] if excluded else [],
+            "excluded_programs": sorted(excluded),
+            "reasons": [owns["reason"]] if excluded else [], "status": status}
+
+
 def classify(rs: dict, income_cents: int, region: str, cotista: bool, cell: str,
-             property_value_cents: int | None = None) -> dict:
+             property_value_cents: int | None = None, owns_nearby_property: bool | None = None,
+             property_condition: str | None = None, prior_subsidy: bool | None = None) -> dict:
     b = find_bracket(rs, income_cents)
     sub = rs["subsidy"]
+    el = rs.get("eligibility") or {}
+    elig = _eligibility(rs, b is not None, owns_nearby_property)
+    excluded = set(elig["excluded_programs"])
     alts = []
     for p in rs["programs"]:
-        if p["id"] == "pro_cotista" and not cotista:
+        if (p["id"] == "pro_cotista" and not cotista) or p["id"] in excluded:
             continue
         if "rate_bps" in p:
             alt = {"program": p["id"], "rate_bps": p["rate_bps"],
@@ -169,13 +221,22 @@ def classify(rs: dict, income_cents: int, region: str, cotista: bool, cell: str,
                 reg = sbpe_regime(rs, property_value_cents)
                 alt.update(regime=reg, property_limit_cents=reg["property_limit_cents"], unlimited=reg["unlimited"])
             alts.append(alt)
+    ask_prior = elig["mcmv"] and "prior_subsidy" in el
+    lost = bool(ask_prior and prior_subsidy)
+    tags = {"mcmv"} if elig["mcmv"] else set()
+    if property_condition in ("novo", "usado"):
+        tags.add(property_condition)
+    notices = [{"id": n["id"], "title": n["title"], "body": n["body"], "when": n["when"],
+                "status": n["meta"]["status"]} for n in el.get("notices", []) if n["when"] in tags]
+    # Bracket, taxa e limite seguem calculados mesmo fora do MCMV (referência; o motivo fica em eligibility).
     return {"bracket": b,
             "rate": rate_for(rs, b, region, cotista) if b else None,
             "property_limit": property_limit(rs, b, cell) if b else None,
-            "subsidy": {"reference_eligible": income_cents <= sub["income_limit_cents"],
-                        "guaranteed": False, "status": sub["meta"]["status"]},
+            "subsidy": {"reference_eligible": income_cents <= sub["income_limit_cents"] and not excluded and not lost,
+                        "lost_by_prior": lost, "guaranteed": False, "status": sub["meta"]["status"]},
             "alternatives": alts,
-            "above_mcmv": income_cents > max(x["income_max_cents"] for x in rs["brackets"])}
+            "above_mcmv": income_cents > max(x["income_max_cents"] for x in rs["brackets"]),
+            "eligibility": elig, "ask_prior_subsidy": ask_prior, "notices": notices}
 
 
 def resolve_snapshot(rs: dict, region: str, cell: str, municipality: dict | None = None) -> dict:
@@ -191,7 +252,8 @@ def resolve_snapshot(rs: dict, region: str, cell: str, municipality: dict | None
     return {"label": rs["label"], "seed_version": rs["seed_version"], "updated_at": None,
             "region": region, "cell": cell, "cell_label": cell_label(rs, cell),
             "rows": rows, "matrix": m, "programs": rs["programs"], "subsidy": rs["subsidy"],
-            "tax_exemption": isencao, "notes": rs["notes"], "issues": validate(rs)}
+            "tax_exemption": isencao, "notes": rs["notes"], "eligibility": rs.get("eligibility"),
+            "issues": validate(rs)}
 
 
 def _pares(old, new):

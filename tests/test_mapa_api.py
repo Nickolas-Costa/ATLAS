@@ -130,6 +130,29 @@ class MapaApiTests(unittest.TestCase):
         self.assertEqual(self.get("/api/mapa/diff?from=1&to=999")[0], 404)
         self.assertEqual(self.get("/api/mapa/diff?from=1")[0], 400)
 
+    def test_classify_enquadramento(self):
+        base = {"income_cents": 300000, "region": "nne", "cotista": True, "cell": "D4"}
+        for k, v in (("owns_nearby_property", "sim"), ("owns_nearby_property", 1), ("prior_subsidy", "x"),
+                     ("property_condition", "seminovo"), ("property_condition", True)):
+            self.assertEqual(self.post("/api/mapa/classify", {**base, k: v})[0], 400, (k, v))
+        s, d = self.post("/api/mapa/classify", {**base, "owns_nearby_property": True, "property_condition": "novo"})
+        self.assertEqual(s, 200)
+        self.assertFalse(d["eligibility"]["mcmv"])
+        self.assertEqual({a["program"] for a in d["alternatives"]}, {"sbpe"})
+        self.assertEqual([n["when"] for n in d["notices"]], ["novo"])
+        s, d = self.post("/api/mapa/classify", {**base, "owns_nearby_property": None, "prior_subsidy": True,
+                                                "property_condition": None})
+        self.assertEqual(s, 200)
+        self.assertTrue(d["subsidy"]["lost_by_prior"]); self.assertTrue(d["ask_prior_subsidy"])
+        self.assertIn("eligibility", self.get("/api/mapa/snapshot")[1])
+
+    def test_save_enquadramento_invalido_422(self):
+        s, d = self._save(lambda rs: rs["eligibility"]["notices"][0].update(when="sempre"))
+        self.assertEqual(s, 422)
+        s, d = self._save(lambda rs: rs["eligibility"]["notices"][0].update(title="Novo título"))
+        self.assertEqual(s, 200)
+        self.assertEqual(d["payload"]["eligibility"]["notices"][0]["meta"]["status"], "user")
+
     def test_brand_traversal(self):
         for name in ("..%2Fatlas.sqlite", "x.exe", "../atlas.sqlite"):
             self.assertEqual(self.call("GET", f"/api/mapa/brand?name={name}")[0], 400, name)

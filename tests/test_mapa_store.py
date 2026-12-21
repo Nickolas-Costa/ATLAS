@@ -78,6 +78,21 @@ class MapaStoreTests(unittest.TestCase):
         self.assertEqual(up["seed_version"], seed["seed_version"])
         self.assertTrue(any(d["path"] == "label" for d in up["diff"]))
 
+    def test_dados_v2_sem_eligibility_continuam_e_avisam(self):
+        v2 = engine.load_seed(); v2.pop("eligibility"); v2["seed_version"] = 2
+        p = self.tmp / "v2.json"
+        p.write_text(json.dumps(v2, ensure_ascii=False), encoding="utf-8")
+        MapaStore(self.tmp / "v2.sqlite", seed_path=p).active()  # banco semeado com a v2
+        store = MapaStore(self.tmp / "v2.sqlite")  # app atualizado: seed v3
+        rs = store.active()["payload"]
+        self.assertNotIn("eligibility", rs)
+        engine.classify(rs, 300000, "nne", True, "D4", True, "usado", True)
+        up = store.seed_update()
+        self.assertEqual(up["seed_version"], 3)
+        self.assertTrue(any(d["path"] == "eligibility" for d in up["diff"]))
+        saved = store.save(copy.deepcopy(rs), "ainda v2")  # salvar sem o bloco continua válido
+        self.assertNotIn("eligibility", saved["payload"])
+
     def test_municipio_validacao(self):
         base = {"name": "Recife", "uf": "PE", "region": "nne", "hierarchy": "A",
                 "population_band": "1", "tax_exemption_limit_cents": 5}

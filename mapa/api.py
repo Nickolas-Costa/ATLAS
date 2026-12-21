@@ -175,8 +175,15 @@ def _post(handler, route, payload):
         value = payload.get("property_value_cents")
         if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
             raise ValueError("Valor do imóvel inválido")
+        for k in ("owns_nearby_property", "prior_subsidy"):
+            if payload.get(k) is not None and not isinstance(payload[k], bool):
+                raise ValueError(f"{k} deve ser verdadeiro, falso ou nulo")
+        cond = payload.get("property_condition")
+        if cond not in ("novo", "usado", None):
+            raise ValueError("property_condition deve ser novo, usado ou nulo")
         handler._json(engine.classify(rs, income, _check_region(rs, payload.get("region")),
-                                      payload["cotista"], _check_cell(rs, payload.get("cell")), value))
+                                      payload["cotista"], _check_cell(rs, payload.get("cell")), value,
+                                      payload.get("owns_nearby_property"), cond, payload.get("prior_subsidy")))
     elif route == "municipalities/save":
         handler._json(_found(store.upsert_municipality, payload))
     elif route == "municipalities/delete":

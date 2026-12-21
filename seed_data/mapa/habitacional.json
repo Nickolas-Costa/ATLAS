@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "seed_version": 2,
+  "seed_version": 3,
   "domain": "habitacional",
   "label": "Condições habitacionais 2027",
   "effective_from": null,
@@ -508,6 +508,99 @@
       "effective_status": "em_vigor",
       "notes": "Referência: aplicável até renda familiar de R$ 4.000,00; famílias unipessoais (sem dependente) até R$ 3.050,00. Sujeito às demais condições do programa."
     }
+  },
+  "eligibility": {
+    "owns_nearby_property": {
+      "question": "Possui imóvel na mesma cidade, em cidade vizinha (limítrofe) ou na região metropolitana?",
+      "help": "Quem já tem imóvel na região fica fora do Minha Casa, Minha Vida e do Pró-Cotista.",
+      "excludes": [
+        "mcmv",
+        "pro_cotista"
+      ],
+      "reason": "Possui imóvel na mesma cidade, em cidade vizinha ou na região metropolitana: fora do Minha Casa, Minha Vida e do Pró-Cotista. Sobra o SBPE.",
+      "meta": {
+        "source": "Informado pelo usuário em 20/12/2026",
+        "date": "2026-12-20",
+        "status": "user",
+        "effective_status": "em_vigor",
+        "notes": ""
+      }
+    },
+    "prior_subsidy": {
+      "question": "Já recebeu subsídio (desconto do FGTS ou da União) a partir de maio/2005?",
+      "help": "Quem já recebeu subsídio perde o desconto, mas continua no programa com a mesma faixa, taxa e limite.",
+      "cutoff_label": "maio/2005",
+      "effect": "subsidy_only",
+      "reason": "Já recebeu subsídio a partir de maio/2005: perde o subsídio e continua no programa (faixa, taxa e limite se mantêm).",
+      "meta": {
+        "source": "Informado pelo usuário em 20/12/2026",
+        "date": "2026-12-20",
+        "status": "pending",
+        "effective_status": "em_vigor",
+        "notes": "Data de corte mostrada pelo simulador oficial; a confirmar."
+      }
+    },
+    "notices": [
+      {
+        "id": "vinculo_municipio",
+        "title": "Vínculo com o município",
+        "when": "mcmv",
+        "body": [
+          "O imóvel deve ficar em uma destas cidades:",
+          "onde o cliente exerce a ocupação principal;",
+          "onde mora há pelo menos 1 ano;",
+          "em cidade limítrofe ou na região metropolitana de uma delas."
+        ],
+        "meta": {
+          "source": "Informado pelo usuário em 20/12/2026",
+          "date": "2026-12-20",
+          "status": "user",
+          "effective_status": "em_vigor",
+          "notes": ""
+        }
+      },
+      {
+        "id": "imovel_novo",
+        "title": "Critérios de imóvel novo",
+        "when": "novo",
+        "body": [
+          "Situação (uma destas):",
+          "na planta, vinculado a empreendimento ou construção financiada pela CAIXA;",
+          "Habite-se com no máximo 180 dias;",
+          "Habite-se com mais de 180 dias, mas ainda na carteira da construtora ou incorporadora, nunca morado nem transferido.",
+          "Requisitos que valem sempre:",
+          "matrícula individualizada no Cartório de Registro de Imóveis;",
+          "nenhum ônus real nem dívida fiscal (a certidão de ônus atualizada é pedida junto com a matrícula);",
+          "ART inicial de execução registrada e paga antes da emissão do Habite-se (ART de regularização ou de levantamento de obra pronta desenquadra);",
+          "construtora pessoa jurídica com CNPJ ativo e CNAE 41.20-4-00 como atividade principal ou secundária;",
+          "nome da construtora na ART inicial (alterações ou ARTs complementares emitidas depois do Habite-se não valem).",
+          "Fora desses critérios, o imóvel é considerado usado."
+        ],
+        "meta": {
+          "source": "Informado pelo usuário em 20/12/2026",
+          "date": "2026-12-20",
+          "status": "user",
+          "effective_status": "em_vigor",
+          "notes": ""
+        }
+      },
+      {
+        "id": "imovel_usado",
+        "title": "Imóvel usado",
+        "when": "usado",
+        "body": [
+          "O subsídio pode ser menor que o de um imóvel novo.",
+          "A análise de risco da CAIXA é mais rigorosa."
+        ],
+        "meta": {
+          "source": "Informado pelo usuário em 20/12/2026",
+          "date": "2026-12-20",
+          "status": "user",
+          "effective_status": "em_vigor",
+          "notes": ""
+        }
+      }
+    ]
   },
   "notes": [
     "Taxas armazenadas como taxa normal (não cotista); cotista = normal − desconto do programa, quando elegível."

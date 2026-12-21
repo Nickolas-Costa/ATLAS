@@ -110,6 +110,9 @@ class MapaStore:
         region, cell = payload["regions"][0]["id"], m["default_cell"]
         engine.resolve_snapshot(payload, region, cell)
         engine.classify(payload, 0, region, True, cell)
+        for cond in ("novo", "usado"):
+            engine.classify(payload, 0, region, True, cell, None, False, cond, True)
+            engine.classify(payload, 0, region, True, cell, None, True, cond, True)
 
     @staticmethod
     def _structural(fn, *args):

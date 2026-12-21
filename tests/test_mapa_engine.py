@@ -195,5 +195,91 @@ class EngineSbpeRegimeTests(unittest.TestCase):
                             for i in engine.validate(self.rs) if i["level"] == "error"))
 
 
+class EngineEnquadramentoTests(unittest.TestCase):
+    def setUp(self): self.rs = engine.load_seed()
+    def progs(self, c): return {a["program"] for a in c["alternatives"]}
+    def test_seed_v3_status(self):
+        el = self.rs["eligibility"]
+        self.assertEqual(self.rs["seed_version"], 3)
+        self.assertEqual(el["owns_nearby_property"]["meta"]["status"], "user")
+        self.assertEqual(el["prior_subsidy"]["meta"]["status"], "pending")
+        self.assertEqual(el["prior_subsidy"]["cutoff_label"], "maio/2005")
+        self.assertEqual({n["when"] for n in el["notices"]}, {"mcmv", "novo", "usado"})
+        self.assertTrue(all(n["meta"]["status"] == "user" for n in el["notices"]))
+    def test_none_mantem_comportamento_atual(self):
+        a = engine.classify(self.rs, 300000, "nne", True, "D4")
+        b = engine.classify(self.rs, 300000, "nne", True, "D4", None, None, None, None)
+        self.assertEqual(a, b)
+        self.assertEqual(a["bracket"]["id"], "f1-3"); self.assertEqual(self.progs(a), {"pro_cotista", "sbpe"})
+        self.assertTrue(a["eligibility"]["mcmv"]); self.assertEqual(a["eligibility"]["status"], "pending")
+        self.assertFalse(a["subsidy"]["lost_by_prior"]); self.assertTrue(a["subsidy"]["reference_eligible"])
+        self.assertTrue(a["ask_prior_subsidy"])
+        self.assertEqual([n["when"] for n in a["notices"]], ["mcmv"])
+    def test_r1_sim_sobra_so_sbpe(self):
+        c = engine.classify(self.rs, 300000, "nne", True, "D4", owns_nearby_property=True)
+        el = c["eligibility"]
+        self.assertFalse(el["mcmv"]); self.assertEqual(el["excluded_by"], ["owns_nearby_property"])
+        self.assertEqual(el["status"], "user"); self.assertTrue(el["reasons"])
+        self.assertEqual(self.progs(c), {"sbpe"})
+        self.assertEqual(c["bracket"]["id"], "f1-3")  # só referência
+        self.assertFalse(c["subsidy"]["reference_eligible"]); self.assertFalse(c["ask_prior_subsidy"])
+        self.assertEqual(c["notices"], [])
+        # Acima do MCMV também perde o Pró-Cotista.
+        self.assertEqual(self.progs(engine.classify(self.rs, 1300001, "nne", True, "D4", owns_nearby_property=True)), {"sbpe"})
+    def test_r1_nao(self):
+        c = engine.classify(self.rs, 300000, "nne", True, "D4", owns_nearby_property=False)
+        self.assertTrue(c["eligibility"]["mcmv"]); self.assertEqual(c["eligibility"]["status"], "user")
+        self.assertEqual(self.progs(c), {"pro_cotista", "sbpe"})
+    def test_r2_tira_subsidio_e_mantem_faixa(self):
+        base = engine.classify(self.rs, 300000, "nne", False, "D4")
+        c = engine.classify(self.rs, 300000, "nne", False, "D4", prior_subsidy=True)
+        self.assertTrue(c["subsidy"]["lost_by_prior"]); self.assertFalse(c["subsidy"]["reference_eligible"])
+        for k in ("bracket", "rate", "property_limit"):
+            self.assertEqual(c[k], base[k])
+        self.assertTrue(c["eligibility"]["mcmv"])
+    def test_r2_ignorado_fora_do_mcmv(self):
+        c = engine.classify(self.rs, 1300001, "nne", False, "D4", prior_subsidy=True)
+        self.assertFalse(c["ask_prior_subsidy"]); self.assertFalse(c["subsidy"]["lost_by_prior"])
+        c = engine.classify(self.rs, 300000, "nne", False, "D4", owns_nearby_property=True, prior_subsidy=True)
+        self.assertFalse(c["subsidy"]["lost_by_prior"])
+    def test_quadros_filtrados_por_when(self):
+        ids = lambda c: [n["when"] for n in c["notices"]]
+        self.assertEqual(ids(engine.classify(self.rs, 300000, "nne", False, "D4", property_condition="novo")), ["mcmv", "novo"])
+        self.assertEqual(ids(engine.classify(self.rs, 300000, "nne", False, "D4", property_condition="usado")), ["mcmv", "usado"])
+        self.assertEqual(ids(engine.classify(self.rs, 1300001, "nne", False, "D4", property_condition="novo")), ["novo"])
+        n = engine.classify(self.rs, 1300001, "nne", False, "D4", property_condition="usado")["notices"][0]
+        self.assertEqual(set(n), {"id", "title", "body", "when", "status"})
+    def test_payload_v2_sem_eligibility(self):
+        self.rs.pop("eligibility")
+        self.assertEqual([i for i in engine.validate(self.rs) if i["level"] == "error"], [])
+        c = engine.classify(self.rs, 300000, "nne", True, "D4", True, "novo", True)
+        self.assertTrue(c["eligibility"]["mcmv"]); self.assertIsNone(c["eligibility"]["status"])
+        self.assertEqual(self.progs(c), {"pro_cotista", "sbpe"})
+        self.assertFalse(c["ask_prior_subsidy"]); self.assertFalse(c["subsidy"]["lost_by_prior"])
+        self.assertEqual(c["notices"], [])
+        self.assertIsNone(engine.resolve_snapshot(self.rs, "nne", "D4")["eligibility"])
+    def test_validate_eligibility(self):
+        el = self.rs["eligibility"]
+        el["owns_nearby_property"]["excludes"] = ["mcmv", "xyz"]
+        el["prior_subsidy"]["effect"] = "tudo"
+        el["notices"][0]["when"] = "sempre"
+        el["notices"][1]["id"] = el["notices"][0]["id"]
+        el["notices"][2]["title"] = " "
+        paths = {i["path"] for i in engine.validate(self.rs) if i["level"] == "error"}
+        nid = el["notices"][0]["id"]
+        for p in ("eligibility.owns_nearby_property.excludes", "eligibility.prior_subsidy.effect",
+                  f"eligibility.notices[{nid}].when", f"eligibility.notices[{nid}].id",
+                  f"eligibility.notices[{el['notices'][2]['id']}].title"):
+            self.assertIn(p, paths)
+    def test_editar_quadro_marca_user(self):
+        new = copy.deepcopy(self.rs)
+        new["eligibility"]["notices"][0]["meta"]["status"] = "confirmed"
+        base = copy.deepcopy(new)
+        new["eligibility"]["notices"][0]["title"] = "Outro título"
+        out = engine.mark_user_changes(base, new)
+        self.assertEqual(out["eligibility"]["notices"][0]["meta"]["status"], "user")
+        self.assertEqual(out["eligibility"]["prior_subsidy"]["meta"]["status"], "pending")
+
+
 if __name__ == "__main__":
     unittest.main()
