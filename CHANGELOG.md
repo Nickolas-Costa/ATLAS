@@ -10,6 +10,14 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.8.5] — Ajuste visual da Home
+
+Reúne tudo de 0.8.0 (e 0.7.1) com o ajuste abaixo; use este instalador.
+
+### Changed
+- **Home**: destaque do Mapa sem a faixa colorida na lateral, só com a
+  borda uniforme.
+
 ## [0.8.0] — Mapa em etapas, checklists e Biblioteca renovada
 
 Inclui também as mudanças de 0.7.1, que não teve release próprio.
