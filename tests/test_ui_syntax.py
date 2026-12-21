@@ -179,6 +179,24 @@ class UiSyntaxTests(unittest.TestCase):
         self.assertNotIn("mapa-guia.js", INDEX_HTML.read_text(encoding="utf-8"))
 
     @unittest.skipUnless(shutil.which("node"), "node não instalado")
+    def test_mascara_de_dinheiro(self):
+        """O texto mascarado é sempre aceito por parseMoneyInput."""
+        cases = {"2100000": "2.100.000", "210.0000": "2.100.000", "3200,015": "3.200,01",
+                 "R$ 1.500,5": "1.500,5", "210000.50": "210.000,50", ",5": "0,5", "007": "7", "": ""}
+        script = (
+            "const window = globalThis; window.window = window;"
+            f"eval(require('fs').readFileSync({json.dumps(str(MAPA_JS))}, 'utf8'));"
+            "const U = window.AtlasMapa._util; const cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+            "process.stdout.write(JSON.stringify(Object.keys(cases).map(k => [k, U.maskMoney(k), U.parseMoneyInput(U.maskMoney(k))])));"
+        )
+        out = json.loads(subprocess.run(["node", "-e", script], input=json.dumps(cases), capture_output=True,
+                                        text=True, encoding="utf-8", check=True).stdout)
+        for raw, masked, cents in out:
+            self.assertEqual(masked, cases[raw], raw)
+            if masked:
+                self.assertIsNotNone(cents, masked)
+
+    @unittest.skipUnless(shutil.which("node"), "node não instalado")
     def test_mapa_guia_render_respeita_status(self):
         """Renderiza o guia (DOM mínimo) com o snapshot real do seed."""
         import sys

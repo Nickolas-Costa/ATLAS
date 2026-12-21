@@ -77,6 +77,37 @@
     return Number.isSafeInteger(cents) ? cents : null;
   }
 
+  // Formata o que a pessoa digita num campo de dinheiro, ex.: "2100000" → "2.100.000".
+  // Recebe o texto cru do campo e devolve o texto já formatado no padrão pt-BR,
+  // que parseMoneyInput() precisa aceitar.
+  function maskMoney(text) {
+    let s = String(text || "").replace(/[^\d.,]/g, "");
+    // Sem vírgula, ponto seguido de 1–2 dígitos no fim é decimal colado ("210000.50"); milhar tem 3.
+    if (s.indexOf(",") < 0) s = s.replace(/\.(\d{1,2})$/, ",$1");
+    const comma = s.indexOf(",");
+    const intDigits = (comma < 0 ? s : s.slice(0, comma)).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    if (comma < 0) return intDigits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    const dec = s.slice(comma + 1).replace(/\D/g, "").slice(0, 2);
+    return (intDigits || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + dec;
+  }
+
+  // Liga maskMoney a todo input[data-money] dentro de root. Escuta na captura, então formata
+  // antes dos ouvintes do próprio campo (que leem e.target.value já formatado).
+  function bindMoneyMask(root) {
+    root.addEventListener("input", e => {
+      const el = e.target;
+      if (!el.matches || !el.matches("input[data-money]")) return;
+      // Mantém o cursor depois do mesmo número de dígitos de antes.
+      const digitsBefore = el.value.slice(0, el.selectionStart).replace(/\D/g, "").length;
+      const next = maskMoney(el.value);
+      if (next === el.value) return;
+      el.value = next;
+      let pos = 0;
+      for (let seen = 0; pos < next.length && seen < digitsBefore; pos++) if (/\d/.test(next[pos])) seen++;
+      el.setSelectionRange(pos, pos);
+    }, true);
+  }
+
   function formatDate(iso) {
     const d = new Date(iso);
     return isNaN(d.getTime()) ? (iso || "") : d.toLocaleDateString("pt-BR");
@@ -126,14 +157,14 @@
             "<h3>Dados da consulta</h3>" +
             '<div class="form-group">' +
               '<label for="mapa-income">Renda familiar mensal (R$)</label>' +
-              '<input id="mapa-income" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Ex.: 3.200,01" aria-describedby="mapa-income-hint">' +
+              '<input id="mapa-income" data-money type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Ex.: 3.200,01" aria-describedby="mapa-income-hint">' +
               '<span id="mapa-income-hint" class="mapa-hint">Valor bruto somado de todos os participantes.</span>' +
             "</div>" +
             '<div class="form-group"><label for="mapa-region">Região</label>' +
               '<select id="mapa-region">' + optionsHtml(REGIONS, state.region) + "</select></div>" +
             '<div class="form-group">' +
               '<label for="mapa-property">Valor do imóvel (R$) — opcional</label>' +
-              '<input id="mapa-property" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Ex.: 2.250.000,00" aria-describedby="mapa-property-hint">' +
+              '<input id="mapa-property" data-money type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Ex.: 2.250.000,00" aria-describedby="mapa-property-hint">' +
               '<span id="mapa-property-hint" class="mapa-hint">Define o enquadramento do SBPE (SFH ou SFI).</span>' +
             "</div>" +
             '<label class="mapa-check"><input type="checkbox" id="mapa-cotista"> <span>Cotista do FGTS (3 anos ou mais de trabalho sob o regime)</span></label>' +
@@ -171,6 +202,7 @@
   }
 
   function mapaMount(root, deps) {
+    bindMoneyMask(root);
     const state = {
       ruleset: null,
       snapshot: null,
@@ -702,7 +734,7 @@
       } else {
         const shown = kind === "money" ? (value === null || value === undefined ? "" : plainMoney.format(value / 100))
           : kind === "rate" ? (value === null || value === undefined ? "" : (value / 100).toFixed(2).replace(".", ",")) : (value || "");
-        control = '<input type="' + (kind === "date" ? "date" : "text") + '"' + attrs + ' value="' + esc(shown) + '"' +
+        control = '<input type="' + (kind === "date" ? "date" : "text") + '"' + attrs + (kind === "money" ? " data-money" : "") + ' value="' + esc(shown) + '"' +
           (kind === "money" || kind === "rate" ? ' inputmode="decimal" autocomplete="off" spellcheck="false"' : "") +
           (kind === "int" ? ' inputmode="numeric" autocomplete="off"' : "") +
           (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : "") + ">";
@@ -1274,6 +1306,6 @@
 
   window.AtlasMapa = {
     mount: mapaMount,
-    _util: { formatMoney, formatRate, statusBadge, parseMoneyInput, esc, formatDate, requestJson, optionsHtml, REGIONS },
+    _util: { formatMoney, formatRate, statusBadge, parseMoneyInput, maskMoney, esc, formatDate, requestJson, optionsHtml, REGIONS },
   };
 })();
