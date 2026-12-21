@@ -608,3 +608,73 @@ function initLibraryReader() {
 document.addEventListener("DOMContentLoaded", () => {
   try { initLibraryReader(); } catch (err) { console.error("[Atlas] leitor da biblioteca:", err); }
 });
+
+// --- Checklists do Mapa (vínculo programa → categoria da biblioteca) ---------
+let checklistPrograms = [];
+
+async function loadChecklistLinks() {
+  try {
+    const res = await apiFetch("/api/checklists");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Falha ao carregar");
+    checklistPrograms = data.programs || [];
+    renderChecklistLinks();
+  } catch (err) {
+    $id("checklist-links").innerHTML = `<p class="text-danger">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+function checklistStatus(p) {
+  if (!p.category) return "Sem checklist";
+  if (!p.doc) return "Documento não está mais na biblioteca";
+  if (!p.total) return "Nenhum item reconhecido neste documento";
+  const groups = p.groups.length;
+  return `${p.total} ${p.total === 1 ? "item" : "itens"} em ${groups} ${groups === 1 ? "bloco" : "blocos"} · ${p.doc.version_label || ""}`;
+}
+
+function renderChecklistLinks() {
+  const box = $id("checklist-links");
+  if (!box) return;
+  const options = catalogDocs.map(d => `<option value="${escapeHtml(d.friendly_name)}">${escapeHtml(d.friendly_name)} [${escapeHtml(d.code)}]</option>`).join("");
+  box.innerHTML = checklistPrograms.map(p =>
+    `<div class="checklist-link-row">` +
+      `<label for="ck-${p.program}">${escapeHtml(p.label)}</label>` +
+      `<select id="ck-${p.program}" data-ck-program="${p.program}"><option value="">Sem checklist</option>${options}</select>` +
+      `<span class="field-hint${p.category && !p.total ? " text-danger" : ""}">${escapeHtml(checklistStatus(p))}</span>` +
+      (p.doc ? `<button type="button" class="link-btn" data-ck-open="${escapeHtml(p.doc.code)}">Abrir</button>` : "<span></span>") +
+    `</div>`).join("");
+  checklistPrograms.forEach(p => {
+    const sel = $id("ck-" + p.program);
+    sel.value = p.category && [...sel.options].some(o => o.value === p.category) ? p.category : "";
+  });
+  const linked = checklistPrograms.filter(p => p.total).length;
+  $id("checklists-summary").textContent = `${linked} de ${checklistPrograms.length} programas com checklist`;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const box = $id("checklist-links");
+  if (!box) return;
+  box.addEventListener("change", async e => {
+    const program = e.target.dataset.ckProgram;
+    if (!program) return;
+    try {
+      const res = await apiFetch("/api/checklists/link", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ program, category: e.target.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Falha ao vincular");
+      checklistPrograms = data.programs || [];
+      renderChecklistLinks();
+      const p = checklistPrograms.find(x => x.program === program);
+      toast(p.category ? `Checklist do ${p.label}: ${checklistStatus(p)}.` : `${p.label} ficou sem checklist.`, p.category && !p.total ? "toast-error" : "toast-success");
+    } catch (err) {
+      toast("Não foi possível vincular: " + err.message, "toast-error");
+      renderChecklistLinks();
+    }
+  });
+  box.addEventListener("click", e => {
+    const b = e.target.closest("[data-ck-open]");
+    if (b) openLibraryReader(b.dataset.ckOpen);
+  });
+});

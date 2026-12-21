@@ -1228,6 +1228,7 @@ async function loadCatalog() {
       });
     }
 
+    if (typeof loadChecklistLinks === "function") loadChecklistLinks();  // biblioteca.js
     if (!docs.length) {
       tbody.innerHTML = `<tr><td colspan="8" class="text-center">Nenhum documento. Use “Carregar amostras”.</td></tr>`;
       return;

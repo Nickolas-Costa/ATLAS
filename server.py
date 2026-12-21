@@ -304,6 +304,10 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(data)
+        elif path == "/api/checklists":
+            from mapa import checklists
+
+            self._json({"programs": checklists.list_checklists(self.assistant.db)})
         elif path == "/api/upload-progress":
             job_id = params.get("job_id", [""])[0]
             job = UploadJobManager.get_job(job_id)
@@ -491,6 +495,11 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 raise ValueError("job_id obrigatório")
             UploadJobManager.cancel_job(job_id)
             self._json({"status": "cancelled", "job_id": job_id})
+        elif path == "/api/checklists/link":
+            from mapa import checklists
+
+            program = str(payload.get("program", ""))
+            self._json({"programs": checklists.link(self.assistant.db, program, payload.get("category"))})
         elif path == "/api/open-document-file":
             # Abre o arquivo original no aplicativo padrão do Windows (Word, leitor de PDF…).
             file_path = self._document_file(str(payload.get("doc_code", "")))

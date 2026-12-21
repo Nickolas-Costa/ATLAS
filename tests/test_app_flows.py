@@ -287,6 +287,26 @@ class AtlasFlowTests(unittest.TestCase):
         status, _ = self.api("POST", "/api/glossary/delete", {"term": "TST2"})
         self.assertEqual(status, 400)
 
+    def test_checklist_da_biblioteca_alimenta_o_mapa(self):
+        texto = "Proponente | Ok\nIdentidade | ( ) Sim\nPacto | ( ) Sim, se aplicável\n( ) Não se aplica\n"
+        status, _ = self.api("POST", "/api/upload-category",
+                             {"friendly_name": "Checklist MCMV", "code": "CK_MCMV", "content": texto})
+        self.assertEqual(status, 200)
+        status, data = self.api("POST", "/api/checklists/link", {"program": "mcmv", "category": "Checklist MCMV"})
+        self.assertEqual(status, 200)
+        mcmv = next(p for p in data["programs"] if p["program"] == "mcmv")
+        self.assertEqual(mcmv["total"], 2)
+        self.assertEqual(mcmv["doc"]["code"], "CK_MCMV")
+        # Nova versão da mesma categoria: o vínculo segue a categoria, sem novo passo.
+        self.api("POST", "/api/upload-category",
+                 {"friendly_name": "Checklist MCMV", "code": "CK_MCMV", "content": texto + "Renda | ( ) Sim\n"})
+        status, data = self.api("GET", "/api/checklists")
+        self.assertEqual(next(p for p in data["programs"] if p["program"] == "mcmv")["total"], 3)
+        status, _ = self.api("POST", "/api/checklists/link", {"program": "xyz", "category": "Checklist MCMV"})
+        self.assertEqual(status, 400)
+        status, _ = self.api("POST", "/api/checklists/link", {"program": "egi", "category": "Nao existe"})
+        self.assertEqual(status, 400)
+
     def test_upload_de_arquivo_real(self):
         import base64
 

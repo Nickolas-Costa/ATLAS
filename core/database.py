@@ -370,7 +370,7 @@ class DatabaseManager:
                 "SELECT chunk_id, doc_code, friendly_name, doc_title, version_label, "
                 "effective_date, page_number, section_title, content "
                 "FROM chunks WHERE doc_id = ? AND is_active = 1 "
-                "ORDER BY page_number ASC, chunk_id ASC",
+                "ORDER BY page_number ASC, rowid ASC",  # chunk_id termina em hash aleatório
                 (doc_id,),
             )
             return [dict(row) for row in cursor.fetchall()]
