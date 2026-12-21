@@ -190,30 +190,55 @@ class LocalLLMEngine:
         return "\n".join(body), final_decision, cons_view, bus_view
 
     def _generate_with_llama_cpp(self, query: str, context: str, top_cit: Citation) -> (str, str, str, str):
-        prompt = (
-            "<|im_start|>system\n"
-            "Você é o Atlas, uma ferramenta de trabalho que entende documentos.\n"
-            "Responda com base exclusiva nos trechos citados, indicando documento, versão e item.\n"
-            "Não conclua autorização, proibição, alçada ou viabilidade se isso não estiver textual e explicitamente no contexto.\n"
-            "Analise a dúvida sob duas perspectivas:\n"
-            "1. Perspectiva Conservadora (Gerente Rígido apegado à regra).\n"
-            "2. Perspectiva Negocial (Gerente de Negócios).\n"
-            "Finalize com uma 'DECISAO_FINAL:' em um parágrafo conciso iniciando com 'De acordo com o normativo...'.<|im_end|>\n"
-            "<|im_start|>user\n"
-            f"Contexto:\n{context}\n\n"
-            f"Pergunta: {query}<|im_end|>\n"
-            "<|im_start|>assistant\n"
-        )
+        # Uma única mensagem de usuário: alguns modelos (Gemma) não aceitam o papel "system".
+        # create_chat_completion aplica o formato de conversa do próprio .gguf; os marcadores
+        # ChatML fixos de antes não paravam modelos de outra família e a resposta entrava em laço.
+        messages = [{"role": "user", "content": MASTER_PROMPT + f"\n\nTrechos:\n{context}\n\nPergunta: {query}"}]
         try:
-            output = self._llama_model(
-                prompt,
-                max_tokens=600,
-                temperature=0.1,
-                stop=["<|im_end|>"]
+            output = self._llama_model.create_chat_completion(
+                messages=messages,
+                max_tokens=450,
+                temperature=0.2,
+                repeat_penalty=1.15,
             )
-            raw_text = output["choices"][0]["text"].strip()
-            dec_match = re.search(r'DECISAO_FINAL:\s*(.*)', raw_text, re.DOTALL)
-            dec_text = dec_match.group(1).strip() if dec_match else "O modelo não produziu uma decisão final explicitamente fundamentada."
-            return raw_text, dec_text, "Análise limitada aos trechos citados.", "Sem inferência além dos trechos citados."
+            answer, decision = clean_llm_output(output["choices"][0]["message"]["content"] or "")
+            return answer, decision, "Análise limitada aos trechos citados.", "Sem inferência além dos trechos citados."
         except Exception as e:
             return f"Falha na geração local: {e}", "Não foi possível gerar uma conclusão.", "", ""
+
+
+MASTER_PROMPT = (
+    "Você é o Atlas, assistente de quem trabalha com normas e manuais.\n"
+    "Regras:\n"
+    "- Use só os trechos abaixo. Cite documento e item de onde tirou cada regra.\n"
+    "- Seja breve: comece pela resposta direta em 1 a 3 frases. Só detalhe em tópicos se a pergunta "
+    "tiver várias partes ou condições.\n"
+    "- Se for uma dúvida de entendimento, explique em palavras simples e, quando ajudar, use uma comparação do dia a dia.\n"
+    "- Se os trechos não respondem, diga isso numa frase. Não conclua autorização, proibição, alçada ou "
+    "viabilidade que não esteja escrita nos trechos.\n"
+    "- Termine com uma única linha começando por 'DECISAO_FINAL:' com a conclusão em uma frase, "
+    "iniciando por 'De acordo com o normativo'. Não repita essa linha."
+)
+
+
+def _dedupe_lines(text: str) -> str:
+    seen, out = set(), []
+    for line in text.splitlines():
+        key = line.strip().lower()
+        if key and key in seen:
+            continue  # linha repetida = laço do modelo
+        seen.add(key)
+        out.append(line.rstrip())
+    return "\n".join(out).strip()
+
+
+def clean_llm_output(raw: str) -> Tuple[str, str]:
+    """Separa resposta e decisão final e corta laços de repetição do modelo."""
+    head, sep, tail = raw.replace("**DECISAO_FINAL**", "DECISAO_FINAL").partition("DECISAO_FINAL")
+    tail = _dedupe_lines(tail.lstrip(":* \n"))
+    decision = tail.split("\n")[0].strip() if sep else ""
+    if decision.endswith("..."):
+        decision = ""  # frase cortada/genérica ("De acordo com o normativo...")
+    # Modelos pequenos às vezes começam pela decisão: ela vira a própria resposta.
+    answer = _dedupe_lines(head) or tail or "O modelo não produziu uma resposta."
+    return answer, decision or "O modelo não produziu uma decisão final explicitamente fundamentada."

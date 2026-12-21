@@ -356,7 +356,6 @@ function initDecisionPanel() {
     const panel = document.getElementById("decision-panel");
     const min = panel.classList.toggle("minimized");
     try { localStorage.setItem("atlas-decision", min ? "min" : "open"); } catch (e) { /* ignore */ }
-    if (min) panel.classList.add("hidden");
     syncDecisionToggle();
   });
 }
@@ -2381,15 +2380,33 @@ async function downloadConvertedDocument({ docCode, text, title, format, content
 }
 
 async function promptConvertDocument(docCode, friendlyName) {
-  const choices = ["pdf", "docx", "txt", "md", "rtf", "odt", "html"];
-  const fmt = prompt(`Escolha o formato final para salvar/converter "${friendlyName}":\n\nOpções: pdf, docx, txt, md, rtf, odt, html`, "pdf");
-  if (!fmt) return;
-  const cleanFmt = fmt.trim().toLowerCase().replace(".", "");
-  if (!choices.includes(cleanFmt)) {
-    toast("Formato inválido. Escolha entre: pdf, docx, txt, md, rtf, odt, html", "toast-error");
-    return;
-  }
-  downloadConvertedDocument({ docCode, title: friendlyName, format: cleanFmt });
+  const format = await chooseFormatDialog(friendlyName);
+  if (format) downloadConvertedDocument({ docCode, title: friendlyName, format });
+}
+
+// Janela própria de formato (substitui o prompt() do navegador). Resolve com o formato ou null.
+function chooseFormatDialog(name) {
+  return new Promise((resolve) => {
+    const overlay = document.getElementById("convert-modal");
+    const form = document.getElementById("convert-form");
+    const cancel = document.getElementById("convert-cancel");
+    document.getElementById("convert-doc-name").textContent = name;
+    overlay.classList.remove("hidden");
+    form.querySelector("input:checked").focus();
+    const done = (value) => {
+      overlay.classList.add("hidden");
+      form.removeEventListener("submit", onSubmit);
+      cancel.removeEventListener("click", onCancel);
+      overlay.removeEventListener("keydown", onKey);
+      resolve(value);
+    };
+    const onSubmit = (e) => { e.preventDefault(); done(new FormData(form).get("convert-format")); };
+    const onCancel = () => done(null);
+    const onKey = (e) => { if (e.key === "Escape") done(null); };
+    form.addEventListener("submit", onSubmit);
+    cancel.addEventListener("click", onCancel);
+    overlay.addEventListener("keydown", onKey);
+  });
 }
 
 function initDocumentConverter() {

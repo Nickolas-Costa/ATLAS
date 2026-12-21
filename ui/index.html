@@ -668,7 +668,7 @@
               <p>Preferências locais. Nada sai da máquina.</p>
             </div>
           </div>
-          <div class="tools-grid">
+          <div class="tools-grid settings-grid">
             <div class="panel">
               <h3>Aparência</h3>
               <p class="panel-desc">Tema escuro (padrão) ou claro. Ambos seguem os mesmos tokens.</p>
@@ -684,10 +684,10 @@
                 <li><span>Modelo</span><strong id="llm-model-name">…</strong></li>
                 <li><span>Estado</span><strong id="llm-state">…</strong></li>
               </ul>
-              <label class="switch" aria-label="Usar IA local por padrão">
+              <label class="switch switch-row">
                 <input type="checkbox" id="opt-llm-default">
                 <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-                <span class="switch-text">Usar IA local por padrão</span>
+                <span class="switch-text">Usar IA local nas consultas</span>
               </label>
               <div class="settings-row">
                 <button class="btn btn-secondary btn-sm" id="btn-open-models" type="button" title="Abrir Hugging Face no navegador para baixar um .gguf">
@@ -708,7 +708,7 @@
                 <li><span>Última verificação</span><strong id="update-last-check">Nunca</strong></li>
               </ul>
               <p id="update-message" class="panel-desc" role="status" aria-live="polite">Carregando estado do atualizador…</p>
-              <label class="switch" aria-label="Atualizar o Atlas automaticamente">
+              <label class="switch switch-row">
                 <input type="checkbox" id="opt-auto-update">
                 <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
                 <span class="switch-text">Baixar atualizações automaticamente</span>
@@ -778,6 +778,26 @@
         <button class="btn btn-primary btn-sm" id="confirm-ok" type="button">Confirmar</button>
       </div>
     </div>
+  </div>
+
+  <div class="modal-overlay hidden" id="convert-modal" role="dialog" aria-modal="true" aria-labelledby="convert-title">
+    <form class="modal-card" id="convert-form">
+      <h3 id="convert-title">Salvar em outro formato</h3>
+      <p id="convert-doc-name"></p>
+      <div class="format-grid" role="radiogroup" aria-label="Formato do arquivo">
+        <label class="format-option"><input type="radio" name="convert-format" value="pdf" checked><strong>PDF</strong><span>Para ler e imprimir</span></label>
+        <label class="format-option"><input type="radio" name="convert-format" value="docx"><strong>Word</strong><span>.docx, editável</span></label>
+        <label class="format-option"><input type="radio" name="convert-format" value="odt"><strong>OpenDocument</strong><span>.odt, editável</span></label>
+        <label class="format-option"><input type="radio" name="convert-format" value="rtf"><strong>RTF</strong><span>Texto com formatação</span></label>
+        <label class="format-option"><input type="radio" name="convert-format" value="txt"><strong>Texto</strong><span>.txt, sem formatação</span></label>
+        <label class="format-option"><input type="radio" name="convert-format" value="md"><strong>Markdown</strong><span>.md</span></label>
+        <label class="format-option"><input type="radio" name="convert-format" value="html"><strong>HTML</strong><span>Página da web</span></label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary btn-sm" id="convert-cancel" type="button">Cancelar</button>
+        <button class="btn btn-primary btn-sm" type="submit">Baixar</button>
+      </div>
+    </form>
   </div>
 
   <div class="modal-overlay hidden" id="llm-modal" role="dialog" aria-modal="true" aria-labelledby="llm-modal-title">

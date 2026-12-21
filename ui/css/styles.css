@@ -965,3 +965,29 @@ body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
   .matricula-flow-mark { transform: rotate(90deg); }
   .matricula-textarea { min-height: 180px; }
 }
+
+/* Ajustes 20/12/2026 */
+/* Switch sempre à direita do texto (a ordem no HTML continua input → trilho → texto). */
+.switch { flex-direction: row-reverse; }
+.switch-row { display: flex; justify-content: space-between; width: 100%; }
+.panel > .segmented { align-self: flex-start; }
+/* Configurações em colunas: um painel baixo não abre vão embaixo de um alto. */
+.settings-grid { display: block; columns: 340px 3; column-gap: var(--space-4); }
+.settings-grid > .panel { break-inside: avoid; margin-bottom: var(--space-4); }
+/* Rótulo que quebra linha não desalinha o campo vizinho: rótulo, campo e nota em linhas compartilhadas. */
+.form-row { row-gap: 0; }
+.form-row > .form-group, .mapa-rules-grid > .form-group {
+  display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 4px; align-content: start;
+}
+.form-row > .form-group > label, .mapa-rules-grid > .form-group > label { align-self: end; }
+/* Janela de formato de conversão */
+.format-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
+.format-option {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--space-3);
+  border: 1px solid var(--border-default); border-radius: var(--radius-md); cursor: pointer;
+}
+.format-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.format-option strong { font-size: 14px; color: var(--text-primary); }
+.format-option span { font-size: 12px; color: var(--text-muted); }
+.format-option:has(input:checked) { border-color: var(--brand); background: var(--surface-2); }
+.format-option:has(input:focus-visible) { outline: 2px solid var(--atlas-blue-400); outline-offset: 2px; }

@@ -269,18 +269,19 @@ td.mapa-actions { display: table-cell; white-space: nowrap; text-align: right; }
 .gs-card .gs-figures strong { font-family: var(--gs-display); font-size: 10.5pt; color: var(--gs-navy); }
 
 /* Base azul: faixa inferior + rodapé (texto dentro da margem de 10,5 mm) */
-.gs-base { position: relative; flex: none; background: var(--gs-blue); color: #fff; padding: 4mm 10.5mm 10.5mm; }
-.gs-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5mm; padding-bottom: 3mm; margin-bottom: 2.6mm; border-bottom: .25mm solid rgba(255, 255, 255, .28); }
-.gs-strip-item h3 { font-family: var(--gs-display); font-size: 9pt; font-weight: 700; color: #fff; margin-bottom: 1mm; }
-.gs-strip-item p { font-size: 7.2pt; line-height: 1.35; color: var(--gs-ice); }
+/* Base enxuta (20/12/2026): 6 mm embaixo ainda fica dentro da área de impressão comum. */
+.gs-base { position: relative; flex: none; background: var(--gs-blue); color: #fff; padding: 2.4mm 10.5mm 6mm; }
+.gs-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5mm; padding-bottom: 1.6mm; margin-bottom: 1.6mm; border-bottom: .25mm solid rgba(255, 255, 255, .28); }
+.gs-strip-item h3 { font-family: var(--gs-display); font-size: 8pt; font-weight: 700; color: #fff; margin-bottom: .5mm; }
+.gs-strip-item p { font-size: 6.6pt; line-height: 1.3; color: var(--gs-ice); }
 .gs-base .gs-tbc { color: #fff; }
 .gs-base .gs-mark { color: var(--gs-orange-2); }
-.gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) 78mm; gap: 8mm; padding-right: 26mm; align-items: end; }
-.gs-foot-info p { font-size: 6.6pt; line-height: 1.35; color: var(--gs-sky); }
+.gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) 78mm; gap: 8mm; padding-right: 18mm; align-items: end; }
+.gs-foot-info p { font-size: 6pt; line-height: 1.3; color: var(--gs-sky); }
 .gs-foot-info strong { color: #fff; font-weight: 600; }
 .gs-legend { display: flex; flex-wrap: wrap; gap: 0 4mm; }
-.gs-disclaimer { font-size: 7pt; line-height: 1.35; font-weight: 600; color: #fff; }
-.gs-base-stems { position: absolute; right: 0; bottom: 0; width: 34mm; height: 22mm; }
+.gs-disclaimer { font-size: 6.4pt; line-height: 1.3; font-weight: 600; color: #fff; }
+.gs-base-stems { position: absolute; right: 0; bottom: 0; width: 24mm; height: 14mm; }
 
 /* --- Impressão: só a folha, uma página A4 paisagem --- */
 @media print {
