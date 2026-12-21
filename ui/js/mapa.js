@@ -11,6 +11,7 @@
   const SUBSIDY_COPY = "Referência de elegibilidade — sujeito às condições do programa. Não é garantia de subsídio.";
   const TABS = [
     ["consulta", "Consulta"],
+    ["tabelas", "Tabelas"],
     ["materiais", "Materiais"],
     ["regras", "Regras"],
     ["historico", "Histórico"],
@@ -133,72 +134,167 @@
     ).join("");
   }
 
-  function layoutHtml(state) {
+  // Cartões Sim/Não (ou Novo/Usado) como radiogroup: setas movem e escolhem, tabindex móvel.
+  function choiceHtml(name, labelId, options, value) {
+    const any = options.some(o => o[0] === value);
+    return '<div class="mapa-choice" role="radiogroup" aria-labelledby="' + labelId + '" data-choice="' + name + '">' +
+      options.map(([v, label, desc], i) => {
+        const on = v === value;
+        return '<button type="button" class="mapa-choice-card" role="radio" aria-checked="' + on + '" tabindex="' +
+          (on || (!any && i === 0) ? 0 : -1) + '" data-value="' + esc(String(v)) + '">' +
+          '<span class="mapa-choice-label">' + esc(label) + "</span>" +
+          (desc ? '<span class="mapa-choice-desc">' + esc(desc) + "</span>" : "") + "</button>";
+      }).join("") + "</div>";
+  }
+  const YES_NO = [[true, "Sim"], [false, "Não"]];
+  const CONDITIONS = [["novo", "Novo", "Na planta ou com Habite-se recente"], ["usado", "Usado", "Já morado ou fora dos critérios de novo"]];
+  const STEPS = [[1, "Perfil"], [2, "Imóvel"], [3, "Resultado"]];
+
+  // Quadro de destaque: linhas terminadas em ":" viram subtítulo; as demais, itens de lista.
+  function noticeHtml(n) {
+    let html = "", open = false;
+    (n.body || []).forEach(line => {
+      if (/:$/.test(line)) {
+        if (open) { html += "</ul>"; open = false; }
+        html += '<p class="mapa-notice-sub">' + esc(line) + "</p>";
+      } else {
+        if (!open) { html += "<ul>"; open = true; }
+        html += "<li>" + esc(line) + "</li>";
+      }
+    });
+    if (open) html += "</ul>";
+    return '<aside class="mapa-notice" aria-label="' + esc(n.title) + '"><h4>' + esc(n.title) + " " +
+      statusBadge(n.status || (n.meta && n.meta.status)) + "</h4>" + html + "</aside>";
+  }
+
+  function readMapaSettings() {
+    const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    return { mode: get("atlas-mapa-mode", "steps") === "single" ? "single" : "steps",
+      preview: get("atlas-mapa-preview", "on") !== "off" };
+  }
+
+  function consultaHtml(state) {
     const matrix = state.snapshot.matrix;
+    const el = state.snapshot.eligibility || {};
+    const owns = el.owns_nearby_property;
+    const steps = STEPS.map(([n, label]) =>
+      '<li><button type="button" class="mapa-step-btn" data-step-go="' + n + '">' +
+      '<span class="mapa-step-num" aria-hidden="true">' + n + "</span>" + label + "</button></li>").join("");
+    const why = (id, text) => '<span id="' + id + '" class="mapa-why">' + esc(text) + "</span>";
+    return (
+      '<div class="mapa-consulta">' +
+        '<nav class="mapa-steps-wrap" aria-label="Etapas da consulta"><ol class="mapa-steps">' + steps + "</ol></nav>" +
+        '<div class="mapa-consulta-body">' +
+          '<div class="mapa-consulta-main">' +
+            '<form class="mapa-form" novalidate>' +
+              '<section class="panel mapa-step" data-step="1" aria-labelledby="mapa-step1-title">' +
+                '<h3 id="mapa-step1-title" tabindex="-1"><span class="mapa-step-num" aria-hidden="true">1</span>Perfil</h3>' +
+                '<div class="form-group">' +
+                  '<label for="mapa-income">Renda familiar bruta mensal (R$)</label>' +
+                  '<input id="mapa-income" data-money type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Ex.: 3.200,01" aria-describedby="mapa-income-hint mapa-income-why">' +
+                  '<span id="mapa-income-hint" class="mapa-hint">Some a renda de todos os participantes.</span>' +
+                  why("mapa-income-why", "Define a faixa do programa e a taxa.") +
+                "</div>" +
+                '<div class="form-group">' +
+                  '<span class="mapa-label" id="mapa-cotista-label">Cotista do FGTS (3 anos ou mais, somando empregos)?</span>' +
+                  choiceHtml("cotista", "mapa-cotista-label", YES_NO, state.cotista) +
+                  why("mapa-cotista-why", "Cotista tem taxa menor e pode usar o Pró-Cotista.") +
+                "</div>" +
+                (owns ? '<div class="form-group">' +
+                  '<span class="mapa-label" id="mapa-owns-label">' + esc(owns.question) + "</span>" +
+                  choiceHtml("owns", "mapa-owns-label", YES_NO, state.owns) +
+                  why("mapa-owns-why", owns.help || "") +
+                "</div>" : "") +
+              "</section>" +
+              '<section class="panel mapa-step" data-step="2" aria-labelledby="mapa-step2-title">' +
+                '<h3 id="mapa-step2-title" tabindex="-1"><span class="mapa-step-num" aria-hidden="true">2</span>Imóvel</h3>' +
+                '<div class="form-group"><label for="mapa-municipality">Município salvo</label>' +
+                  '<select id="mapa-municipality"></select>' +
+                  '<span id="mapa-municipality-hint" class="mapa-hint">Nenhum município salvo ainda. Cadastre em Regras.</span>' +
+                  why("mapa-municipality-why", "O município define a região e o limite do imóvel.") +
+                "</div>" +
+                '<div class="form-group"><label for="mapa-region">Região</label>' +
+                  '<select id="mapa-region">' + optionsHtml(REGIONS, state.region) + "</select></div>" +
+                '<details class="mapa-adjust"><summary>Ajustar classificação urbana <span class="mapa-sub" data-mapa-cell-label></span></summary>' +
+                  '<div class="form-row">' +
+                    '<div class="form-group"><label for="mapa-hierarchy">Hierarquia urbana</label>' +
+                      '<select id="mapa-hierarchy">' + optionsHtml(matrix.hierarchies.map(h => [h.id, h.id + " · " + h.name]), state.cell.charAt(0)) + "</select></div>" +
+                    '<div class="form-group"><label for="mapa-band">Porte populacional</label>' +
+                      '<select id="mapa-band">' + optionsHtml(matrix.population_bands.map(b => [b.id, b.id + " · " + b.name]), state.cell.slice(1)) + "</select></div>" +
+                  "</div>" +
+                "</details>" +
+                '<div class="form-group">' +
+                  '<span class="mapa-label" id="mapa-condition-label">O imóvel é novo ou usado?</span>' +
+                  choiceHtml("condition", "mapa-condition-label", CONDITIONS, state.condition) +
+                  '<div data-mapa-condition-notice></div>' +
+                "</div>" +
+                '<div class="form-group">' +
+                  '<label for="mapa-property">Valor do imóvel (R$), opcional</label>' +
+                  '<input id="mapa-property" data-money type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Ex.: 2.250.000,00" aria-describedby="mapa-property-hint">' +
+                  '<span id="mapa-property-hint" class="mapa-hint">Define o enquadramento do SBPE (SFH ou SFI).</span>' +
+                "</div>" +
+              "</section>" +
+            "</form>" +
+            '<section class="panel mapa-step mapa-result" data-step="3" aria-labelledby="mapa-result-title">' +
+              '<h3 id="mapa-result-title" tabindex="-1"><span class="mapa-step-num" aria-hidden="true">3</span>Resultado</h3>' +
+              '<div data-mapa-result aria-live="polite"></div>' +
+            "</section>" +
+            '<div class="mapa-step-nav">' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-consulta-action="reset">Nova consulta</button>' +
+              '<span class="mapa-step-nav-main">' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-consulta-action="back">Voltar</button>' +
+                '<button type="button" class="btn btn-primary btn-sm" data-consulta-action="next">Continuar</button>' +
+              "</span>" +
+            "</div>" +
+          "</div>" +
+          '<aside class="panel mapa-preview" aria-labelledby="mapa-preview-title">' +
+            '<div class="mapa-preview-head"><h3 id="mapa-preview-title">Prévia</h3>' +
+              '<button type="button" class="btn btn-ghost btn-xs mapa-preview-toggle" data-consulta-action="preview-toggle" aria-expanded="false" aria-controls="mapa-preview-body">Ver detalhes</button></div>' +
+            '<div id="mapa-preview-body" data-mapa-preview aria-live="polite"></div>' +
+          "</aside>" +
+        "</div>" +
+        '<div class="mapa-footnote" data-mapa-meta></div>' +
+      "</div>"
+    );
+  }
+
+  function tabelasHtml(state) {
+    const matrix = state.snapshot.matrix;
+    return (
+      '<section class="mapa-block" aria-labelledby="mapa-table-title">' +
+        '<div class="mapa-block-head"><h3 id="mapa-table-title">Tabela completa</h3><p data-mapa-context></p></div>' +
+        '<div class="table-wrap"><table class="data-table mapa-table">' +
+          "<thead><tr><th scope=\"col\">Faixa</th><th scope=\"col\">Renda familiar</th><th scope=\"col\">Taxa normal</th>" +
+          "<th scope=\"col\">Taxa cotista</th><th scope=\"col\">Limite do imóvel</th><th scope=\"col\">Status</th></tr></thead>" +
+          "<tbody data-mapa-rows></tbody></table></div>" +
+      "</section>" +
+      '<details class="mapa-matrix" open>' +
+        "<summary>Matriz urbana completa: limite do imóvel (" + esc((matrix.applies_to || []).join(" e ")) + ")</summary>" +
+        '<div class="table-wrap" data-mapa-matrix></div>' +
+      "</details>" +
+      '<div class="mapa-footnote" data-mapa-meta></div>'
+    );
+  }
+
+  function layoutHtml(state) {
     const tabs = TABS.map(([id, label], i) =>
       '<button type="button" class="mapa-tab" role="tab" id="mapa-tab-' + id + '" data-mapa-tab="' + id + '"' +
       ' aria-controls="mapa-panel-' + id + '" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '">' + label + "</button>"
     ).join("");
+    // Corpo inicial de cada aba (nova aba = nova entrada em TABS + aqui).
     const bodies = {
+      consulta: '<div data-mapa-consulta></div>',
+      tabelas: tabelasHtml(state),
       materiais: '<div data-mapa-materiais><p class="mapa-empty">Carregando materiais…</p></div>',
       regras: '<div data-mapa-regras><p class="mapa-empty">Carregando regras…</p></div>',
       historico: '<div data-mapa-historico><p class="mapa-empty">Carregando histórico…</p></div>',
     };
-    const placeholders = TABS.slice(1).map(([id]) =>
-      '<div class="mapa-panel" role="tabpanel" id="mapa-panel-' + id + '" aria-labelledby="mapa-tab-' + id + '" tabindex="0" hidden>' +
-      bodies[id] + "</div>"
+    const panels = TABS.map(([id], i) =>
+      '<div class="mapa-panel" role="tabpanel" id="mapa-panel-' + id + '" aria-labelledby="mapa-tab-' + id + '" tabindex="0"' + (i ? " hidden" : "") + ">" +
+      (bodies[id] || "") + "</div>"
     ).join("");
-    return (
-      '<div class="mapa-seed-wrap" data-mapa-seed hidden></div>' +
-      '<div class="mapa-tabs" role="tablist" aria-label="Áreas do Mapa">' + tabs + "</div>" +
-      '<div class="mapa-panel" role="tabpanel" id="mapa-panel-consulta" aria-labelledby="mapa-tab-consulta" tabindex="0">' +
-        '<div class="mapa-consulta">' +
-          '<form class="panel mapa-form" novalidate>' +
-            "<h3>Dados da consulta</h3>" +
-            '<div class="form-group">' +
-              '<label for="mapa-income">Renda familiar mensal (R$)</label>' +
-              '<input id="mapa-income" data-money type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Ex.: 3.200,01" aria-describedby="mapa-income-hint">' +
-              '<span id="mapa-income-hint" class="mapa-hint">Valor bruto somado de todos os participantes.</span>' +
-            "</div>" +
-            '<div class="form-group"><label for="mapa-region">Região</label>' +
-              '<select id="mapa-region">' + optionsHtml(REGIONS, state.region) + "</select></div>" +
-            '<div class="form-group">' +
-              '<label for="mapa-property">Valor do imóvel (R$) — opcional</label>' +
-              '<input id="mapa-property" data-money type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Ex.: 2.250.000,00" aria-describedby="mapa-property-hint">' +
-              '<span id="mapa-property-hint" class="mapa-hint">Define o enquadramento do SBPE (SFH ou SFI).</span>' +
-            "</div>" +
-            '<label class="mapa-check"><input type="checkbox" id="mapa-cotista"> <span>Cotista do FGTS (3 anos ou mais de trabalho sob o regime)</span></label>' +
-            '<div class="form-group"><label for="mapa-municipality">Município salvo</label>' +
-              '<select id="mapa-municipality"></select>' +
-              '<span id="mapa-municipality-hint" class="mapa-hint">Nenhum município salvo ainda. Cadastre em Regras.</span>' +
-            "</div>" +
-            '<div class="form-row">' +
-              '<div class="form-group"><label for="mapa-hierarchy">Hierarquia urbana</label>' +
-                '<select id="mapa-hierarchy">' + optionsHtml(matrix.hierarchies.map(h => [h.id, h.id + " · " + h.name]), state.cell.charAt(0)) + "</select></div>" +
-              '<div class="form-group"><label for="mapa-band">Porte populacional</label>' +
-                '<select id="mapa-band">' + optionsHtml(matrix.population_bands.map(b => [b.id, b.id + " · " + b.name]), state.cell.slice(1)) + "</select></div>" +
-            "</div>" +
-          "</form>" +
-          '<section class="panel mapa-result" aria-labelledby="mapa-result-title">' +
-            '<h3 id="mapa-result-title">Resultado</h3>' +
-            '<div data-mapa-result aria-live="polite"></div>' +
-          "</section>" +
-        "</div>" +
-        '<section class="mapa-block" aria-labelledby="mapa-table-title">' +
-          '<div class="mapa-block-head"><h3 id="mapa-table-title">Tabela completa</h3><p data-mapa-context></p></div>' +
-          '<div class="table-wrap"><table class="data-table mapa-table">' +
-            "<thead><tr><th scope=\"col\">Faixa</th><th scope=\"col\">Renda familiar</th><th scope=\"col\">Taxa normal</th>" +
-            "<th scope=\"col\">Taxa cotista</th><th scope=\"col\">Limite do imóvel</th><th scope=\"col\">Status</th></tr></thead>" +
-            "<tbody data-mapa-rows></tbody></table></div>" +
-        "</section>" +
-        '<details class="mapa-matrix">' +
-          "<summary>Matriz urbana completa — limite do imóvel (" + esc((matrix.applies_to || []).join(" e ")) + ")</summary>" +
-          '<div class="table-wrap" data-mapa-matrix></div>' +
-        "</details>" +
-        '<div class="mapa-footnote" data-mapa-meta></div>' +
-      "</div>" +
-      placeholders
-    );
+    return '<div class="mapa-seed-wrap" data-mapa-seed hidden></div>' +
+      '<div class="mapa-tabs" role="tablist" aria-label="Áreas do Mapa">' + tabs + "</div>" + panels;
   }
 
   function mapaMount(root, deps) {
@@ -210,16 +306,26 @@
       resultCents: null,
       classifyError: null,
       municipalities: [],
+      defaults: { region: "nne", cell: "D4" },
       region: "nne",
       cell: "D4",
       municipalityId: "",
-      cotista: false,
+      // Respostas: null = sem resposta (o motor mantém o resultado padrão).
+      cotista: null,
+      owns: null,
+      condition: null,
+      prior: null,
       incomeText: "",
       propertyText: "",
+      step: 1,
+      visited: 1,
+      focusChoice: null,
+      settings: readMapaSettings(),
       snapshotSeq: 0,
       classifySeq: 0,
     };
     const $ = sel => root.querySelector(sel);
+    const $$ = sel => root.querySelectorAll(sel);
 
     function snapshotUrl() {
       const params = new URLSearchParams({ region: state.region, cell: state.cell });
@@ -251,7 +357,9 @@
         );
       }).join("");
       const region = REGIONS.find(r => r[0] === snap.region);
-      $("[data-mapa-context]").textContent = (region ? region[1] : snap.region) + " · " + snap.cell_label;
+      $("[data-mapa-context]").textContent = (region ? region[1] : snap.region) + " · " + snap.cell_label + " (da Consulta)";
+      const cellLabel = $("[data-mapa-cell-label]");
+      if (cellLabel) cellLabel.textContent = snap.cell_label;
     }
 
     function renderMatrix() {
@@ -284,10 +392,10 @@
       const snap = state.snapshot;
       const notes = (snap.notes || []).map(n => "<li>" + esc(n) + "</li>").join("");
       const issues = (snap.issues || []).map(i => "<li>" + esc(i.message || i) + "</li>").join("");
-      $("[data-mapa-meta]").innerHTML =
-        "<p>" + esc(snap.label) + " · regras atualizadas em " + esc(formatDate(snap.updated_at)) + "</p>" +
+      const html = "<p>" + esc(snap.label) + " · regras atualizadas em " + esc(formatDate(snap.updated_at)) + "</p>" +
         (notes ? "<ul>" + notes + "</ul>" : "") +
         (issues ? '<p class="mapa-warning" role="alert">Há regras com problemas de validação:</p><ul>' + issues + "</ul>" : "");
+      $$("[data-mapa-meta]").forEach(box => { box.innerHTML = html; });
     }
 
     function fact(label, valueHtml, detailHtml) {
@@ -295,9 +403,9 @@
         (detailHtml ? '<span class="mapa-sub">' + detailHtml + "</span>" : "") + "</dd></div>";
     }
 
-    function alternativesHtml(list) {
+    function alternativesHtml(list, title) {
       if (!list || !list.length) return "";
-      return '<div class="mapa-alt"><h4>Alternativas</h4><ul>' + list.map(a =>
+      return '<div class="mapa-alt"><h4>' + (title || "Alternativas") + "</h4><ul>" + list.map(a =>
         "<li><strong>" + esc(PROGRAM_NAMES[a.program] || a.program) + "</strong> · " + formatRate(a.rate_bps) +
         (!a.regime && a.property_limit_cents !== null && a.property_limit_cents !== undefined ? " · limite " + formatMoney(a.property_limit_cents) : "") +
         (a.requires_cotista ? " · exige cotista" : "") + " " + statusBadge(a.status) + "</li>"
@@ -328,60 +436,153 @@
         '<dl class="mapa-facts">' + facts + "</dl>" + (x.meta && x.meta.notes ? '<p class="mapa-sub">' + esc(x.meta.notes) + "</p>" : "") + "</div>";
     }
 
-    function renderResult() {
-      const box = $("[data-mapa-result]");
-      const r = state.result;
+    const answer = v => v === null ? "Sem resposta" : v ? "Sim" : "Não";
+    const hasOwnsQuestion = () => !!(state.snapshot.eligibility || {}).owns_nearby_property;
+
+    function eligibilityLine(r) {
+      if (!hasOwnsQuestion()) return "";
+      const el = r.eligibility || {};
+      const text = state.owns === null ? "Imóvel na região: sem resposta"
+        : state.owns ? "Imóvel na região: sim" : "Imóvel na região: não";
+      return '<p class="mapa-sub">' + text + " " + statusBadge(el.status || "pending") + "</p>";
+    }
+
+    function summaryHtml() {
+      const owns = hasOwnsQuestion();
+      const muni = state.municipalities.find(m => String(m.id) === state.municipalityId);
+      const region = REGIONS.find(r => r[0] === state.region);
+      const property = parseMoneyInput(state.propertyText);
+      const rows = [
+        [1, "Renda", state.incomeText.trim() ? (parseMoneyInput(state.incomeText) === null ? "Inválida" : formatMoney(parseMoneyInput(state.incomeText))) : "Sem resposta"],
+        [1, "Cotista do FGTS", answer(state.cotista)],
+      ].concat(owns ? [[1, "Imóvel na região", answer(state.owns)]] : []).concat([
+        [2, "Local", (muni ? muni.name + " / " + muni.uf + " · " : "") + (region ? region[1] : state.region) + " · " + state.cell],
+        [2, "Novo ou usado", state.condition === "novo" ? "Novo" : state.condition === "usado" ? "Usado" : "Sem resposta"],
+        [2, "Valor do imóvel", property === null ? "Não informado" : formatMoney(property)],
+      ]);
+      return '<div class="mapa-summary"><h4>Resumo das respostas</h4><dl>' + rows.map(([step, label, value]) =>
+        "<div><dt>" + label + "</dt><dd>" + esc(value) +
+        ' <button type="button" class="mapa-link" data-step-go="' + step + '" aria-label="Alterar ' + esc(label.toLowerCase()) + '">Alterar</button></dd></div>'
+      ).join("") + "</dl></div>";
+    }
+
+    function priorHtml(r) {
+      const prior = (state.snapshot.eligibility || {}).prior_subsidy;
+      if (!r.ask_prior_subsidy || !prior) return "";
+      return '<div class="mapa-question"><span class="mapa-label" id="mapa-prior-label">' + esc(prior.question) + " " +
+        statusBadge(prior.meta) + "</span>" + choiceHtml("prior", "mapa-prior-label", YES_NO, state.prior) +
+        '<span class="mapa-why">' + esc(prior.help || "") + "</span></div>";
+    }
+
+    // Estado do resultado comum à prévia e ao Resultado: null quando ainda não há o que mostrar.
+    function resultGate(box, compact) {
       if (!state.incomeText.trim()) {
-        box.innerHTML = '<p class="mapa-empty">Informe a renda para ver a faixa, a taxa e o limite do imóvel.</p>';
-        return;
+        box.innerHTML = '<p class="mapa-empty">Informe a renda para ver a faixa, a taxa e o limite do imóvel.</p>' +
+          (compact ? "" : '<button type="button" class="btn btn-secondary btn-sm" data-step-go="1">Ir para o Perfil</button>');
+        return false;
       }
       const typed = parseMoneyInput(state.incomeText);
       if (typed === null) {
         box.innerHTML = '<p class="mapa-empty">Renda inválida. Use o formato 3.200,01.</p>';
-        return;
+        return false;
       }
       if (state.classifyError) {
         box.innerHTML = '<p class="mapa-sub">Renda considerada: ' + formatMoney(typed) + "</p>" +
           '<p class="mapa-warning" role="alert">Não foi possível classificar: ' + esc(state.classifyError) + "</p>";
-        return;
+        return false;
       }
-      if (!r) {
+      if (!state.result) {
         box.innerHTML = '<p class="mapa-sub">Renda considerada: ' + formatMoney(typed) + '</p><p class="mapa-empty">Classificando…</p>';
-        return;
+        return false;
       }
+      return true;
+    }
+
+    function headline(r) {
+      const el = r.eligibility || {};
+      if (el.excluded_by && el.excluded_by.length) return { text: "Fora do Minha Casa, Minha Vida", detail: (el.reasons || []).join(" ") };
+      if (!r.bracket) {
+        const top = Math.max.apply(null, state.snapshot.rows.map(row => row.income_max_cents));
+        return { text: r.above_mcmv ? "Renda acima do limite do Minha Casa, Minha Vida (" + formatMoney(top) + ")" : "Nenhuma faixa configurada para esta renda", detail: "" };
+      }
+      return { text: r.bracket.group + " · " + r.bracket.sub, detail: "", badge: r.bracket.meta };
+    }
+
+    function renderPreview() {
+      const box = $("[data-mapa-preview]");
+      if (!box || !resultGate(box, true)) return;
+      const r = state.result, h = headline(r);
+      const rate = r.rate || {}, limit = r.property_limit || {};
+      const mcmv = r.bracket && (r.eligibility || {}).mcmv !== false;
+      const sbpe = (r.alternatives || []).find(a => a.program === "sbpe");
+      box.innerHTML = '<p class="mapa-preview-line"><strong>' + esc(h.text) + "</strong>" +
+        (mcmv ? '<span class="mapa-preview-rate"> · ' + formatRate(rate.applied_bps) + "</span>" : "") + "</p>" +
+        '<dl class="mapa-preview-facts">' +
+          (mcmv ? "<div><dt>Taxa aplicada</dt><dd>" + formatRate(rate.applied_bps) + " " + statusBadge(rate.applied_status || rate.status) + "</dd></div>" +
+            "<div><dt>Limite do imóvel</dt><dd>" + formatMoney(limit.cents) + " " + statusBadge(limit.status) + "</dd></div>"
+            : sbpe ? "<div><dt>SBPE</dt><dd>" + formatRate(sbpe.rate_bps) + " " + statusBadge(sbpe.status) + "</dd></div>" : "") +
+          (hasOwnsQuestion() ? "<div><dt>Imóvel na região</dt><dd>" + answer(state.owns) + "</dd></div>" : "") +
+        "</dl>";
+    }
+
+    function renderResult() {
+      const box = $("[data-mapa-result]");
+      if (!resultGate(box, false)) return;
+      const r = state.result, h = headline(r);
       // Mostra a renda que gerou ESTE resultado (pode diferir da digitada enquanto a nova consulta corre).
       const considered = '<p class="mapa-sub">Renda considerada: ' + formatMoney(state.resultCents) + "</p>";
       const tax = state.snapshot.tax_exemption || {};
       const taxFact = fact("Isenção de impostos",
         tax.cents === null || tax.cents === undefined ? esc(tax.message || "Não configurada") : formatMoney(tax.cents),
         tax.cents === null || tax.cents === undefined ? "" : esc(tax.source));
-      if (!r.bracket) {
-        const top = Math.max.apply(null, state.snapshot.rows.map(row => row.income_max_cents));
-        box.innerHTML =
-          '<p class="mapa-headline">' + (r.above_mcmv
-            ? "Renda acima do limite do Minha Casa, Minha Vida (" + formatMoney(top) + ")."
-            : "Nenhuma faixa configurada para esta renda.") + "</p>" + considered +
-          '<dl class="mapa-facts">' + taxFact + "</dl>" + alternativesHtml(r.alternatives) + sbpeHtml(r);
-        return;
+      const excluded = ((r.eligibility || {}).excluded_by || []).length > 0;
+      const notices = (r.notices || []).map(noticeHtml).join("");
+      const tail = '<div class="mapa-notices">' + notices + "</div>" + summaryHtml() +
+        '<div class="mapa-result-actions"><button type="button" class="btn btn-secondary btn-sm" data-consulta-action="guia">Gerar guia</button></div>';
+      let main;
+      if (!r.bracket || excluded) {
+        main = '<p class="mapa-headline">' + esc(h.text) + "</p>" +
+          (h.detail ? '<p class="mapa-reason">' + esc(h.detail) + " " + statusBadge((r.eligibility || {}).status) + "</p>" : "") +
+          considered + (excluded && r.bracket ? '<p class="mapa-sub">Pela renda seria ' + esc(r.bracket.group + " · " + r.bracket.sub) + " (só referência).</p>" : "") +
+          '<dl class="mapa-facts">' + taxFact + "</dl>" + alternativesHtml(r.alternatives, excluded ? "O que sobra" : "") + sbpeHtml(r);
+      } else {
+        const b = r.bracket;
+        const rate = r.rate || {};
+        const limit = r.property_limit || {};
+        const usingCotista = state.cotista && rate.cotista_bps !== null && rate.cotista_bps !== undefined && rate.applied_bps === rate.cotista_bps;
+        let rateDetail = "Normal " + formatRate(rate.normal_bps) + " · Cotista " +
+          (b.cotista_eligible ? formatRate(rate.cotista_bps) : "não se aplica a esta faixa");
+        if (usingCotista) rateDetail += " · redução de cotista aplicada";
+        const sub = r.subsidy || {};
+        const subText = sub.lost_by_prior ? "Não se aplica: subsídio já recebido" : sub.reference_eligible ? "Dentro da referência" : "Fora da referência";
+        main = '<p class="mapa-headline">' + esc(h.text) + " " + statusBadge(b.meta) + "</p>" +
+          eligibilityLine(r) + considered + '<p class="mapa-sub">Faixa de ' + incomeRange(b) + "</p>" +
+          '<dl class="mapa-facts">' +
+            fact("Taxa aplicada", '<span class="mapa-value">' + formatRate(rate.applied_bps) + "</span> " +
+              statusBadge({ status: rate.applied_status || rate.status, effective_status: rate.effective_status }), rateDetail) +
+            fact("Limite do imóvel", '<span class="mapa-value">' + formatMoney(limit.cents) + "</span> " + statusBadge(limit.status), esc(limit.label)) +
+            fact("Subsídio", esc(subText) + " " + statusBadge(sub.status), SUBSIDY_COPY) +
+            taxFact +
+          "</dl>" + priorHtml(r) + alternativesHtml(r.alternatives) + sbpeHtml(r);
       }
-      const b = r.bracket;
-      const rate = r.rate || {};
-      const limit = r.property_limit || {};
-      const usingCotista = state.cotista && rate.cotista_bps !== null && rate.cotista_bps !== undefined && rate.applied_bps === rate.cotista_bps;
-      let rateDetail = "Normal " + formatRate(rate.normal_bps) + " · Cotista " +
-        (b.cotista_eligible ? formatRate(rate.cotista_bps) : "não se aplica a esta faixa");
-      if (usingCotista) rateDetail += " · redução de cotista aplicada";
-      box.innerHTML =
-        '<p class="mapa-headline">' + esc(b.group) + " · " + esc(b.sub) + " " + statusBadge(b.meta) + "</p>" +
-        considered + '<p class="mapa-sub">Faixa de ' + incomeRange(b) + "</p>" +
-        '<dl class="mapa-facts">' +
-          fact("Taxa aplicada", '<span class="mapa-value">' + formatRate(rate.applied_bps) + "</span> " +
-            statusBadge({ status: rate.applied_status || rate.status, effective_status: rate.effective_status }), rateDetail) +
-          fact("Limite do imóvel", '<span class="mapa-value">' + formatMoney(limit.cents) + "</span> " + statusBadge(limit.status), esc(limit.label)) +
-          fact("Subsídio", (r.subsidy && r.subsidy.reference_eligible ? "Dentro da referência" : "Fora da referência") +
-            " " + statusBadge(r.subsidy && r.subsidy.status), SUBSIDY_COPY) +
-          taxFact +
-        "</dl>" + alternativesHtml(r.alternatives) + sbpeHtml(r);
+      box.innerHTML = main + tail;
+      if (state.focusChoice) {
+        const el = box.querySelector('[data-choice="' + state.focusChoice + '"] [tabindex="0"]');
+        if (el) el.focus();
+        state.focusChoice = null;
+      }
+    }
+
+    function renderConditionNotice() {
+      const box = $("[data-mapa-condition-notice]");
+      const list = ((state.snapshot.eligibility || {}).notices || []).filter(n => n.when === state.condition);
+      box.innerHTML = list.map(noticeHtml).join("");
+    }
+
+    function renderLive() {
+      renderTable();
+      renderResult();
+      renderPreview();
     }
 
     function renderAll() {
@@ -389,6 +590,63 @@
       renderMatrix();
       renderMeta();
       renderResult();
+      renderPreview();
+    }
+
+    // --- Etapas e configurações ---
+    function applyLayout() {
+      const box = $(".mapa-consulta");
+      const single = state.settings.mode === "single";
+      box.dataset.mode = state.settings.mode;
+      box.dataset.preview = state.settings.preview ? "on" : "off";
+      box.dataset.step = String(state.step);
+      $$(".mapa-step").forEach(sec => { sec.hidden = !single && Number(sec.dataset.step) !== state.step; });
+      // Prévia só no modo etapas, antes do Resultado (que já mostra tudo).
+      $(".mapa-preview").hidden = single || !state.settings.preview || state.step === 3;
+      $$("[data-step-go]").forEach(btn => {
+        if (!btn.classList.contains("mapa-step-btn")) return;
+        const n = Number(btn.dataset.stepGo);
+        btn.disabled = n > state.visited;
+        btn.classList.toggle("is-done", n < state.step || (n <= state.visited && n !== state.step));
+        if (n === state.step && !single) btn.setAttribute("aria-current", "step");
+        else btn.removeAttribute("aria-current");
+      });
+      $('[data-consulta-action="back"]').disabled = state.step === 1;
+      $('[data-consulta-action="next"]').hidden = state.step === 3;
+    }
+
+    function goStep(n, focus) {
+      if (state.settings.mode === "single") {
+        const sec = $('.mapa-step[data-step="' + n + '"]');
+        sec.scrollIntoView({ block: "start", behavior: "smooth" });
+        if (focus !== false) sec.querySelector("h3").focus({ preventScroll: true });
+        return;
+      }
+      state.step = n;
+      state.visited = Math.max(state.visited, n);
+      applyLayout();
+      if (focus !== false) $('.mapa-step[data-step="' + n + '"] h3').focus();
+    }
+
+    function onSettings() {
+      state.settings = readMapaSettings();
+      if (state.settings.mode === "single") state.visited = 3;
+      applyLayout();
+    }
+
+    function setChoice(group, raw) {
+      const v = group === "condition" ? raw : raw === "true";
+      const key = { cotista: "cotista", owns: "owns", condition: "condition", prior: "prior" }[group];
+      if (!key) return;
+      state[key] = v;
+      root.querySelectorAll('[data-choice="' + group + '"] [role="radio"]').forEach(b => {
+        const on = b.dataset.value === String(raw);
+        b.setAttribute("aria-checked", on ? "true" : "false");
+        b.tabIndex = on ? 0 : -1;
+      });
+      if (group === "condition") renderConditionNotice();
+      if (group === "prior") state.focusChoice = "prior"; // o Resultado é redesenhado: devolve o foco
+      classify();
     }
 
     async function refreshSnapshot() {
@@ -415,27 +673,28 @@
         ? "Valor inválido. Use o formato 2.250.000,00. O SBPE é mostrado sem enquadramento."
         : "Define o enquadramento do SBPE (SFH ou SFI).";
       input.setAttribute("aria-invalid", invalid ? "true" : "false");
-      $("#mapa-income-hint").textContent = invalid
-        ? "Valor inválido. Use o formato 3.200,01."
-        : "Valor bruto somado de todos os participantes.";
+      $("#mapa-income-hint").textContent = invalid ? "Valor inválido. Use o formato 3.200,01."
+        : cents !== null ? "Renda considerada: " + formatMoney(cents) : "Some a renda de todos os participantes.";
       if (cents === null) {
         state.result = null;
         state.classifyError = null;
-        renderTable();
-        renderResult();
+        renderLive();
         return;
       }
       try {
         const result = await requestJson(deps, "/api/mapa/classify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ income_cents: cents, region: state.region, cotista: state.cotista, cell: state.cell,
-            property_value_cents: property }),
+          body: JSON.stringify({ income_cents: cents, region: state.region, cotista: state.cotista === true, cell: state.cell,
+            property_value_cents: property, owns_nearby_property: state.owns, property_condition: state.condition,
+            prior_subsidy: state.prior }),
         });
         if (seq !== state.classifySeq) return;
         state.result = result;
         state.resultCents = cents;
         state.classifyError = null;
+        // R2 só existe com MCMV: fora dele, a resposta volta a "sem resposta".
+        if (!result.ask_prior_subsidy) state.prior = null;
       } catch (err) {
         if (seq !== state.classifySeq) return;
         // Nunca deixar um resultado antigo ao lado do erro.
@@ -443,8 +702,7 @@
         state.classifyError = err.message;
         deps.toast("Mapa: " + err.message, "toast-error");
       }
-      renderTable();
-      renderResult();
+      renderLive();
     }
 
     function onLocationChange() {
@@ -452,16 +710,48 @@
       classify();
     }
 
+    function applyMunicipality() {
+      const m = state.municipalities.find(item => String(item.id) === state.municipalityId);
+      // Município salvo define região e célula; os seletores manuais ficam travados.
+      ["#mapa-hierarchy", "#mapa-band", "#mapa-region"].forEach(sel => { $(sel).disabled = !!m; });
+      if (m) {
+        state.region = m.region;
+        state.cell = m.hierarchy + m.population_band;
+        $("#mapa-region").value = m.region;
+        $("#mapa-hierarchy").value = m.hierarchy;
+        $("#mapa-band").value = m.population_band;
+      }
+    }
+
     function renderMunicipalityOptions(reapply) {
       const sel = $("#mapa-municipality");
       if (!state.municipalities.some(m => String(m.id) === state.municipalityId)) state.municipalityId = "";
-      sel.innerHTML = optionsHtml([["", "Nenhum — escolher hierarquia e porte"]].concat(
+      sel.innerHTML = optionsHtml([["", "Nenhum: escolher região e classificação"]].concat(
         state.municipalities.map(m => [String(m.id), m.name + (m.uf ? " / " + m.uf : "")])
       ), state.municipalityId);
       sel.disabled = !state.municipalities.length;
       $("#mapa-municipality-hint").hidden = !!state.municipalities.length;
+      applyMunicipality();
       // Reaplica região/célula do município (pode ter sido editado ou excluído).
-      if (reapply) sel.dispatchEvent(new Event("change"));
+      if (reapply) onLocationChange();
+    }
+
+    // (Re)desenha a Consulta com o estado atual; os ouvintes são delegados em root.
+    function mountConsulta() {
+      $("[data-mapa-consulta]").innerHTML = consultaHtml(state);
+      $("#mapa-income").value = state.incomeText;
+      $("#mapa-property").value = state.propertyText;
+      renderMunicipalityOptions(false);
+      renderConditionNotice();
+      onSettings();
+    }
+
+    function resetConsulta() {
+      Object.assign(state, { cotista: null, owns: null, condition: null, prior: null, incomeText: "", propertyText: "",
+        municipalityId: "", region: state.defaults.region, cell: state.defaults.cell, step: 1, visited: 1,
+        result: null, resultCents: null, classifyError: null });
+      mountConsulta();
+      onLocationChange();
     }
 
     const rules = createRules(root, deps, {
@@ -509,6 +799,19 @@
       });
     }
 
+    const CONSULTA_ACTIONS = {
+      "reset": () => { resetConsulta(); goStep(1); },
+      "back": () => goStep(Math.max(1, state.step - 1)),
+      "next": () => goStep(Math.min(3, state.step + 1)),
+      "guia": () => selectTab("materiais", true),
+      "preview-toggle": b => {
+        const open = b.getAttribute("aria-expanded") !== "true";
+        b.setAttribute("aria-expanded", open ? "true" : "false");
+        b.textContent = open ? "Ocultar detalhes" : "Ver detalhes";
+        $(".mapa-preview").classList.toggle("is-open", open);
+      },
+    };
+
     function wire() {
       const tabs = Array.from(root.querySelectorAll("[data-mapa-tab]"));
       tabs.forEach(tab => tab.addEventListener("click", () => selectTab(tab.dataset.mapaTab, false)));
@@ -521,48 +824,49 @@
         selectTab(tabs[(next + tabs.length) % tabs.length].dataset.mapaTab, true);
       });
 
-      $(".mapa-form").addEventListener("submit", e => e.preventDefault());
+      const panel = $("#mapa-panel-consulta");
+      panel.addEventListener("submit", e => e.preventDefault());
       let debounce = null;
-      $("#mapa-income").addEventListener("input", e => {
-        state.incomeText = e.target.value;
+      panel.addEventListener("input", e => {
+        if (e.target.id !== "mapa-income" && e.target.id !== "mapa-property") return;
+        state[e.target.id === "mapa-income" ? "incomeText" : "propertyText"] = e.target.value;
         clearTimeout(debounce);
         debounce = setTimeout(classify, 150);
       });
-      $("#mapa-property").addEventListener("input", e => {
-        state.propertyText = e.target.value;
-        clearTimeout(debounce);
-        debounce = setTimeout(classify, 150);
-      });
-      $("#mapa-cotista").addEventListener("change", e => {
-        state.cotista = e.target.checked;
-        classify();
-      });
-      $("#mapa-region").addEventListener("change", e => {
-        state.region = e.target.value;
-        onLocationChange();
-      });
-      const hierarchy = $("#mapa-hierarchy");
-      const band = $("#mapa-band");
-      const onCell = () => {
-        state.cell = hierarchy.value + band.value;
-        onLocationChange();
-      };
-      hierarchy.addEventListener("change", onCell);
-      band.addEventListener("change", onCell);
-      $("#mapa-municipality").addEventListener("change", e => {
-        state.municipalityId = e.target.value;
-        const m = state.municipalities.find(item => String(item.id) === state.municipalityId);
-        // Município salvo define região e célula; os seletores manuais ficam travados.
-        [hierarchy, band, $("#mapa-region")].forEach(el => { el.disabled = !!m; });
-        if (m) {
-          state.region = m.region;
-          state.cell = m.hierarchy + m.population_band;
-          $("#mapa-region").value = m.region;
-          hierarchy.value = m.hierarchy;
-          band.value = m.population_band;
+      panel.addEventListener("change", e => {
+        const id = e.target.id;
+        if (id === "mapa-region") { state.region = e.target.value; onLocationChange(); }
+        else if (id === "mapa-hierarchy" || id === "mapa-band") {
+          state.cell = $("#mapa-hierarchy").value + $("#mapa-band").value;
+          onLocationChange();
+        } else if (id === "mapa-municipality") {
+          state.municipalityId = e.target.value;
+          applyMunicipality();
+          onLocationChange();
         }
-        onLocationChange();
       });
+      panel.addEventListener("click", e => {
+        const radio = e.target.closest(".mapa-choice [role=\"radio\"]");
+        if (radio) return setChoice(radio.closest(".mapa-choice").dataset.choice, radio.dataset.value);
+        const go = e.target.closest("[data-step-go]");
+        if (go && !go.disabled) return goStep(Number(go.dataset.stepGo));
+        const act = e.target.closest("[data-consulta-action]");
+        if (act && !act.disabled && CONSULTA_ACTIONS[act.dataset.consultaAction]) CONSULTA_ACTIONS[act.dataset.consultaAction](act);
+      });
+      panel.addEventListener("keydown", e => {
+        const radio = e.target.closest && e.target.closest(".mapa-choice [role=\"radio\"]");
+        if (!radio) return;
+        const delta = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!delta) return;
+        e.preventDefault();
+        const group = radio.closest(".mapa-choice");
+        const list = Array.from(group.querySelectorAll('[role="radio"]'));
+        const next = list[(list.indexOf(radio) + delta + list.length) % list.length];
+        setChoice(group.dataset.choice, next.dataset.value);
+        next.focus();
+      });
+      window.addEventListener("atlas-mapa-settings", onSettings);
+      window.addEventListener("storage", e => { if (e.key && e.key.startsWith("atlas-mapa-")) onSettings(); });
     }
 
     return Promise.all([
@@ -572,13 +876,19 @@
       state.snapshot = snapshot;
       state.region = snapshot.region;
       state.cell = snapshot.cell;
+      state.defaults = { region: snapshot.region, cell: snapshot.cell };
       state.municipalities = (munis && munis.municipalities) || [];
       root.innerHTML = layoutHtml(state);
-      renderMunicipalityOptions(false);
+      mountConsulta();
       wire();
       rules.wire();
       rules.refreshSeed();
       renderAll();
+      // Atalhos de fora do módulo (Home); só existem depois de montado.
+      window.AtlasMapa.go = what => {
+        if (what === "tabelas") return selectTab("tabelas", true);
+        if (what === "new") { selectTab("consulta"); resetConsulta(); goStep(1, false); $("#mapa-income").focus(); }
+      };
     });
   }
 
@@ -601,7 +911,11 @@
     regimes: "enquadramento", sfh: "SFH", sfi: "SFI", max_cet_bps: "teto de custo efetivo", max_term_months: "prazo máximo",
     max_income_commitment_bps: "parcela máxima", max_ltv_bps: "cota máxima", fgts_allowed: "uso do FGTS",
     unlimited: "sem limite", eligible_properties: "imóveis elegíveis", fgts_rule: "regra do FGTS",
+    eligibility: "Enquadramento", owns_nearby_property: "imóvel na região", prior_subsidy: "subsídio anterior",
+    notices: "quadros", question: "pergunta", help: "porquê", reason: "motivo", cutoff_label: "data de corte",
+    excludes: "exclui", effect: "efeito", title: "título", body: "texto", when: "quando mostrar",
   };
+  const NOTICE_WHEN = [["mcmv", "Quando há MCMV"], ["novo", "Imóvel novo"], ["usado", "Imóvel usado"]];
   // Campos editáveis dos regimes do SBPE (só os presentes no regime aparecem).
   const REGIME_FIELDS = [
     ["property_limit_cents", "money", "Valor máximo do imóvel (R$)"],
@@ -667,6 +981,7 @@
     if (kind === "bool") return v ? "Sim" : "Não";
     if (kind === "status") return STATUS_LABELS[v] || v || "vazio";
     if (kind === "effective") return (EFFECTIVE.find(e => e[0] === v) || [0, v || "vazio"])[1];
+    if (kind === "when") return (NOTICE_WHEN.find(e => e[0] === v) || [0, v || "vazio"])[1];
     if (kind === "lines") return (v || []).length + ((v || []).length === 1 ? " item" : " itens");
     const s = v ? String(v) : "vazio";
     return s.length > 40 ? s.slice(0, 40) + "…" : s;
@@ -728,7 +1043,9 @@
         (opts.inline ? ' aria-label="' + esc(label) + '"' : "");
       let control;
       if (kind === "bool") control = '<input type="checkbox"' + attrs + (value ? " checked" : "") + ">";
-      else if (kind === "status" || kind === "effective") control = "<select" + attrs + ">" + optionsHtml(kind === "status" ? META_STATUS : EFFECTIVE, value) + "</select>";
+      else if (kind === "status" || kind === "effective" || kind === "when") {
+        control = "<select" + attrs + ">" + optionsHtml(kind === "status" ? META_STATUS : kind === "when" ? NOTICE_WHEN : EFFECTIVE, value) + "</select>";
+      }
       else if (kind === "lines" || kind === "longtext") {
         control = '<textarea rows="' + (kind === "lines" ? 4 : 2) + '"' + attrs + ">" + esc(kind === "lines" ? (value || []).join("\n") : value) + "</textarea>";
       } else {
@@ -884,6 +1201,29 @@
           metaHtml(base + ".meta", "Fonte e status de " + (PROGRAM_NAMES[p.id] || p.name)) + regimes + "</div>";
       }).join("");
 
+      const el = d.eligibility;
+      const question = (key, title, extra) => {
+        const base = "eligibility." + key;
+        return '<div class="mapa-program"><h4>' + esc(title) + "</h4>" +
+          fieldHtml("text", base + ".question", "Pergunta") + extra +
+          fieldHtml("longtext", base + ".help", "Porquê (linha cinza abaixo da pergunta)") +
+          fieldHtml("longtext", base + ".reason", "Motivo mostrado no resultado") +
+          metaHtml(base + ".meta", "Fonte e status: " + title) + "</div>";
+      };
+      const eligibility = !el
+        ? '<p class="mapa-hint">Estas regras ainda não têm perguntas e quadros. Aplique as novas regras padrão (aviso no topo do Mapa) para recebê-los.</p>'
+        : (el.owns_nearby_property ? question("owns_nearby_property", "Imóvel na região (tira do MCMV e do Pró-Cotista)", "") : "") +
+          (el.prior_subsidy ? question("prior_subsidy", "Subsídio já recebido (só tira o subsídio)",
+            '<div class="mapa-rules-grid">' + fieldHtml("text", "eligibility.prior_subsidy.cutoff_label", "Data de corte") + "</div>") : "") +
+          (el.notices || []).map(n => {
+            const base = "eligibility.notices[" + n.id + "]";
+            return '<div class="mapa-program"><h4>Quadro: ' + esc(n.title) + "</h4>" +
+              '<div class="mapa-rules-grid">' + fieldHtml("text", base + ".title", "Título") +
+              fieldHtml("when", base + ".when", "Quando mostrar") + "</div>" +
+              fieldHtml("lines", base + ".body", "Texto (uma linha por item; termine com dois-pontos para subtítulo)") +
+              metaHtml(base + ".meta", "Fonte e status do quadro") + "</div>";
+          }).join("");
+
       $("[data-rules-editor]").innerHTML =
         '<div class="mapa-rules-bar">' +
           '<p data-bar-status aria-live="polite"></p>' +
@@ -901,6 +1241,7 @@
         sectionHtml("Matriz urbana", "Limite do imóvel por hierarquia urbana e porte populacional.", matrix) +
         sectionHtml("Subsídio", "", subsidy) +
         sectionHtml("Modalidades", "Alternativas mostradas na Consulta.", programs) +
+        sectionHtml("Enquadramento", "Perguntas e quadros de destaque da Consulta.", eligibility) +
         sectionHtml("Notas", "Exibidas no rodapé da Consulta.",
           '<div class="mapa-rules-notes">' + fieldHtml("lines", "notes", "Notas gerais (uma por linha)") + "</div>");
       refreshNotes();

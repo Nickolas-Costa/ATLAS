@@ -25,6 +25,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ["matricula", initMatricula],
     ["settings-ia", initSettingsIa],
     ["settings-updates", initSettingsUpdates],
+    ["settings-mapa", initSettingsMapa],
     ["llm-modal", initLlmModal],
     ["converter", initDocumentConverter],
   ];
@@ -111,6 +112,9 @@ function initTabs() {
       const target = button.getAttribute("data-tab-target");
       const tab = Array.from(tabs).find(item => item.getAttribute("data-tab") === target);
       if (tab) tab.click();
+      // Atalhos da Home para dentro do Mapa ("new" = Perfil limpo, "tabelas" = aba Tabelas).
+      const mapaGo = button.getAttribute("data-mapa-go");
+      if (mapaGo) loadMapaModule().then(() => window.AtlasMapa && window.AtlasMapa.go && window.AtlasMapa.go(mapaGo));
     });
   });
 }
@@ -1897,6 +1901,29 @@ function initGlossaryCrud() {
       }
     });
   }
+}
+
+// --- Configurações: Mapa (modo da Consulta e prévia; lidos pelo mapa.js ao montar e no evento) ---
+function initSettingsMapa() {
+  const get = (key, def) => { try { return localStorage.getItem(key) || def; } catch (e) { return def; } };
+  const set = (key, value) => {
+    try { localStorage.setItem(key, value); } catch (e) { /* ignore */ }
+    window.dispatchEvent(new CustomEvent("atlas-mapa-settings"));
+  };
+  const steps = document.getElementById("btn-mapa-mode-steps");
+  const single = document.getElementById("btn-mapa-mode-single");
+  const preview = document.getElementById("opt-mapa-preview");
+  const paint = () => {
+    const isSingle = get("atlas-mapa-mode", "steps") === "single";
+    if (steps) steps.setAttribute("aria-checked", isSingle ? "false" : "true");
+    if (single) single.setAttribute("aria-checked", isSingle ? "true" : "false");
+    if (preview) preview.checked = get("atlas-mapa-preview", "on") !== "off";
+  };
+  if (steps) steps.addEventListener("click", () => { set("atlas-mapa-mode", "steps"); paint(); });
+  if (single) single.addEventListener("click", () => { set("atlas-mapa-mode", "single"); paint(); });
+  if (preview) preview.addEventListener("change", () => set("atlas-mapa-preview", preview.checked ? "on" : "off"));
+  window.addEventListener("atlas-mapa-settings", paint);
+  paint();
 }
 
 // --- Configurações: IA local editável ---

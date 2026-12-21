@@ -81,6 +81,15 @@ SBPE sai sem enquadramento).
   o guia e a UI exibem o estado.
 - Status combinados usam o **mais fraco**: `pending < user < confirmed`.
 
+**Enquadramento** (`eligibility`, desde o seed v3; opcional: dados v2 sem o
+bloco continuam válidos e a Consulta só não mostra as perguntas e quadros):
+- `owns_nearby_property {question, help, excludes: ["mcmv","pro_cotista"], reason, meta}` (R1);
+- `prior_subsidy {question, help, cutoff_label: "maio/2005", effect: "subsidy_only", reason, meta}`
+  (R2; `meta.status` `pending` até confirmar a data de corte);
+- `notices[] {id, title, body[] (linhas; terminada em ":" vira subtítulo), when: mcmv|novo|usado, meta}`
+  (R3 vínculo com o município; R4 critérios de imóvel novo; aviso de usado).
+Regras R1–R4 informadas pelo usuário em 20/12/2026 (status `user`).
+
 **Municípios** (tabela própria, não versionada com as regras — restaurar
 padrão não os apaga): `{id, name, uf, region, hierarchy, population_band,
 tax_exemption_limit_cents|null, source, date, notes}`. Isenção `null` →
@@ -121,10 +130,18 @@ Todas recebem o dict do conjunto de regras (`rs`).
   (programas com `rate_bps`: SBPE sempre; Pró-Cotista só se `cotista`; cada um
   com `status`; o SBPE ganha `regime` = `sbpe_regime(...)`, `unlimited` e
   `property_limit_cents` do regime) e `above_mcmv`. É o contrato a consumir
-  pelo simulador.
+  pelo simulador. Parâmetros opcionais `owns_nearby_property`, `property_condition`
+  (`novo|usado`) e `prior_subsidy`; `None` = sem resposta (resultado de antes).
+  Saída extra: `eligibility {mcmv, excluded_by[], excluded_programs[], reasons[],
+  status}` (R1 = sim: `mcmv false`, só SBPE nas alternativas, `bracket`/`rate`
+  seguem só como referência, subsídio não se aplica; sem resposta: `status
+  pending`), `subsidy.lost_by_prior` (R2 = sim com MCMV: perde o subsídio e mantém
+  faixa/taxa/limite), `ask_prior_subsidy` (há MCMV e a pergunta existe) e
+  `notices[]` já filtrados por `when` (`{id, title, body, when, status}`).
 - `resolve_snapshot(rs, region, cell, municipality=None) -> dict`: tudo que a
   tela/templates precisam (linhas com `rate` e `property_limit` resolvidos,
-  matriz, programas, subsídio, `tax_exemption`, notas, `issues` de `validate`).
+  matriz, programas, subsídio, `tax_exemption`, notas, `eligibility` (ou `null`),
+  `issues` de `validate`).
   `updated_at` é preenchido pela API.
 - `validate(rs) -> [{level, path, message}]`. **error** (bloqueia salvar):
   sem faixas, id duplicado, renda negativa, mín > máx, sobreposição de faixas
@@ -132,7 +149,9 @@ Todas recebem o dict do conjunto de regras (`rs`).
   negativa, desconto >= taxa, limite fixo inválido, `default_cell` inexistente,
   limites/valores negativos; SBPE com `regimes`: teto do SFH ausente ou <= 0,
   `max_cet_bps` negativo, `max_ltv_bps`/`max_income_commitment_bps` fora de
-  0–10000, `max_term_months` <= 0. **warning**: lacuna de renda entre faixas
+  0–10000, `max_term_months` <= 0; `eligibility`: pergunta vazia, programa
+  excluído inexistente, `effect` desconhecido, quadro com id duplicado, `when`
+  fora de `mcmv|novo|usado`, título vazio ou `body` que não é lista. **warning**: lacuna de renda entre faixas
   consecutivas (pode ser intencional).
 - `mark_user_changes(old, new) -> dict`: devolve cópia de `new` com `meta.status`
   ajustado. Item **editado** (conteúdo próprio diferente, sem contar `meta` e
@@ -193,6 +212,8 @@ POST (corpo JSON):
 - `ruleset/restore-default {}` e `ruleset/restore-version {version}` -> nova versão (404 se não existe).
 - `classify {income_cents, region, cotista(bool), cell, property_value_cents?}` ->
   ver `engine.classify` (`property_value_cents`: inteiro >= 0 ou `null`; inválido -> 400).
+  Opcionais: `owns_nearby_property`/`prior_subsidy` (bool ou `null`),
+  `property_condition` (`"novo"|"usado"|null`); outro valor -> 400.
 - `municipalities/save {id?, ...}` (sem `id` cria), `municipalities/delete {id}`.
 - `materials/save {id?, template, name, options}`, `materials/delete {id}`.
 - `brand/open-folder {}` -> cria e abre a pasta da marca no Explorer.
@@ -221,6 +242,34 @@ Mapa e escolhem aplicar (cria nova versão). Instalações novas partem do seed.
   confirmar"), subsídio nunca como garantido. O seletor do editor lista as
   chaves do registro; `blocks` define os checkboxes de blocos opcionais. A
   impressão usa o mesmo DOM da prévia (`@page A4 landscape` em `mapa.css`).
+
+## 7.1 Consulta, Tabelas e configurações
+
+Abas: Consulta · Tabelas · Materiais · Regras · Histórico (`TABS` em `mapa.js`;
+nova aba = entrada em `TABS` + corpo em `bodies` de `layoutHtml`).
+
+- **Consulta em etapas**: 1 Perfil (renda, cotista, imóvel na região) → 2 Imóvel
+  (município ou região + "Ajustar classificação urbana", novo/usado com o quadro
+  de critérios, valor do imóvel) → 3 Resultado (manchete, taxas, limite, subsídio,
+  pergunta R2 só com MCMV, quadros de destaque, resumo com "Alterar" por etapa,
+  atalho "Gerar guia"). Nenhuma pergunta bloqueia o Continuar; o resultado é
+  recalculado a cada resposta. "Nova consulta" limpa tudo (R2 também volta a
+  sem resposta quando o resultado deixa de ser MCMV). Sim/Não e Novo/Usado são
+  `radiogroup` com setas; o indicador usa `aria-current="step"`.
+- **Prévia** lateral (`aria-live="polite"`) no modo etapas, escondida na etapa
+  Resultado; abaixo de 900 px vira faixa recolhida no topo ("Ver detalhes").
+- **Página única**: as três seções empilhadas; com prévia ligada o Resultado
+  fica ao lado (sticky), com ela desligada vai para o fim.
+- **Configurações › Mapa**: `localStorage` `atlas-mapa-mode` (`steps|single`) e
+  `atlas-mapa-preview` (`on|off`); `app.js` dispara `atlas-mapa-settings` e o
+  Mapa reaplica na hora.
+- **Tabelas**: tabela completa e matriz urbana (saíram da Consulta), com o
+  destaque "Faixa da consulta" e a região/célula da Consulta. R1 não altera
+  Tabelas nem o guia (mostram o programa em geral).
+- **Regras › Enquadramento**: perguntas (texto, porquê, motivo, data de corte)
+  e quadros (título, quando mostrar, linhas), cada um com fonte e status.
+- **Home**: "Nova consulta" e "Tabelas" usam `data-tab-target="mapa-view"` +
+  `data-mapa-go="new|tabelas"` → `window.AtlasMapa.go(...)` depois de montado.
 
 ## 8. Pasta da marca
 

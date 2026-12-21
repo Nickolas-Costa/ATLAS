@@ -276,6 +276,18 @@ class UiSyntaxTests(unittest.TestCase):
         self.assertIn('id="mapa-root"', html)
         self.assertIn("function loadMapaModule(", APP_JS.read_text(encoding="utf-8"))
 
+    def test_mapa_consulta_em_etapas_e_configuracoes(self):
+        html = INDEX_HTML.read_text(encoding="utf-8")
+        for needle in ('id="btn-mapa-mode-steps"', 'id="btn-mapa-mode-single"', 'id="opt-mapa-preview"',
+                       'data-mapa-go="new"', 'data-mapa-go="tabelas"'):
+            self.assertIn(needle, html)
+        src = MAPA_JS.read_text(encoding="utf-8")
+        self.assertIn('["tabelas", "Tabelas"]', src)
+        for needle in ("atlas-mapa-mode", "atlas-mapa-preview", "atlas-mapa-settings", 'role="radiogroup"',
+                       'setAttribute("aria-current", "step")', "owns_nearby_property: state.owns"):
+            self.assertIn(needle, src)
+        self.assertIn("function initSettingsMapa(", APP_JS.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
