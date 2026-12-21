@@ -206,17 +206,25 @@
       '<p class="gs-disclaimer">' + esc(DISCLAIMER) + "</p></footer>";
   }
 
-  // Hastes diagonais geométricas (construção própria, inspirada no "X"; não reproduz o logo).
+  // Grafismo geométrico próprio (losango azul sobre divisas laranja), aplicado só em faixas diagonais;
+  // inspirado na linguagem da marca sem reproduzir logo nem padronagem oficial.
+  const PATTERN = (id) =>
+    '<defs><pattern id="' + id + '" width="8" height="8" patternUnits="userSpaceOnUse">' +
+      '<rect width="8" height="8" fill="#001364"/>' +
+      '<polyline points="0,8 4,4 8,8" fill="none" stroke="#FF8A16" stroke-width="1.1"/>' +
+      '<polygon points="4,0.6 6.6,3.2 4,5.8 1.4,3.2" fill="#0033FF"/>' +
+    "</pattern></defs>";
   const CORNER_SVG =
     '<svg class="gs-corner" viewBox="0 0 62 30" preserveAspectRatio="xMaxYMin meet" aria-hidden="true">' +
-      '<polygon points="27,0 41,0 17,24 3,24" fill="#FF8A16"/>' +
-      '<polygon points="44,0 54,0 24,30 14,30" fill="#0033FF"/>' +
-      '<polygon points="47,0 62,0 62,15" fill="#001364"/>' +
+      PATTERN("gs-pat-c") +
+      '<polygon points="30,0 40,0 16,24 6,24" fill="#FF8A16"/>' +
+      '<polygon points="43,0 62,0 62,6 38,30 19,30" fill="url(#gs-pat-c)"/>' +
     "</svg>";
   const BASE_SVG =
     '<svg class="gs-base-stems" viewBox="0 0 60 40" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">' +
-      '<polygon points="60,4 60,18 38,40 24,40" fill="#FF8A16"/>' +
-      '<polygon points="60,22 60,40 42,40" fill="#001364"/>' +
+      PATTERN("gs-pat-b") +
+      '<polygon points="60,4 60,16 36,40 24,40" fill="#FF8A16"/>' +
+      '<polygon points="60,20 60,40 40,40" fill="url(#gs-pat-b)"/>' +
     "</svg>";
 
   function renderGuia(snapshot, options, brand) {
