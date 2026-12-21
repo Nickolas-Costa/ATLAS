@@ -303,6 +303,16 @@ class AtlasFlowTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(upload["status"], "success")
+        # O arquivo original é servido com o conteúdo (antes só ia o cabeçalho).
+        status, body = self.api("GET", "/api/document-file?doc_code=ANEXO_REAL")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Regra do anexo binario 77%", body)
+        with mock.patch("os.startfile", create=True) as startfile:
+            status, opened = self.api("POST", "/api/open-document-file", {"doc_code": "ANEXO_REAL"})
+        self.assertEqual((status, opened), (200, {"status": "opened"}))
+        self.assertTrue(startfile.call_args[0][0].endswith(".txt"))
+        status, _ = self.api("POST", "/api/open-document-file", {"doc_code": "NAO_EXISTE"})
+        self.assertEqual(status, 404)
         # Extensao proibida.
         status, _ = self.api(
             "POST",

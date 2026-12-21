@@ -292,23 +292,18 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             code = params.get("doc_code", [""])[0][:120]
             self._json(self.assistant.get_document_with_chunks(code))
         elif path == "/api/document-file":
-            code = params.get("doc_code", [""])[0][:120]
-            doc = self.assistant.db.get_document_by_code(code)
-            if not doc or not doc.file_path:
-                self._json({"error": "Documento não encontrado"}, 404)
-                return
-            file_path = Path(doc.file_path).resolve()
-            docs_dir = config.DOCS_DIR.resolve()
-            try:
-                file_path.relative_to(docs_dir)
-            except (OSError, ValueError):
-                self._json({"error": "Acesso não permitido"}, 403)
-                return
-            if not file_path.is_file():
-                self._json({"error": "Arquivo não encontrado no disco"}, 404)
+            file_path = self._document_file(params.get("doc_code", [""])[0])
+            if file_path is None:
                 return
             mime_type = mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
-            self._headers(200, mime_type)
+            data = file_path.read_bytes()  # limitado por MAX_UPLOAD_BYTES na ingestão
+            self.send_response(200)
+            self.send_header("Content-Type", mime_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
         elif path == "/api/upload-progress":
             job_id = params.get("job_id", [""])[0]
             job = UploadJobManager.get_job(job_id)
@@ -496,12 +491,39 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 raise ValueError("job_id obrigatório")
             UploadJobManager.cancel_job(job_id)
             self._json({"status": "cancelled", "job_id": job_id})
+        elif path == "/api/open-document-file":
+            # Abre o arquivo original no aplicativo padrão do Windows (Word, leitor de PDF…).
+            file_path = self._document_file(str(payload.get("doc_code", "")))
+            if file_path is None:
+                return
+            try:
+                os.startfile(str(file_path))  # noqa: S606 — caminho validado dentro de DOCS_DIR
+            except (OSError, AttributeError) as exc:
+                raise ValueError(f"Não foi possível abrir o arquivo: {exc}") from exc
+            self._json({"status": "opened"})
         elif path == "/api/convert-document":
             self._convert_document(payload)
         elif path == "/api/load-samples":
             self._load_samples()
         else:
             self._json({"error": "Endpoint não encontrado"}, 404)
+
+    def _document_file(self, code) -> Optional[Path]:
+        """Caminho do arquivo original do documento, só dentro de DOCS_DIR; responde o erro e devolve None."""
+        doc = self.assistant.db.get_document_by_code(str(code)[:120])
+        if not doc or not doc.file_path:
+            self._json({"error": "Documento não encontrado"}, 404)
+            return None
+        file_path = Path(doc.file_path).resolve()
+        try:
+            file_path.relative_to(config.DOCS_DIR.resolve())
+        except (OSError, ValueError):
+            self._json({"error": "Acesso não permitido"}, 403)
+            return None
+        if not file_path.is_file():
+            self._json({"error": "Arquivo não encontrado no disco"}, 404)
+            return None
+        return file_path
 
     @staticmethod
     def _clean_metadata(value, field, limit=200):

@@ -159,8 +159,11 @@ class UiSyntaxTests(unittest.TestCase):
         src = APP_JS.read_text(encoding="utf-8")
         inits = re.findall(r'\["([\w-]+)",\s*(\w+)\]', src)
         self.assertGreaterEqual(len(inits), 8)
+        # O init pode estar em qualquer script que o index.html carrega na abertura.
+        scripts = re.findall(r'<script src="(js/[\w.-]+)"', INDEX_HTML.read_text(encoding="utf-8"))
+        boot_src = "\n".join((APP_JS.parent.parent / s).read_text(encoding="utf-8") for s in scripts)
         for _, fn in inits:
-            self.assertRegex(src, rf"function {fn}\(",
+            self.assertRegex(boot_src, rf"function {fn}\(",
                              f"init '{fn}' listado no boot mas sem definição")
 
     def test_mapa_js_balanceado(self):
@@ -177,6 +180,35 @@ class UiSyntaxTests(unittest.TestCase):
         self.assertIsNone(error, f"mapa-guia.js com erro de sintaxe: {error}")
         self.assertIn("js/mapa-guia.js", MAPA_JS.read_text(encoding="utf-8"))
         self.assertNotIn("mapa-guia.js", INDEX_HTML.read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(shutil.which("node"), "node não instalado")
+    def test_datas_e_leitor(self):
+        """Datas dd/mm/aaaa <-> ISO e texto corrido do leitor sem a sobreposição dos trechos."""
+        ui = APP_JS.parent
+        script = (
+            "globalThis.HTMLInputElement = class {}; globalThis.window = globalThis;"
+            "globalThis.document = { addEventListener() {} };"
+            f"eval(require('fs').readFileSync({json.dumps(str(ui / 'datepicker.js'))}, 'utf8'));"
+            f"eval(require('fs').readFileSync({json.dumps(str(ui / 'biblioteca.js'))}, 'utf8').replace('\"use strict\";', ''));"
+            "const D = window.AtlasDate;"
+            "const a = 'Primeira parte do texto do normativo com a regra principal e o fim do trecho um.';"
+            "const b = a.slice(-45) + ' Continua no trecho dois sem repetir nada.';"
+            "const blocks = buildBlocks([{page_number: 1, section_title: 'Item 1', content: a},"
+            " {page_number: 1, section_title: 'Item 1', content: b}]);"
+            "process.stdout.write(JSON.stringify({br: D.isoToBr('2026-12-20'), iso: D.brToIso('20/12/2026'),"
+            " bad: D.brToIso('31/02/2026'), mask: D.maskBr('20122026'), part: D.maskBr('201'),"
+            " text: blocks.filter(x => x.type === 'p').map(x => x.text).join(' '), titles: blocks.filter(x => x.type === 'title').length}));"
+        )
+        out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True,
+                                        encoding="utf-8", check=True).stdout)
+        self.assertEqual(out["br"], "20/12/2026")
+        self.assertEqual(out["iso"], "2026-12-20")
+        self.assertEqual(out["bad"], "")
+        self.assertEqual(out["mask"], "20/12/2026")
+        self.assertEqual(out["part"], "20/1")
+        self.assertEqual(out["text"].count("fim do trecho um."), 1)
+        self.assertIn("Continua no trecho dois", out["text"])
+        self.assertEqual(out["titles"], 1)
 
     @unittest.skipUnless(shutil.which("node"), "node não instalado")
     def test_mascara_de_dinheiro(self):

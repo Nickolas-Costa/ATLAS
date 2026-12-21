@@ -429,7 +429,6 @@ function initEventListeners() {
   document.getElementById("btn-load-samples").addEventListener("click", handleLoadSamples);
   const btnPurgeSamples = document.getElementById("btn-purge-samples");
   if (btnPurgeSamples) btnPurgeSamples.addEventListener("click", handlePurgeSamples);
-  document.getElementById("btn-submit-upload").addEventListener("click", handleUploadCategory);
   document.getElementById("btn-copy-decision").addEventListener("click", copyFinalDecision);
   const viewerBack = document.getElementById("btn-viewer-back");
   if (viewerBack) viewerBack.addEventListener("click", closeDocViewer);
@@ -1122,66 +1121,6 @@ function fileToBase64(file) {
   });
 }
 
-function prefillUploadFromFilename(filename) {
-  const base = filename.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
-  const friendly = document.getElementById("up-friendly-name");
-  const code = document.getElementById("up-code");
-  if (friendly && !friendly.value) friendly.value = base;
-  if (code && !code.value) code.value = base.toUpperCase().replace(/ /g, "_");
-  const label = document.getElementById("upload-dropzone-label");
-  const zone = document.getElementById("upload-dropzone");
-  if (label) label.textContent = "Arquivo: " + filename;
-  if (zone) zone.classList.add("has-file");
-}
-
-function initUploadFlow() {
-  const showBtn = document.getElementById("btn-show-upload");
-  const panel = document.getElementById("upload-panel");
-  if (showBtn && panel) {
-    showBtn.addEventListener("click", () => {
-      panel.classList.toggle("hidden");
-      showBtn.textContent = panel.classList.contains("hidden") ? "Anexar documento" : "Fechar anexo";
-    });
-  }
-  const input = document.getElementById("up-file-input");
-  const zone = document.getElementById("upload-dropzone");
-  if (zone && input) {
-    zone.addEventListener("click", () => input.click());
-    zone.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); }
-    });
-    input.addEventListener("change", () => {
-      if (input.files && input.files[0]) {
-        pendingUploadFile = input.files[0];
-        prefillUploadFromFilename(pendingUploadFile.name);
-        toggleUploadFieldsForFile(pendingUploadFile.name);
-      }
-    });
-  }
-  initGlobalDropzone();
-}
-
-function openDocsUploadWithFile(file) {
-  document.querySelector('.nav-tab[data-tab="docs-view"]').click();
-  const panel = document.getElementById("upload-panel");
-  const showBtn = document.getElementById("btn-show-upload");
-  if (panel && panel.classList.contains("hidden") && showBtn) showBtn.click();
-  pendingUploadFile = file;
-  prefillUploadFromFilename(file.name);
-  toggleUploadFieldsForFile(file.name);
-  document.getElementById("up-friendly-name").focus();
-  toast("Arquivo pronto para anexar: " + file.name, "toast-success");
-}
-
-// Arquivo anexado: esconde o texto integral, mostra observações + palavras-chave.
-function toggleUploadFieldsForFile(filename) {
-  const hasFile = Boolean(filename);
-  const contentGroup = document.getElementById("up-content-group");
-  const notesGroup = document.getElementById("up-notes-group");
-  if (contentGroup) contentGroup.classList.toggle("hidden", hasFile);
-  if (notesGroup) notesGroup.classList.toggle("hidden", !hasFile);
-}
-
 function initGlobalDropzone() {
   const overlay = document.getElementById("drop-overlay");
   if (!overlay) return;
@@ -1211,161 +1150,9 @@ function initGlobalDropzone() {
     depth = 0;
     overlay.classList.add("hidden");
     overlay.setAttribute("aria-hidden", "true");
-    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (file) openDocsUploadWithFile(file);
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) openDocsUploadWithFiles(files);
   });
-}
-
-async function handleUploadCategory() {
-  const friendlyName = document.getElementById("up-friendly-name").value.trim();
-  const code = document.getElementById("up-code").value.trim();
-  const versionLabel = document.getElementById("up-version-label").value.trim();
-  const effDate = document.getElementById("up-effective-date").value;
-  const content = document.getElementById("up-content").value.trim();
-
-  const progressBox = document.getElementById("upload-progress-box");
-  const progressText = document.getElementById("progress-status-text");
-  const progressFill = document.getElementById("progress-bar-fill");
-  const statusBox = document.getElementById("upload-status-box");
-
-  if (!friendlyName || (!content && !pendingUploadFile)) {
-    toast("Informe a categoria e anexe o arquivo ou cole o conteúdo.", "toast-error");
-    return;
-  }
-
-  // Mesma regra do servidor: categoria (ou código) igual substitui a versão vigente.
-  const effectiveCode = (code || friendlyName.toUpperCase().replace(/ /g, "_")).toUpperCase();
-  const replaced = catalogDocs.find(d => (d.friendly_name || "").toUpperCase() === friendlyName.toUpperCase())
-    || catalogDocs.find(d => (d.code || "").toUpperCase() === effectiveCode);
-  if (replaced && !await confirmDialog(
-    `"${replaced.friendly_name}" [${replaced.code}] ${replaced.version_label} já está na biblioteca. O novo arquivo vai substituir essa versão. Continuar?`,
-    "Substituir")) return;
-
-  progressBox.classList.remove("hidden");
-  statusBox.classList.add("hidden");
-  progressFill.classList.remove("indeterminate");
-  progressFill.style.width = "5%";
-
-  const startedAt = Date.now();
-  progressText.textContent = "5% — Iniciando processamento… (0s)";
-
-  try {
-    const payload = {
-      friendly_name: friendlyName,
-      code: code || friendlyName.toUpperCase().replace(/ /g, "_"),
-      version_label: versionLabel || "v1 · Vigente",
-      effective_date: effDate,
-      async: true
-    };
-    if (pendingUploadFile) {
-      if (pendingUploadFile.size > MAX_UPLOAD_MB * 1024 * 1024) {
-        throw new Error(`Arquivo com ${(pendingUploadFile.size / 1048576).toFixed(1)} MB: o limite é ${MAX_UPLOAD_MB} MB. Divida o pacote ZIP em partes menores.`);
-      }
-      payload.filename = pendingUploadFile.name;
-      payload.content_b64 = await fileToBase64(pendingUploadFile);
-      const notesEl = document.getElementById("up-notes");
-      const kwEl = document.getElementById("up-keywords");
-      if (notesEl && notesEl.value.trim()) payload.notes = notesEl.value.trim();
-      if (kwEl && kwEl.value.trim()) payload.keywords = kwEl.value.trim();
-    } else {
-      payload.content = content;
-    }
-
-    const res = await apiFetch("/api/upload-category", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-
-    const initData = await res.json();
-    if (!res.ok) throw new Error(initData.error || "Falha na solicitação");
-
-    const jobId = initData.job_id;
-    if (!jobId) throw new Error("ID de job não retornado pelo servidor");
-
-    const cancelBtn = document.getElementById("btn-cancel-upload");
-    if (cancelBtn) {
-      cancelBtn.classList.remove("hidden");
-      cancelBtn.onclick = async () => {
-        try {
-          await apiFetch("/api/cancel-upload", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ job_id: jobId })
-          });
-          toast("Cancelamento solicitado...", "toast-info");
-        } catch (e) {
-          console.error("Erro ao cancelar job:", e);
-        }
-      };
-    }
-
-    // Polling do progresso real
-    // Uma consulta por vez: com o servidor ocupado, requisições não se acumulam.
-    let pollBusy = false;
-    await new Promise((resolve, reject) => {
-      const pollTimer = setInterval(async () => {
-        if (pollBusy) return;
-        pollBusy = true;
-        try {
-          const pollRes = await apiFetch(`/api/upload-progress?job_id=${encodeURIComponent(jobId)}`);
-          const job = await pollRes.json();
-          if (!pollRes.ok) {
-            clearInterval(pollTimer);
-            if (cancelBtn) cancelBtn.classList.add("hidden");
-            return reject(new Error(job.error || "Falha ao consultar progresso"));
-          }
-
-          const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-          const pct = Math.max(5, Math.min(100, job.percent || 5));
-          const msg = job.message || "Processando...";
-          progressFill.style.width = pct + "%";
-          progressText.textContent = `${pct}% — ${msg} (${elapsed}s)`;
-
-          if (job.status === "completed") {
-            clearInterval(pollTimer);
-            if (cancelBtn) cancelBtn.classList.add("hidden");
-            const data = job.result || {};
-            let msgText = `${data.message || 'Indexado com sucesso!'} (${data.total_chunks || 0} trechos indexados).`;
-            if (data.purged) {
-              msgText += ` Versão anterior (${data.purged.old_version_label}) removida.`;
-            }
-            statusBox.className = "status-result";
-            statusBox.textContent = msgText;
-            statusBox.classList.remove("hidden");
-            pendingUploadFile = null;
-            ["up-friendly-name", "up-code", "up-version-label", "up-effective-date", "up-content", "up-notes", "up-keywords"]
-              .forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
-            const fileInput = document.getElementById("up-file-input");
-            if (fileInput) fileInput.value = "";
-            const zone = document.getElementById("upload-dropzone");
-            if (zone) zone.classList.remove("has-file");
-            const zoneLabel = document.getElementById("upload-dropzone-label");
-            if (zoneLabel) zoneLabel.textContent = "Clique para escolher (.doc, .docx, .docm, .dot, .dotx, .dotm, .odt, .rtf, .pdf, .txt, .xlsx, .zip…) ou arraste o arquivo";
-            loadCatalog();
-            resolve();
-          } else if (job.status === "failed" || job.status === "cancelled") {
-            clearInterval(pollTimer);
-            if (cancelBtn) cancelBtn.classList.add("hidden");
-            reject(new Error(job.error || "Processamento cancelado pelo usuário"));
-          }
-        } catch (err) {
-          clearInterval(pollTimer);
-          if (cancelBtn) cancelBtn.classList.add("hidden");
-          reject(err);
-        } finally {
-          pollBusy = false;
-        }
-      }, 400);
-    });
-
-  } catch (err) {
-    progressFill.style.width = "100%";
-    progressText.textContent = "Erro na ingestão";
-    statusBox.className = "status-result text-danger";
-    statusBox.textContent = "Erro: " + err.message;
-    statusBox.classList.remove("hidden");
-  }
 }
 
 // --- Auditoria (somente leitura) ---
@@ -1475,7 +1262,7 @@ async function loadCatalog() {
       viewBtn.className = "link-btn";
       viewBtn.textContent = "Ver";
       viewBtn.title = "Visualizar documento";
-      viewBtn.addEventListener("click", () => { goToTab("search-view"); openDocViewer(d.code, null); });
+      viewBtn.addEventListener("click", () => openLibraryReader(d.code));
       const replaceBtn = document.createElement("button");
       replaceBtn.type = "button";
       replaceBtn.className = "link-btn";
@@ -1521,15 +1308,6 @@ async function deleteDocument(docId, friendlyName) {
   } catch (err) {
     toast("Erro ao excluir: " + err.message, "toast-error");
   }
-}
-
-function replaceDocument(friendlyName, code) {
-  const panel = document.getElementById("upload-panel");
-  const showBtn = document.getElementById("btn-show-upload");
-  if (panel && panel.classList.contains("hidden") && showBtn) showBtn.click();
-  document.getElementById("up-friendly-name").value = friendlyName || "";
-  document.getElementById("up-code").value = code || "";
-  document.getElementById("up-friendly-name").focus();
 }
 
 // --- Listas editáveis (POO: pai genérico, filhos herdam) ---

@@ -422,86 +422,144 @@
               <button class="btn btn-secondary btn-sm" id="btn-purge-samples" type="button" title="Remove os documentos de demonstração">
                 Remover amostras
               </button>
-              <button class="btn btn-primary btn-sm" id="btn-show-upload" type="button">Anexar documento</button>
+              <button class="btn btn-primary btn-sm" id="btn-show-upload" type="button">Adicionar documentos</button>
             </div>
           </div>
-          <div class="panel hidden" id="upload-panel">
-            <h3>Anexar documento (substituição por categoria)</h3>
-            <p class="panel-desc">A nova versão da mesma categoria substitui a anterior. Anexe o arquivo ou cole o texto.</p>
-            <div class="dropzone" id="upload-dropzone" role="button" tabindex="0" aria-label="Anexar arquivo: clique ou arraste para cá">
+          <div class="panel hidden" id="upload-panel" aria-labelledby="upload-title">
+            <div class="upload-head">
+              <div>
+                <h3 id="upload-title">Adicionar à biblioteca</h3>
+                <p class="panel-desc" id="upload-mode-desc">Cada arquivo vira um documento com seus próprios dados. Uma categoria igual a outra já existente substitui a versão vigente.</p>
+              </div>
+              <div class="segmented segmented-sm" role="radiogroup" aria-label="Tipo de envio">
+                <button class="segmented-btn" type="button" role="radio" aria-checked="true" data-upload-mode="new">Documentos novos</button>
+                <button class="segmented-btn" type="button" role="radio" aria-checked="false" data-upload-mode="replace">Nova versão</button>
+              </div>
+            </div>
+            <div class="form-group hidden" id="up-replace-group">
+              <label for="up-replace-select">Documento que vai receber a nova versão</label>
+              <select id="up-replace-select"></select>
+              <span class="field-hint" id="up-replace-hint"></span>
+            </div>
+            <div class="dropzone" id="upload-dropzone" role="button" tabindex="0" aria-describedby="upload-dropzone-hint">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-              <span id="upload-dropzone-label">Clique para escolher (.doc, .docx, .docm, .dot, .dotx, .dotm, .odt, .rtf, .pdf, .txt, .xlsx, .zip…) ou arraste o arquivo</span>
-              <input type="file" id="up-file-input" class="visually-hidden" accept=".txt,.md,.rtf,.pdf,.docx,.docm,.dotx,.dotm,.doc,.dot,.odt,.xlsx,.csv,.zip">
+              <span id="upload-dropzone-label">Escolha os arquivos ou arraste para cá</span>
+              <span class="field-hint" id="upload-dropzone-hint">PDF, Word (.doc, .docx, .dot…), ODT, RTF, TXT, XLSX ou pacote ZIP · até 30 MB cada</span>
+              <input type="file" id="up-file-input" class="visually-hidden" multiple accept=".txt,.md,.rtf,.pdf,.docx,.docm,.dotx,.dotm,.doc,.dot,.odt,.xlsx,.csv,.zip">
             </div>
-            <div class="form-group">
-              <label for="up-friendly-name">Categoria (ex: Normativo Rendas)</label>
-              <input type="text" id="up-friendly-name" placeholder="Ex: Normativo Rendas">
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="up-code">Código (ex: MN_RENDAS_002)</label>
-                <input type="text" id="up-code" placeholder="Ex: MN_RENDAS_002">
+            <button class="link-btn up-paste-link" id="btn-up-paste" type="button">Ou cole um texto em vez de arquivo</button>
+
+            <div class="up-queue hidden" id="up-queue">
+              <div class="up-pager">
+                <button class="icon-btn icon-btn-sm" id="btn-up-prev" type="button" aria-label="Arquivo anterior">‹</button>
+                <span class="up-pager-label" id="up-pager-label" aria-live="polite"></span>
+                <button class="icon-btn icon-btn-sm" id="btn-up-next" type="button" aria-label="Próximo arquivo">›</button>
+                <ol class="up-chips" id="up-chips" aria-label="Arquivos na fila"></ol>
               </div>
-              <div class="form-group">
-                <label for="up-version-label">Rótulo da versão</label>
-                <input type="text" id="up-version-label" placeholder="Ex: v2 · Março/2026">
-              </div>
-            </div>
-            <div class="form-group">
-              <label for="up-effective-date">Data de vigência</label>
-              <input type="date" id="up-effective-date">
-            </div>
-            <div class="form-group" id="up-content-group">
-              <label for="up-content">Conteúdo integral (opcional se anexou arquivo)</label>
-              <textarea id="up-content" rows="5" placeholder="Cole aqui o texto do normativo…"></textarea>
-            </div>
-            <div class="hidden" id="up-notes-group">
-              <div class="form-group">
-                <label for="up-notes">Observações sobre este arquivo</label>
-                <textarea id="up-notes" rows="3" placeholder="Ex: versão recebida por e-mail em…"></textarea>
-              </div>
-              <div class="form-group">
-                <label for="up-keywords">Palavras-chave</label>
-                <input type="text" id="up-keywords" placeholder="Ex: alçada, subsídio, 2026">
-              </div>
-            </div>
-            <div class="convert-pre-upload-box" id="up-convert-box">
-              <div class="convert-pre-upload-title">Opção: Converter arquivo antes de indexar</div>
-              <div class="form-row">
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="up-convert-target-format">Formato de destino para baixar</label>
-                  <select id="up-convert-target-format" class="select-filter">
-                    <option value="pdf">PDF (.pdf)</option>
-                    <option value="docx">Word (.docx)</option>
-                    <option value="txt">Texto (.txt)</option>
-                    <option value="md">Markdown (.md)</option>
-                    <option value="rtf">Rich Text (.rtf)</option>
-                    <option value="odt">OpenDocument (.odt)</option>
-                    <option value="html">HTML (.html)</option>
-                  </select>
+              <div class="up-item">
+                <div class="up-item-head">
+                  <strong id="up-item-name"></strong>
+                  <span class="up-badge" id="up-item-badge"></span>
+                  <button class="link-btn link-btn-danger" id="btn-up-remove" type="button">Tirar da fila</button>
                 </div>
-                <div class="form-group convert-pre-upload-actions" style="margin-bottom:0;">
-                  <button class="btn btn-secondary btn-sm" id="btn-convert-attached-file" type="button" title="Baixar uma cópia convertida antes de indexar no app">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    <span>Baixar cópia convertida</span>
-                  </button>
+                <div class="up-item-fields" id="up-item-fields">
+                  <div class="form-group">
+                    <label for="up-friendly-name">Categoria</label>
+                    <input type="text" id="up-friendly-name" placeholder="Ex.: Normativo Rendas" autocomplete="off">
+                    <span class="field-hint" id="up-category-hint">Nome que aparece na busca e no filtro.</span>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label for="up-code">Código</label>
+                      <input type="text" id="up-code" placeholder="Ex.: MN_RENDAS_002" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                      <label for="up-version-label">Versão</label>
+                      <input type="text" id="up-version-label" placeholder="Ex.: v2 · março/2026" autocomplete="off">
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="up-effective-date">Data de vigência</label>
+                    <input type="date" id="up-effective-date">
+                  </div>
+                  <div class="form-group hidden" id="up-content-group">
+                    <label for="up-content">Texto do documento</label>
+                    <textarea id="up-content" rows="6" placeholder="Cole aqui o texto do normativo…"></textarea>
+                  </div>
+                  <details class="up-more">
+                    <summary>Observações e palavras-chave</summary>
+                    <div class="form-group">
+                      <label for="up-notes">Observações sobre este arquivo</label>
+                      <textarea id="up-notes" rows="2" placeholder="Ex.: versão recebida por e-mail em…"></textarea>
+                    </div>
+                    <div class="form-group">
+                      <label for="up-keywords">Palavras-chave</label>
+                      <input type="text" id="up-keywords" placeholder="Ex.: alçada, subsídio, 2026">
+                    </div>
+                  </details>
+                  <details class="up-more" id="up-convert-box">
+                    <summary>Baixar uma cópia convertida antes de processar</summary>
+                    <div class="up-convert-row">
+                      <select id="up-convert-target-format" class="select-filter" aria-label="Formato da cópia">
+                        <option value="pdf">PDF (.pdf)</option>
+                        <option value="docx">Word (.docx)</option>
+                        <option value="txt">Texto (.txt)</option>
+                        <option value="md">Markdown (.md)</option>
+                        <option value="rtf">Rich Text (.rtf)</option>
+                        <option value="odt">OpenDocument (.odt)</option>
+                        <option value="html">HTML (.html)</option>
+                      </select>
+                      <button class="btn btn-secondary btn-sm" id="btn-convert-attached-file" type="button">Baixar cópia</button>
+                    </div>
+                  </details>
                 </div>
+                <div class="up-item-progress hidden" id="up-item-progress">
+                  <div class="progress-label" id="progress-status-text" role="status">Processando…</div>
+                  <div class="progress-bar-track" role="progressbar" aria-label="Progresso do processamento">
+                    <div class="progress-bar-fill" id="progress-bar-fill"></div>
+                  </div>
+                </div>
+                <div id="upload-status-box" class="status-result hidden" role="status"></div>
               </div>
             </div>
-            <div class="progress-box hidden" id="upload-progress-box">
-              <div class="progress-header-row">
-                <div class="progress-label" id="progress-status-text">Processando…</div>
-                <button class="btn btn-secondary btn-sm" id="btn-cancel-upload" type="button" title="Cancelar processamento em andamento">Cancelar</button>
-              </div>
-              <div class="progress-bar-track" role="progressbar" aria-label="Progresso da ingestão">
-                <div class="progress-bar-fill" id="progress-bar-fill"></div>
-              </div>
+
+            <div class="up-footer">
+              <button class="btn btn-secondary" id="btn-cancel-upload" type="button">Cancelar</button>
+              <button class="btn btn-primary" id="btn-submit-upload" type="button" disabled>Processar</button>
+              <button class="btn btn-secondary hidden" id="btn-up-more" type="button">Adicionar outros arquivos</button>
+              <button class="btn btn-primary hidden" id="btn-up-done" type="button">Voltar à biblioteca</button>
             </div>
-            <button class="btn btn-primary btn-block" id="btn-submit-upload" type="button">
-              Processar e substituir versão anterior
-            </button>
-            <div id="upload-status-box" class="status-result hidden" role="status"></div>
           </div>
+
+          <section class="library-reader hidden" id="library-reader" aria-labelledby="reader-title">
+            <div class="reader-bar">
+              <button class="btn btn-secondary btn-sm" id="btn-reader-back" type="button">‹ Biblioteca</button>
+              <div class="reader-titles">
+                <h3 id="reader-title"></h3>
+                <p id="reader-meta"></p>
+              </div>
+              <div class="reader-actions">
+                <div class="segmented segmented-sm" role="radiogroup" aria-label="Modo de leitura">
+                  <button class="segmented-btn" type="button" role="radio" aria-checked="false" data-reader-mode="original" id="btn-reader-original">Original</button>
+                  <button class="segmented-btn" type="button" role="radio" aria-checked="true" data-reader-mode="text">Texto</button>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-reader-open" type="button" title="Abre o arquivo original no Word, leitor de PDF etc.">Abrir no aplicativo</button>
+                <button class="btn btn-secondary btn-sm" id="btn-reader-convert" type="button">Converter</button>
+              </div>
+            </div>
+            <div class="reader-find">
+              <input type="search" id="reader-find" placeholder="Procurar neste documento" aria-label="Procurar neste documento" autocomplete="off">
+              <span class="field-hint" id="reader-find-count" aria-live="polite"></span>
+              <button class="icon-btn icon-btn-sm" id="btn-reader-find-prev" type="button" aria-label="Ocorrência anterior">‹</button>
+              <button class="icon-btn icon-btn-sm" id="btn-reader-find-next" type="button" aria-label="Próxima ocorrência">›</button>
+            </div>
+            <div class="reader-body">
+              <nav class="reader-toc" id="reader-toc" aria-label="Seções do documento"></nav>
+              <article class="reader-text" id="reader-text" tabindex="0"></article>
+              <iframe class="reader-frame hidden" id="reader-frame" title="Arquivo original"></iframe>
+            </div>
+          </section>
+
           <div class="table-wrap">
             <table class="data-table">
               <thead>
@@ -814,6 +872,8 @@
 
   <div class="toast-stack" id="toast-container" aria-live="polite"></div>
 
+  <script src="js/datepicker.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/biblioteca.js"></script>
 </body>
 </html>
