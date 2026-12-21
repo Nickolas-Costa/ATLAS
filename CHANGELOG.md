@@ -10,7 +10,52 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
-## [0.7.1] — Ingestão sem travamentos e revisão visual
+## [0.8.0] — Mapa em etapas, checklists e Biblioteca renovada
+
+Inclui também as mudanças de 0.7.1, que não teve release próprio.
+
+### Added
+- **Mapa: Consulta em etapas** (Perfil → Imóvel → Resultado) com prévia
+  ao lado; nas Configurações dá para trocar para página única e ocultar
+  a prévia.
+- **Regras de enquadramento R1–R4**: imóvel na mesma cidade, limítrofe ou
+  região metropolitana deixa só o SBPE; subsídio já recebido (só no MCMV)
+  tira o subsídio mas mantém o programa; imóvel novo × usado com quadros
+  de critérios e aviso de possível redução de subsídio; vínculo com o
+  município em destaque. Seed v3 com bloco `eligibility`.
+- **Mapa: abas Tabelas e Checklists**. A aba Checklists mostra os
+  documentos de cada programa a partir do checklist vinculado na
+  Biblioteca e abre os programas que se aplicam à última consulta
+  (botão "Documentos necessários" no resultado).
+- **Biblioteca: checklists do Mapa**: vincule um documento a cada
+  programa (MCMV, Pró-Cotista, SBPE, Real Fácil/EGI); os itens são lidos
+  do documento sempre que ele é atualizado. O texto dos normativos fica
+  só nos dados locais, nunca no app.
+- **Biblioteca: envio em fila** de vários arquivos, cada um com seus
+  dados, e tela final com "Visualizar", "Adicionar outros" e "Voltar".
+- **Leitor de documentos** com índice, busca, modo Original (PDF) e
+  Texto, e "Abrir no aplicativo".
+- **Seletor de data próprio** (dd/mm/aaaa com calendário) em todos os
+  campos de data.
+- **Valores em R$** com milhar e vírgula automáticos.
+- **Nova Home** com atalhos para Nova consulta e Tabelas.
+- **Guia gerado**: grafismo geométrico próprio, em uso moderado.
+
+### Changed
+- Prompt mestre da IA mais curto: resposta direta, detalhe só quando a
+  pergunta pede.
+- Configurações reorganizadas: switches à direita, seletor de tema
+  compacto, "Usar IA local nas consultas".
+- Converter documento abre uma janela própria em vez do `prompt()`.
+- Rodapé azul do guia bem mais fino.
+
+### Fixed
+- IA repetindo "DECISAO_FINAL" sem parar.
+- Minimizar o quadro de decisão escondia o quadro inteiro.
+- Rótulo de duas linhas desalinhava o campo vizinho.
+- `/api/document-file` não enviava o conteúdo do arquivo.
+
+## [0.7.1] — Ingestão sem travamentos e revisão visual (sem release próprio; publicado em 0.8.0)
 
 ### Changed
 - **Paleta 60/30/10**: superfícies em Tinta Atlas (navy) como base,
