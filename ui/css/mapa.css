@@ -397,3 +397,9 @@ td.mapa-actions { display: table-cell; white-space: nowrap; text-align: right; }
   .mapa-facts { grid-template-columns: minmax(0, 1fr); }
   .mapa-meta-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Checklists por programa (aba Checklists) */
+.mapa-checklist { border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin-top: var(--space-2); }
+.mapa-checklist summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.mapa-checklist h4 { font-size: 13px; font-weight: 600; margin: var(--space-3) 0 var(--space-1); }
+.mapa-checklist ul { margin: 0 0 0 var(--space-4); font-size: 13px; line-height: 20px; }

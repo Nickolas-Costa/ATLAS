@@ -12,6 +12,7 @@
   const TABS = [
     ["consulta", "Consulta"],
     ["tabelas", "Tabelas"],
+    ["checklists", "Checklists"],
     ["materiais", "Materiais"],
     ["regras", "Regras"],
     ["historico", "Histórico"],
@@ -285,6 +286,7 @@
     const bodies = {
       consulta: '<div data-mapa-consulta></div>',
       tabelas: tabelasHtml(state),
+      checklists: '<div data-mapa-checklists><p class="mapa-empty">Carregando checklists…</p></div>',
       materiais: '<div data-mapa-materiais><p class="mapa-empty">Carregando materiais…</p></div>',
       regras: '<div data-mapa-regras><p class="mapa-empty">Carregando regras…</p></div>',
       historico: '<div data-mapa-historico><p class="mapa-empty">Carregando histórico…</p></div>',
@@ -538,7 +540,8 @@
       const excluded = ((r.eligibility || {}).excluded_by || []).length > 0;
       const notices = (r.notices || []).map(noticeHtml).join("");
       const tail = '<div class="mapa-notices">' + notices + "</div>" + summaryHtml() +
-        '<div class="mapa-result-actions"><button type="button" class="btn btn-secondary btn-sm" data-consulta-action="guia">Gerar guia</button></div>';
+        '<div class="mapa-result-actions"><button type="button" class="btn btn-secondary btn-sm" data-consulta-action="guia">Gerar guia</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-consulta-action="checklists">Documentos necessários</button></div>';
       let main;
       if (!r.bracket || excluded) {
         main = '<p class="mapa-headline">' + esc(h.text) + "</p>" +
@@ -785,7 +788,45 @@
       return guiaPromise;
     }
 
+    // Checklists vêm da biblioteca (vínculo feito em Documentos); recarrega a cada visita.
+    function applicablePrograms() {
+      const r = state.result;
+      if (!r) return [];
+      const excluded = ((r.eligibility || {}).excluded_by || []).length > 0;
+      const ids = (r.alternatives || []).map(a => a.program);
+      if (r.bracket && !excluded) ids.unshift(r.bracket.program);
+      return ids;
+    }
+
+    function loadChecklists() {
+      const box = $("[data-mapa-checklists]");
+      requestJson(deps, "/api/checklists").then(data => {
+        const apply = applicablePrograms();
+        const list = data.programs || [];
+        const head = '<div class="mapa-block-head"><h3>Documentos por programa</h3><p>' +
+          (apply.length ? "Abertos: programas que se aplicam à última consulta." : "Faça uma consulta para destacar os programas que se aplicam.") +
+          "</p></div>";
+        box.innerHTML = head + list.map(p => {
+          const on = apply.includes(p.program);
+          const body = p.total
+            ? p.groups.map(g => "<h4>" + esc(g.title) + "</h4><ul>" +
+                g.items.map(i => "<li>" + esc(i.text) + (i.conditional ? ' <span class="mapa-sub">(se aplicável)</span>' : "") + "</li>").join("") +
+                "</ul>").join("") +
+              '<p class="mapa-sub">Fonte: ' + esc(p.doc.friendly_name) + " [" + esc(p.doc.code) + "]" +
+                (p.doc.version_label ? " · " + esc(p.doc.version_label) : "") + "</p>"
+            : '<p class="mapa-empty">' + (p.category ? "O documento vinculado não tem itens de checklist reconhecíveis." :
+                "Sem checklist vinculado. Vincule em Biblioteca → Checklists do Mapa.") + "</p>";
+          return '<details class="mapa-checklist"' + (on ? " open" : "") + "><summary>" + esc(p.label) +
+            ' <span class="mapa-sub">' + (p.total ? p.total + " itens" : "sem itens") + (on ? " · se aplica" : "") + "</span></summary>" +
+            body + "</details>";
+        }).join("");
+      }).catch(err => {
+        box.innerHTML = '<p class="mapa-empty" role="alert">Não foi possível carregar os checklists: ' + esc(err.message) + "</p>";
+      });
+    }
+
     function selectTab(id, focus) {
+      if (id === "checklists") loadChecklists();
       if (id === "regras" || id === "historico") rules.ensureLoaded();
       if (id === "materiais") ensureGuia().then(m => m && m.onShow());
       root.querySelectorAll("[data-mapa-tab]").forEach(tab => {
@@ -804,6 +845,7 @@
       "back": () => goStep(Math.max(1, state.step - 1)),
       "next": () => goStep(Math.min(3, state.step + 1)),
       "guia": () => selectTab("materiais", true),
+      "checklists": () => selectTab("checklists", true),
       "preview-toggle": b => {
         const open = b.getAttribute("aria-expanded") !== "true";
         b.setAttribute("aria-expanded", open ? "true" : "false");
