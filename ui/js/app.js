@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ["inspector", initInspectorDrawer],
     ["decision", initDecisionPanel],
     ["upload", initUploadFlow],
+    ["composer", initComposer],
     ["glossary", initGlossaryCrud],
     ["occupations", initOccupations],
     ["matricula", initMatricula],

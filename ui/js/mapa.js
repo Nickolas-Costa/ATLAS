@@ -798,28 +798,97 @@
       return ids;
     }
 
+    // Checklist interativo (beta): marcações por programa ficam no localStorage deste computador.
+    const CK_KEY = "atlas-checklist";
+    let ckData = [];
+    function ckState() {
+      try { return Object.assign({ client: "", checked: {} }, JSON.parse(localStorage.getItem(CK_KEY) || "{}")); }
+      catch (e) { return { client: "", checked: {} }; }
+    }
+    function ckSave(state) { try { localStorage.setItem(CK_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+    const ckItemKey = (g, i) => g.title + "::" + i.text;
+
+    function renderChecklists() {
+      const box = $("[data-mapa-checklists]");
+      const apply = applicablePrograms();
+      const state = ckState();
+      const head = '<div class="mapa-block-head"><h3>Documentos por programa <span class="soon-badge">Beta</span></h3><p>' +
+        (apply.length ? "Abertos: programas que se aplicam à última consulta." : "Faça uma consulta para destacar os programas que se aplicam.") +
+        "</p></div>" +
+        '<div class="ck-toolbar"><label class="form-group ck-client">Cliente <input type="text" data-ck-client maxlength="80" placeholder="Opcional" value="' + esc(state.client) + '"></label>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-ck-action="copy">Copiar pendentes</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-ck-action="clear">Limpar marcações</button></div>' +
+        '<p class="mapa-sub">As marcações ficam salvas só neste computador.</p>';
+      box.innerHTML = head + ckData.map(p => {
+        const on = apply.includes(p.program);
+        const done = new Set(state.checked[p.program] || []);
+        const marked = p.groups.reduce((n, g) => n + g.items.filter(i => done.has(ckItemKey(g, i))).length, 0);
+        const body = p.total
+          ? p.groups.map(g => "<h4>" + esc(g.title) + '</h4><ul class="ck-list">' +
+              g.items.map(i => '<li><label><input type="checkbox" data-ck-program="' + esc(p.program) + '" data-ck-key="' + esc(ckItemKey(g, i)) + '"' +
+                (done.has(ckItemKey(g, i)) ? " checked" : "") + "> <span>" + esc(i.text) +
+                (i.conditional ? ' <span class="mapa-sub">(se aplicável)</span>' : "") + "</span></label></li>").join("") +
+              "</ul>").join("") +
+            '<p class="mapa-sub">Fonte: ' + esc(p.doc.friendly_name) + " [" + esc(p.doc.code) + "]" +
+              (p.doc.version_label ? " · " + esc(p.doc.version_label) : "") + "</p>"
+          : '<p class="mapa-empty">' + (p.category ? "O documento vinculado não tem itens de checklist reconhecíveis." :
+              "Sem checklist vinculado. Vincule em Biblioteca → Checklists do Mapa.") + "</p>";
+        const count = p.total ? marked + " de " + p.total + " entregues" : "sem itens";
+        return '<details class="mapa-checklist"' + (on ? " open" : "") + ' data-ck-details="' + esc(p.program) + '"><summary>' + esc(p.label) +
+          ' <span class="mapa-sub" data-ck-count>' + count + (on ? " · se aplica" : "") + "</span>" +
+          (p.total ? '<progress max="' + p.total + '" value="' + marked + '" aria-label="Entregues de ' + esc(p.label) + '"></progress>' : "") +
+          "</summary>" + body + "</details>";
+      }).join("");
+    }
+
     function loadChecklists() {
       const box = $("[data-mapa-checklists]");
+      if (!box.dataset.wired) {
+        box.dataset.wired = "1";
+        box.addEventListener("change", e => {
+          const cb = e.target.closest("[data-ck-program]");
+          if (!cb) return;
+          const state = ckState();
+          const set = new Set(state.checked[cb.dataset.ckProgram] || []);
+          if (cb.checked) set.add(cb.dataset.ckKey); else set.delete(cb.dataset.ckKey);
+          state.checked[cb.dataset.ckProgram] = Array.from(set);
+          ckSave(state);
+          const details = cb.closest("details");
+          const p = ckData.find(x => x.program === cb.dataset.ckProgram);
+          const marked = details.querySelectorAll("[data-ck-program]:checked").length;
+          details.querySelector("progress").value = marked;
+          details.querySelector("[data-ck-count]").textContent = marked + " de " + p.total + " entregues" +
+            (applicablePrograms().includes(p.program) ? " · se aplica" : "");
+        });
+        box.addEventListener("input", e => {
+          if (!e.target.matches("[data-ck-client]")) return;
+          const state = ckState(); state.client = e.target.value; ckSave(state);
+        });
+        box.addEventListener("click", async e => {
+          const btn = e.target.closest("[data-ck-action]");
+          if (!btn) return;
+          const state = ckState();
+          if (btn.dataset.ckAction === "clear") {
+            if (!(await deps.confirmDialog("Desmarcar todos os documentos e apagar o nome do cliente?", "Limpar"))) return;
+            ckSave({ client: "", checked: {} });
+            return renderChecklists();
+          }
+          const apply = applicablePrograms();
+          const programs = ckData.filter(p => p.total && (!apply.length || apply.includes(p.program)));
+          const lines = programs.map(p => {
+            const done = new Set(state.checked[p.program] || []);
+            const pending = p.groups.flatMap(g => g.items.filter(i => !done.has(ckItemKey(g, i))).map(i => "- " + i.text));
+            return p.label + (pending.length ? ":\n" + pending.join("\n") : ": tudo entregue");
+          });
+          if (!lines.length) return deps.toast("Nenhum checklist com itens para copiar.", "toast-error");
+          const text = (state.client ? "Documentos pendentes - " + state.client + "\n\n" : "Documentos pendentes\n\n") + lines.join("\n\n");
+          navigator.clipboard.writeText(text).then(() => deps.toast("Pendências copiadas.", "toast-success"),
+            () => deps.toast("Não foi possível copiar.", "toast-error"));
+        });
+      }
       requestJson(deps, "/api/checklists").then(data => {
-        const apply = applicablePrograms();
-        const list = data.programs || [];
-        const head = '<div class="mapa-block-head"><h3>Documentos por programa</h3><p>' +
-          (apply.length ? "Abertos: programas que se aplicam à última consulta." : "Faça uma consulta para destacar os programas que se aplicam.") +
-          "</p></div>";
-        box.innerHTML = head + list.map(p => {
-          const on = apply.includes(p.program);
-          const body = p.total
-            ? p.groups.map(g => "<h4>" + esc(g.title) + "</h4><ul>" +
-                g.items.map(i => "<li>" + esc(i.text) + (i.conditional ? ' <span class="mapa-sub">(se aplicável)</span>' : "") + "</li>").join("") +
-                "</ul>").join("") +
-              '<p class="mapa-sub">Fonte: ' + esc(p.doc.friendly_name) + " [" + esc(p.doc.code) + "]" +
-                (p.doc.version_label ? " · " + esc(p.doc.version_label) : "") + "</p>"
-            : '<p class="mapa-empty">' + (p.category ? "O documento vinculado não tem itens de checklist reconhecíveis." :
-                "Sem checklist vinculado. Vincule em Biblioteca → Checklists do Mapa.") + "</p>";
-          return '<details class="mapa-checklist"' + (on ? " open" : "") + "><summary>" + esc(p.label) +
-            ' <span class="mapa-sub">' + (p.total ? p.total + " itens" : "sem itens") + (on ? " · se aplica" : "") + "</span></summary>" +
-            body + "</details>";
-        }).join("");
+        ckData = data.programs || [];
+        renderChecklists();
       }).catch(err => {
         box.innerHTML = '<p class="mapa-empty" role="alert">Não foi possível carregar os checklists: ' + esc(err.message) + "</p>";
       });
@@ -928,7 +997,7 @@
       renderAll();
       // Atalhos de fora do módulo (Home); só existem depois de montado.
       window.AtlasMapa.go = what => {
-        if (what === "tabelas") return selectTab("tabelas", true);
+        if (what === "tabelas" || what === "checklists") return selectTab(what, true);
         if (what === "new") { selectTab("consulta"); resetConsulta(); goStep(1, false); $("#mapa-income").focus(); }
       };
     });

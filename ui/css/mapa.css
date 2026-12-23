@@ -399,7 +399,16 @@ td.mapa-actions { display: table-cell; white-space: nowrap; text-align: right; }
 }
 
 /* Checklists por programa (aba Checklists) */
-.mapa-checklist { border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin-top: var(--space-2); }
+.mapa-checklist { background: var(--surface-1); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin-top: var(--space-2); }
 .mapa-checklist summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .mapa-checklist h4 { font-size: 13px; font-weight: 600; margin: var(--space-3) 0 var(--space-1); }
 .mapa-checklist ul { margin: 0 0 0 var(--space-4); font-size: 13px; line-height: 20px; }
+.mapa-checklist summary { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.mapa-checklist summary progress { margin-left: auto; width: 140px; height: 6px; accent-color: var(--accent2); }
+.ck-toolbar { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-2) 0 var(--space-1); }
+.ck-client { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.ck-client input { width: 260px; }
+.mapa-checklist ul.ck-list { list-style: none; margin-left: 0; }
+.ck-list label { display: flex; gap: var(--space-2); align-items: flex-start; padding: 2px 0; cursor: pointer; }
+.ck-list input { margin-top: 3px; accent-color: var(--accent2); }
+.ck-list input:checked + span { color: var(--text-muted); text-decoration: line-through; }
