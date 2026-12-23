@@ -380,7 +380,7 @@ body[data-texture="dots"] .main-content::before {
   background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
 }
 .mapa-skeleton-block span:nth-child(even) { width: 62%; }
-.mapa-load-error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); background: var(--surface-1); border: 1px solid var(--border-subtle); border-left: 2px solid var(--danger); border-radius: var(--radius-md); font-size: 13px; }
+.mapa-load-error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); background: color-mix(in srgb, var(--danger) 8%, var(--surface-1)); border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--border-subtle)); border-radius: var(--radius-md); font-size: 13px; }
 .home-privacy-note {
   display: flex;
   align-items: center;
@@ -502,7 +502,7 @@ body[data-texture="dots"] .main-content::before {
 .message-body h1, .message-body h2, .message-body h3, .message-body h4 { font-weight: 600; margin: 12px 0 4px; }
 .message-body h3 { font-size: 18px; line-height: 26px; }
 .message-body blockquote {
-  border-left: 2px solid var(--brand); padding: 4px var(--space-3);
+  background: var(--surface-2); border-radius: var(--radius-md); padding: 6px var(--space-3);
   margin: var(--space-2) 0; color: var(--text-secondary);
 }
 .message-body code { font-family: var(--font-mono); font-size: 12.5px; }
