@@ -78,7 +78,7 @@ def preload_initial_samples(assistant):
             assistant.ingest_by_category(source, friendly_name, custom_code=code)
 
 
-def open_app_window(url):
+def open_app_window(url, update_manager=None):
     if getattr(sys, "frozen", False):
         try:
             meipass = Path(getattr(sys, "_MEIPASS", sys.executable)).resolve()
@@ -97,7 +97,9 @@ def open_app_window(url):
         return False
 
     try:
-        webview.create_window("Atlas", url, width=1280, height=860, min_size=(1024, 640), maximized=True)
+        window = webview.create_window("Atlas", url, width=1280, height=860, min_size=(1024, 640), maximized=True)
+        if update_manager:
+            update_manager.quit_callback = window.destroy
         try:
             webview.start(private_mode=False, storage_path=str(config.DATA_ROOT / "webview"))
         except TypeError:
@@ -137,6 +139,7 @@ def main(argv=None):
         server_thread = threading.Thread(target=server.serve_forever, name="atlas-http", daemon=True)
         server_thread.start()
         if update_manager:
+            update_manager.quit_callback = server.shutdown  # modo navegador; a janela substitui
             update_manager.start_daily_check()
         url = f"http://{config.SERVER_HOST}:{server.server_port}/?token={token}"
         logging.info("Atlas %s iniciado na porta %s", get_version(), server.server_port)
@@ -144,7 +147,7 @@ def main(argv=None):
         if args.no_browser:
             print(f"Atlas em {url}")
             server_thread.join()
-        elif args.browser or not open_app_window(url):
+        elif args.browser or not open_app_window(url, update_manager):
             webbrowser.open(url)
             server_thread.join()
         return 0

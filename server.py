@@ -385,6 +385,8 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
                 self._json(manager.download_pending())
             elif path == "/api/updates/cancel":
                 self._json(manager.cancel_pending())
+            elif path == "/api/updates/install-now":
+                self._json(manager.install_now())
             else:
                 self._json({"error": "Endpoint não encontrado"}, 404)
         elif path == "/api/query":

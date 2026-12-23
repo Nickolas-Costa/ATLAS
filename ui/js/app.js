@@ -2007,6 +2007,7 @@ function initSettingsUpdates() {
   const checkButton = document.getElementById("btn-update-check");
   const downloadButton = document.getElementById("btn-update-download");
   const cancelButton = document.getElementById("btn-update-cancel");
+  const installNowButton = document.getElementById("btn-update-install-now");
   const stateLabels = {
     idle: "Pronto",
     unsupported: "Indisponível nesta instalação",
@@ -2017,6 +2018,7 @@ function initSettingsUpdates() {
     available: "Atualização disponível",
     downloading: "Baixando",
     scheduled: "Agendada para o encerramento",
+    installing: "Instalando",
     postponed: "Adiada",
     installed: "Instalada",
   };
@@ -2057,6 +2059,12 @@ function initSettingsUpdates() {
     }
     if (cancelButton) {
       cancelButton.classList.toggle("hidden", status.supported !== true || status.pending !== true);
+    }
+    if (installNowButton) {
+      installNowButton.classList.toggle(
+        "hidden",
+        status.supported !== true || status.pending !== true || status.state === "installing"
+      );
     }
     if (status.busy) scheduleUpdateStatusRefresh();
   };
@@ -2115,6 +2123,17 @@ function initSettingsUpdates() {
         await postUpdateAction("/api/updates/download");
       } catch (err) {
         toast("Erro ao baixar atualização: " + err.message, "toast-error");
+      }
+    });
+  }
+  if (installNowButton) {
+    installNowButton.addEventListener("click", async () => {
+      installNowButton.disabled = true;
+      try {
+        await postUpdateAction("/api/updates/install-now");
+      } catch (err) {
+        installNowButton.disabled = false;
+        toast("Erro ao iniciar a instalação: " + err.message, "toast-error");
       }
     });
   }

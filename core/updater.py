@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import os
+import shutil
 import re
 import subprocess
 import sys
@@ -153,6 +154,8 @@ class UpdateManager:
         self._pending_asset = None
         self._pending_release = None
         self._pending_cancel_path: Optional[Path] = None
+        # Chamado por "Instalar agora" para fechar a janela; app.py o define.
+        self.quit_callback: Optional[Callable[[], None]] = None
         self._state = self._read_state()
         self._status: dict[str, Any] = {
             "state": "idle" if supported else "unsupported",
@@ -163,6 +166,14 @@ class UpdateManager:
             "pending": False,
         }
         self._load_previous_result()
+        self._purge_stale_helpers()
+
+    def _purge_stale_helpers(self) -> None:
+        for stale in self.update_dir.glob("helper-*.exe"):
+            try:
+                stale.unlink()
+            except OSError:
+                pass  # ainda em execução ou bloqueado; tenta na próxima abertura
 
     def _load_previous_result(self) -> None:
         result_path = self.data_dir / "update-result.json"
@@ -317,6 +328,24 @@ class UpdateManager:
             name="atlas-update-download",
             daemon=True,
         ).start()
+        return self.get_status()
+
+    def install_now(self) -> dict[str, Any]:
+        with self._lock:
+            if not self._status.get("pending") or not self._pending_cancel_path:
+                raise ValueError("Não há uma atualização pronta para instalar.")
+            relaunch = self._pending_cancel_path.with_name(
+                self._pending_cancel_path.name.replace("update-cancel-", "update-relaunch-", 1)
+            )
+            relaunch.write_text("relaunch", encoding="ascii")
+            self._status.update(
+                state="installing",
+                message="Fechando o Atlas para instalar; ele abre de novo ao terminar.",
+            )
+            quit_callback = self.quit_callback
+        if quit_callback:
+            # Atraso curto para a resposta HTTP chegar à interface antes de fechar.
+            threading.Timer(0.8, quit_callback).start()
         return self.get_status()
 
     def shutdown(self) -> None:
@@ -558,8 +587,12 @@ class UpdateManager:
     def _launch_helper(self, installer_path: Path, digest: str, cancel_path: Path) -> None:
         if not self.helper_path.is_file():
             raise UpdateError("O helper de instalação não está presente nesta instalação.")
+        # O helper roda de uma cópia fora da pasta do app: o instalador precisa
+        # sobrescrever Atlas-Update-Helper.exe, e um exe em execução fica bloqueado (código 5).
+        helper_copy = self.update_dir / f"helper-{installer_path.parent.name}.exe"
+        shutil.copy2(self.helper_path, helper_copy)
         args = [
-            str(self.helper_path),
+            str(helper_copy),
             "--installer", str(installer_path),
             "--sha256", digest,
             "--parent-pid", str(os.getpid()),
@@ -568,7 +601,7 @@ class UpdateManager:
             "--cancel-file", str(cancel_path),
         ]
         flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        self._process_launcher(args, close_fds=True, creationflags=flags)
+        self._process_launcher(args, close_fds=True, creationflags=flags, cwd=str(self.update_dir))
 
     def _set_status(self, state: str, message: str, error: Optional[str] = None) -> None:
         with self._lock:

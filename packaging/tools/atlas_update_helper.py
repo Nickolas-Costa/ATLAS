@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 EXPECTED_INSTALLER = re.compile(
@@ -20,6 +21,10 @@ SYNCHRONIZE = 0x00100000
 WAIT_OBJECT_0 = 0
 WAIT_TIMEOUT = 258
 ERROR_INVALID_PARAMETER = 87
+APP_MUTEX = "Local\\AtlasDesktopApp"
+MB_RETRYCANCEL_WARNING = 0x05 | 0x30
+IDRETRY = 4
+MUTEX_WAIT_SECONDS = 20
 
 
 def _show_error(message: str) -> None:
@@ -28,6 +33,44 @@ def _show_error(message: str) -> None:
         message_box.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint]
         message_box.restype = ctypes.c_int
         message_box(None, message, "Atlas", 0x10)
+
+
+def _ask_retry(message: str) -> bool:
+    if os.name != "nt":
+        return False
+    message_box = ctypes.windll.user32.MessageBoxW
+    message_box.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint]
+    message_box.restype = ctypes.c_int
+    return message_box(None, message, "Atlas", MB_RETRYCANCEL_WARNING) == IDRETRY
+
+
+def _atlas_mutex_held() -> bool:
+    """True enquanto alguma janela do Atlas (instalada ou não) segura o mutex de instância única."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenMutexW.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_wchar_p]
+    kernel32.OpenMutexW.restype = ctypes.c_void_p
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = kernel32.OpenMutexW(SYNCHRONIZE, False, APP_MUTEX)
+    if not handle:
+        return False
+    kernel32.CloseHandle(handle)
+    return True
+
+
+def _wait_for_other_instances(timeout=None) -> bool:
+    timeout = MUTEX_WAIT_SECONDS if timeout is None else timeout
+    # O instalador tem AppMutex: com /SUPPRESSMSGBOXES ele aborta (código 1) se o Atlas estiver aberto.
+    while True:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not _atlas_mutex_held():
+                return True
+            time.sleep(0.5)
+        if not _ask_retry(
+            "O Atlas ainda está aberto em outra janela. Feche todas as janelas do Atlas "
+            "e clique em Repetir para concluir a atualização."
+        ):
+            return False
 
 
 def _resolve_expected_paths(args):
@@ -141,6 +184,10 @@ def _write_result(data_dir: Path, status: str, version: str, message: str) -> No
     os.replace(temporary, result_path)
 
 
+def _relaunch_flag(cancel_file: Path) -> Path:
+    return cancel_file.with_name(cancel_file.name.replace("update-cancel-", "update-relaunch-", 1))
+
+
 def _remove_staged_files(installer: Path, cancel_file: Path) -> None:
     try:
         installer.unlink()
@@ -152,12 +199,13 @@ def _remove_staged_files(installer: Path, cancel_file: Path) -> None:
         installer.parent.rmdir()
     except OSError as exc:
         logging.warning("Não foi possível remover a pasta temporária %s: %s", installer.parent, exc)
-    try:
-        cancel_file.unlink()
-    except FileNotFoundError:
-        pass
-    except OSError as exc:
-        logging.warning("Não foi possível remover o sinalizador temporário %s: %s", cancel_file, exc)
+    for flag in (cancel_file, _relaunch_flag(cancel_file)):
+        try:
+            flag.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            logging.warning("Não foi possível remover o sinalizador temporário %s: %s", flag, exc)
 
 
 def apply_update(args) -> int:
@@ -176,25 +224,39 @@ def apply_update(args) -> int:
 
     if _sha256(installer).lower() != args.sha256.lower():
         raise ValueError("O SHA-256 do instalador mudou enquanto o Atlas aguardava o encerramento.")
+    if not _wait_for_other_instances():
+        _write_result(data_dir, "failed", version, "Atualização adiada: o Atlas continuava aberto.")
+        _remove_staged_files(installer, cancel_file)
+        return 0
+    relaunch = _relaunch_flag(cancel_file).exists()
+    log_dir = data_dir / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    # /SILENT mostra só a barra de progresso: sem ela o usuário reabre o Atlas no meio
+    # da instalação e o instalador aborta com arquivo em uso (código 5).
     result = subprocess.run(
         [
             str(installer),
-            "/VERYSILENT",
+            "/SILENT",
             "/SUPPRESSMSGBOXES",
             "/NORESTART",
+            f"/LOG={log_dir / 'update-install.log'}",
         ],
-        cwd=str(install_dir),
+        cwd=str(installer.parent),
         check=False,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     if result.returncode != 0:
-        message = f"O instalador encerrou com código {result.returncode}."
+        message = (
+            f"O instalador encerrou com código {result.returncode}. "
+            f"Detalhes em {log_dir / 'update-install.log'}."
+        )
         _write_result(data_dir, "failed", version, message)
         _show_error(f"Não foi possível atualizar o Atlas. {message}")
         return result.returncode or 1
 
     _write_result(data_dir, "installed", version, "Atualização instalada com sucesso.")
     _remove_staged_files(installer, cancel_file)
+    if relaunch:
+        subprocess.Popen([str(install_dir / "Atlas.exe")], cwd=str(install_dir), close_fds=True)
     return 0
 
 

@@ -123,6 +123,21 @@ class UpdaterTests(unittest.TestCase):
                 (root / "AtlasData" / "updates").glob("*/Atlas-Setup-0.5.2-x64.exe")
             )
             self.assertEqual(len(installers), 1)
+            # O helper roda de uma cópia fora da pasta do app (senão o instalador
+            # não consegue sobrescrevê-lo e aborta com código 5).
+            launched = Path(launcher.call_args.args[0][0])
+            self.assertEqual(launched.parent, (root / "AtlasData" / "updates").resolve())
+            self.assertTrue(launched.name.startswith("helper-"))
+            self.assertTrue(launched.is_file())
+
+            quit_app = mock.Mock()
+            manager.quit_callback = quit_app
+            with mock.patch("core.updater.threading.Timer") as timer:
+                timer.side_effect = lambda _delay, fn: SimpleNamespace(start=fn)
+                status = manager.install_now()
+            self.assertEqual(status["state"], "installing")
+            quit_app.assert_called_once()
+            self.assertEqual(len(list((root / "AtlasData").glob("update-relaunch-*"))), 1)
 
     def test_download_digest_mismatch_never_launches_helper(self):
         payload = b"installer bytes"
@@ -232,6 +247,90 @@ class UpdaterTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     atlas_update_helper.apply_update(args)
             run_installer.assert_not_called()
+
+    def test_install_now_without_pending_update_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manager = UpdateManager(
+                current_version="0.5.1",
+                install_dir=root / "Programs" / "Atlas",
+                data_dir=root / "AtlasData",
+                helper_path=root / "helper.exe",
+            )
+            with self.assertRaises(ValueError):
+                manager.install_now()
+
+    def test_helper_waits_for_atlas_windows_then_installs_and_relaunches(self):
+        payload = b"verified installer"
+        digest = hashlib.sha256(payload).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp) / "LocalAppData"
+            data = local / "Atlas"
+            transaction = data / "updates" / ("c" * 32)
+            transaction.mkdir(parents=True)
+            installer = transaction / "Atlas-Setup-1.2.3-x64.exe"
+            installer.write_bytes(payload)
+            cancel = data / ("update-cancel-" + ("c" * 32))
+            (data / ("update-relaunch-" + ("c" * 32))).write_text("relaunch")
+            args = SimpleNamespace(
+                install_dir=str(local / "Programs" / "Atlas"),
+                data_dir=str(data),
+                installer=str(installer),
+                cancel_file=str(cancel),
+                sha256=digest,
+                parent_pid=12345,
+            )
+            held = iter([True, False])
+            with (
+                mock.patch.dict(os.environ, {"LOCALAPPDATA": str(local), "ATLAS_DATA_DIR": str(data)}),
+                mock.patch.object(atlas_update_helper, "_verify_parent_process", return_value=None),
+                mock.patch.object(atlas_update_helper, "_atlas_mutex_held", side_effect=lambda: next(held)),
+                mock.patch.object(atlas_update_helper.time, "sleep"),
+                mock.patch.object(atlas_update_helper.subprocess, "run",
+                                  return_value=SimpleNamespace(returncode=0)) as run_installer,
+                mock.patch.object(atlas_update_helper.subprocess, "Popen") as relaunch,
+            ):
+                self.assertEqual(atlas_update_helper.apply_update(args), 0)
+            command = run_installer.call_args.args[0]
+            self.assertIn("/SILENT", command)
+            self.assertNotIn("/VERYSILENT", command)
+            self.assertEqual(Path(run_installer.call_args.kwargs["cwd"]), transaction.resolve())
+            self.assertEqual(Path(relaunch.call_args.args[0][0]).name, "Atlas.exe")
+            self.assertFalse(installer.exists())
+            self.assertFalse((data / ("update-relaunch-" + ("c" * 32))).exists())
+            result = json.loads((data / "update-result.json").read_text(encoding="utf-8"))
+            self.assertEqual(result["status"], "installed")
+
+    def test_helper_postpones_when_user_cancels_while_atlas_is_open(self):
+        payload = b"verified installer"
+        digest = hashlib.sha256(payload).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp) / "LocalAppData"
+            data = local / "Atlas"
+            transaction = data / "updates" / ("d" * 32)
+            transaction.mkdir(parents=True)
+            installer = transaction / "Atlas-Setup-1.2.3-x64.exe"
+            installer.write_bytes(payload)
+            args = SimpleNamespace(
+                install_dir=str(local / "Programs" / "Atlas"),
+                data_dir=str(data),
+                installer=str(installer),
+                cancel_file=str(data / ("update-cancel-" + ("d" * 32))),
+                sha256=digest,
+                parent_pid=12345,
+            )
+            with (
+                mock.patch.dict(os.environ, {"LOCALAPPDATA": str(local), "ATLAS_DATA_DIR": str(data)}),
+                mock.patch.object(atlas_update_helper, "_verify_parent_process", return_value=None),
+                mock.patch.object(atlas_update_helper, "_atlas_mutex_held", return_value=True),
+                mock.patch.object(atlas_update_helper, "_ask_retry", return_value=False),
+                mock.patch.object(atlas_update_helper, "MUTEX_WAIT_SECONDS", 0),
+                mock.patch.object(atlas_update_helper.subprocess, "run") as run_installer,
+            ):
+                self.assertEqual(atlas_update_helper._wait_for_other_instances(0), False)
+                self.assertEqual(atlas_update_helper.apply_update(args), 0)
+            run_installer.assert_not_called()
+            self.assertFalse(installer.exists())
 
 
 if __name__ == "__main__":
