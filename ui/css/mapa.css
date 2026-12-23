@@ -10,6 +10,7 @@
   color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
   margin-bottom: -1px;
 }
+.mapa-tab { transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-ui) var(--ease-standard); }
 .mapa-tab:hover { color: var(--text-primary); }
 .mapa-tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent2); font-weight: 600; }
 
@@ -222,14 +223,9 @@
   gap: 0; padding: var(--space-3) var(--space-4);
   background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
 }
-.mapa-rules-section > summary { cursor: pointer; list-style: none; align-items: center; justify-content: flex-start; }
-.mapa-rules-section > summary::-webkit-details-marker { display: none; }
-.mapa-rules-section > summary::before {
-  content: "›"; display: inline-block; width: 12px; color: var(--text-muted); font-size: 18px; line-height: 1;
-  transition: transform var(--motion-ui) ease;
-}
-.mapa-rules-section[open] > summary::before { transform: rotate(90deg); }
-.mapa-rules-section > summary p { flex-basis: 100%; padding-left: calc(12px + var(--space-3)); margin-top: -2px; }
+.mapa-rules-section > summary { align-items: center; justify-content: flex-start; }
+.mapa-rules-section > summary::before { margin-right: 0; }
+.mapa-rules-section > summary p { flex-basis: 100%; padding-left: calc(16px + var(--space-3)); margin-top: -2px; }
 .mapa-rules-section[open] > summary { margin-bottom: var(--space-3); }
 .mapa-section-body { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .mapa-section-body .table-wrap { background: var(--background); }
@@ -248,6 +244,7 @@
   padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
 }
 .mapa-cotista-rate { display: flex; flex-direction: column; gap: var(--space-1); width: 200px; }
+.mapa-cotista-meta { flex-basis: 100%; }
 .mapa-cotista-rate input { width: 96px; font-variant-numeric: tabular-nums; }
 .mapa-cotista-subs { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 280px; }
 .mapa-cotista-subs legend { font-size: 12px; color: var(--text-muted); margin-bottom: var(--space-2); padding: 0; }
@@ -256,20 +253,23 @@
 .mapa-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; cursor: pointer;
   border: 1px solid var(--border-default); border-radius: 999px; font-size: 12.5px; user-select: none;
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
 }
+.mapa-chip:hover { border-color: var(--border-strong); }
 .mapa-chip input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent2); }
+.mapa-chip input:focus-visible { outline: none; } /* o anel fica no chip inteiro */
 .mapa-chip:has(input:checked) { border-color: color-mix(in srgb, var(--accent2) 55%, var(--border-default)); background: color-mix(in srgb, var(--accent2) 10%, transparent); }
 .mapa-chip:has(input:focus-visible) { outline: 2px solid var(--atlas-blue-400); outline-offset: 2px; }
 .mapa-chip.mapa-field-changed { border-style: dashed; border-color: var(--info); }
 .mapa-chip .mapa-field-note { display: none; }
 
 /* Tabela de faixas: colunas fixas, números alinhados à direita. */
-.mapa-rules-table { table-layout: fixed; min-width: 820px; }
+.mapa-rules-table { table-layout: fixed; min-width: 720px; }
 .mapa-rules-table .c-sub { width: 110px; }
 .mapa-rules-table .c-money { width: 15%; }
 .mapa-rules-table .c-rate { width: 12%; }
 .mapa-rules-table .c-limit { width: 17%; }
-.mapa-rules-table .c-act { width: 150px; }
+.mapa-rules-table .c-act { width: 136px; }
 .mapa-rules-table thead th { vertical-align: bottom; white-space: normal; line-height: 16px; }
 .mapa-rules-table thead tr:first-child th { padding-bottom: 4px; }
 .mapa-rules-table thead tr:last-child th { padding-top: 4px; }
@@ -308,6 +308,8 @@ td.mapa-actions { display: table-cell; white-space: nowrap; text-align: right; }
   box-shadow: 0 12px 30px rgba(0,0,0,.25);
 }
 .mapa-dialog::backdrop { background: rgba(0,0,0,.5); }
+.mapa-dialog[open] { animation: atlas-rise var(--motion-panel) var(--ease-out); }
+.mapa-dialog[open]::backdrop { animation: atlas-fade var(--motion-panel) var(--ease-out); }
 .mapa-dialog form { display: flex; flex-direction: column; gap: var(--space-3); }
 .mapa-dialog h3 { font-size: 18px; font-weight: 600; }
 .mapa-dialog p { font-size: 13px; color: var(--text-secondary); }
@@ -345,7 +347,7 @@ td.mapa-actions { display: table-cell; white-space: nowrap; text-align: right; }
 .mg-preview-expanded {
   position: fixed; inset: var(--space-4); z-index: 60; padding: var(--space-4);
   background: var(--surface-1); border: 1px solid var(--border-default); border-radius: var(--radius-lg);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .45);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .45), 0 0 0 100vmax rgba(0, 0, 0, .5); /* 2ª sombra escurece o resto da tela */
 }
 .mg-preview-expanded .mg-stage-wrap { flex: 1; min-height: 0; display: flex; align-items: flex-start; justify-content: center; }
 .mg-preview-expanded .mg-expand { top: 0; right: 0; }
@@ -479,6 +481,7 @@ td.mapa-actions { display: table-cell; white-space: nowrap; text-align: right; }
 .mapa-checklist h4 { font-size: 13px; font-weight: 600; margin: var(--space-3) 0 var(--space-1); }
 .mapa-checklist ul { margin: 0 0 0 var(--space-4); font-size: 13px; line-height: 20px; }
 .mapa-checklist summary { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.mapa-checklist summary::before { margin-right: 0; }
 .mapa-checklist summary progress { margin-left: auto; width: 140px; height: 6px; accent-color: var(--accent2); }
 .ck-toolbar { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-2) 0 var(--space-1); }
 .ck-client { font-size: 12px; font-weight: 600; color: var(--text-secondary); }

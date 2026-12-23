@@ -44,6 +44,18 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // --- Toasts e confirmação (sem alert/confirm nativos) ---
+// --- Movimento (DESIGN §22) ---
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
+const EASE_IN = "cubic-bezier(0.4, 0, 1, 1)";
+// Anima e resolve ao terminar (ou na hora, sem suporte). Em "reduzir movimento"
+// sobra só a opacidade: nada desliza, escala ou gira.
+function motion(el, frames, duration, easing = EASE_OUT) {
+  if (!el || typeof el.animate !== "function") return Promise.resolve();
+  const kf = reducedMotion.matches ? frames.map(f => ({ opacity: "opacity" in f ? f.opacity : 1 })) : frames;
+  return el.animate(kf, { duration, easing }).finished.catch(() => {});
+}
+
 function toast(message, type = "") {
   const stack = document.getElementById("toast-container");
   if (!stack) return;
@@ -51,7 +63,11 @@ function toast(message, type = "") {
   el.className = ("toast " + type).trim();
   el.textContent = message;
   stack.appendChild(el);
-  setTimeout(() => el.remove(), 4200);
+  setTimeout(() => {
+    el.classList.add("toast-leaving");
+    el.addEventListener("animationend", () => el.remove(), { once: true });
+    setTimeout(() => el.remove(), 400); // garante a remoção se a animação não rodar
+  }, 4200);
 }
 
 function confirmDialog(message, okLabel = "Confirmar") {
@@ -63,8 +79,12 @@ function confirmDialog(message, okLabel = "Confirmar") {
     text.textContent = message;
     ok.textContent = okLabel;
     overlay.classList.remove("hidden");
+    const opened = (overlay._openSeq = (overlay._openSeq || 0) + 1);
     const done = (value) => {
-      overlay.classList.add("hidden");
+      // Responde na hora; o modal some em seguida (sem esconder um novo aberto nesse meio-tempo).
+      motion(overlay, [{ opacity: 1 }, { opacity: 0 }], 140, EASE_IN).then(() => {
+        if (overlay._openSeq === opened) overlay.classList.add("hidden");
+      });
       ok.removeEventListener("click", onOk);
       cancel.removeEventListener("click", onCancel);
       resolve(value);
@@ -158,7 +178,7 @@ function loadMapaModule() {
   }
 
   mapaModulePromise = Promise.all(assets)
-    .then(() => window.AtlasMapa.mount(root, { apiFetch, toast, confirmDialog, atlasToken }))
+    .then(() => window.AtlasMapa.mount(root, { apiFetch, toast, confirmDialog, atlasToken, motion, reducedMotion }))
     .then(() => root.removeAttribute("aria-busy"))
     .catch(err => {
       console.error("[Atlas] Mapa não carregou:", err);
@@ -382,13 +402,22 @@ function initDecisionPanel() {
 }
 
 // --- Inspetor como gaveta ---
-function setInspector(open) {
+function setInspector(open, animate = false) {
   const layout = document.querySelector(".split-layout");
   const col = document.getElementById("inspector-column");
   const showBtn = document.getElementById("btn-show-inspector");
   const toggle = document.getElementById("btn-toggle-inspector");
   if (!layout || !col) return;
-  layout.classList.toggle("inspector-hidden", !open);
+  // Gaveta: entra deslizando da direita (Tier 2) e sai mais rápido; o chat se ajusta uma vez.
+  const seq = (col._motionSeq = (col._motionSeq || 0) + 1); // um clique novo cancela o fim do anterior
+  if (!animate) layout.classList.toggle("inspector-hidden", !open);
+  else if (open) {
+    layout.classList.remove("inspector-hidden");
+    motion(col, [{ opacity: 0, transform: "translateX(12px)" }, { opacity: 1, transform: "none" }], 240);
+  } else {
+    motion(col, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(12px)" }], 160, EASE_IN)
+      .then(() => { if (col._motionSeq === seq) layout.classList.add("inspector-hidden"); });
+  }
   if (showBtn) showBtn.classList.toggle("hidden", open);
   if (toggle) {
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
@@ -403,8 +432,8 @@ function initInspectorDrawer() {
   setInspector(open);
   const toggle = document.getElementById("btn-toggle-inspector");
   const showBtn = document.getElementById("btn-show-inspector");
-  if (toggle) toggle.addEventListener("click", () => setInspector(false));
-  if (showBtn) showBtn.addEventListener("click", () => setInspector(true));
+  if (toggle) toggle.addEventListener("click", () => setInspector(false, true));
+  if (showBtn) showBtn.addEventListener("click", () => setInspector(true, true));
 }
 
 // --- Listeners centrais ---

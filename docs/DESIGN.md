@@ -932,6 +932,32 @@ Quanto mais frequente uma ação, menos movimento ela deve possuir.
 
 Somente para processos significativos quando a animação ajuda a explicar a mudança.
 
+## Implementação (23/12/2026)
+
+Curvas em `styles.css`: `--ease-out` `cubic-bezier(0.16, 1, 0.3, 1)` para chegar,
+`--ease-in` `cubic-bezier(0.4, 0, 1, 1)` para sair, `--ease-standard`
+`cubic-bezier(0.2, 0, 0, 1)` para mudanças no lugar. Sair é sempre mais rápido que entrar.
+
+| O quê | Como | Tempo |
+|---|---|---|
+| Foco e hover de campo | só cor de borda + anel nítido de 1px (`box-shadow: 0 0 0 1px`), sem brilho e sem deslocamento | 120ms |
+| Botão pressionado | `scale(0.98)` no `:active` | 120ms |
+| Abrir/fechar seção (`<details>`) | altura acompanha o conteúdo (`::details-content` + `interpolate-size`) e o conteúdo surge com opacidade; seta Lucide gira 90° | abre 240ms, fecha 180ms |
+| Menu, toast | `atlas-rise` (sobe 6px + opacidade); toast sai com `atlas-leave` | 180ms / 120ms |
+| Modal, diálogo, gaveta do inspetor, prévia expandida | entrada com opacidade + escala/deslize curto; saída mais curta | 240ms / 140–160ms |
+| Troca de aba e de tela | instantânea (navegação recorrente, Tier 0); só o sublinhado da aba muda de cor | 120–180ms |
+
+Regras:
+
+- A altura das seções é a **única** animação de layout permitida: curta, só no clique,
+  medida a 60 fps na maior seção do Mapa. O resto anima só `transform`, `opacity` e cor.
+- Elemento que fica na tela (inspetor, prévia) anima pelo JS (`motion()` em `app.js`,
+  Web Animations API): `@keyframes` de montagem reiniciam a cada troca de aba.
+- Ícones de interface usados em CSS ficam em `ui/assets/` (a CSP só aceita `'self'`;
+  `data:` é bloqueado).
+- **Reduzir movimento:** nada desliza, escala, gira ou muda de altura; entradas viram
+  só opacidade e as mudanças de cor continuam. A barra de progresso indeterminada para.
+
 ---
 
 # 23. Motion proibido por padrão

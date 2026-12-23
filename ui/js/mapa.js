@@ -621,7 +621,7 @@
     function goStep(n, focus) {
       if (state.settings.mode === "single") {
         const sec = $('.mapa-step[data-step="' + n + '"]');
-        sec.scrollIntoView({ block: "start", behavior: "smooth" });
+        sec.scrollIntoView({ block: "start", behavior: deps.reducedMotion && deps.reducedMotion.matches ? "auto" : "smooth" });
         if (focus !== false) sec.querySelector("h3").focus({ preventScroll: true });
         return;
       }
@@ -1336,16 +1336,16 @@
 
       // Desconto de cotista: valor e em quais subfaixas vale, numa faixa acima da tabela.
       const cotistaBar = () => {
-        const discount = d.programs.filter(p => "cotista_discount_bps" in p).map(p => {
-          const base = "programs[" + p.id + "]";
-          return fieldHtml("rate", base + ".cotista_discount_bps", "Desconto de cotista (p.p.)") + metaHtml(base + ".meta", "Fonte e status do desconto");
-        }).join("");
-        return '<div class="mapa-cotista-bar"><div class="mapa-cotista-rate">' + discount + "</div>" +
+        const progs = d.programs.filter(p => "cotista_discount_bps" in p);
+        const rate = progs.map(p => fieldHtml("rate", "programs[" + p.id + "].cotista_discount_bps", "Desconto de cotista (p.p.)")).join("");
+        // "Fonte e status" numa linha própria: aberto, seus campos precisam da largura toda.
+        const meta = progs.map(p => metaHtml("programs[" + p.id + "].meta", "Fonte e status do desconto")).join("");
+        return '<div class="mapa-cotista-bar"><div class="mapa-cotista-rate">' + rate + "</div>" +
           '<fieldset class="mapa-cotista-subs"><legend>Desconto vale para</legend>' +
           groups.map(g => '<div class="mapa-chip-group"><span class="mapa-chip-label">' + esc(g.name) + "</span>" +
             g.items.map(b => fieldHtml("bool", "brackets[" + b.id + "].cotista_eligible",
               "Desconto de cotista — " + b.group + " · " + b.sub, { chip: b.sub })).join("") + "</div>").join("") +
-          "</fieldset></div>";
+          '</fieldset><div class="mapa-cotista-meta">' + meta + "</div></div>";
       };
 
       const m = d.urban_matrix;

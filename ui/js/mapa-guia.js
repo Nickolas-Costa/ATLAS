@@ -419,12 +419,26 @@
     }
 
     function setExpanded(on) {
-      preview.classList.toggle("mg-preview-expanded", on);
       const b = $('[data-mg="expand"]');
-      b.setAttribute("aria-pressed", String(on));
-      b.setAttribute("aria-label", on ? "Reduzir prévia" : "Expandir prévia");
-      b.title = on ? "Reduzir prévia (Esc)" : "Expandir prévia";
-      fit();
+      const label = () => {
+        b.setAttribute("aria-pressed", String(on));
+        b.setAttribute("aria-label", on ? "Reduzir prévia" : "Expandir prévia");
+        b.title = on ? "Reduzir prévia (Esc)" : "Expandir prévia";
+      };
+      const anim = deps.motion || (() => Promise.resolve());
+      if (on) {
+        preview.classList.add("mg-preview-expanded");
+        label();
+        fit();
+        anim(preview, [{ opacity: 0, transform: "scale(0.97)" }, { opacity: 1, transform: "none" }], 240);
+      } else {
+        anim(preview, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }], 160,
+          "cubic-bezier(0.4, 0, 1, 1)").then(() => {
+          preview.classList.remove("mg-preview-expanded");
+          label();
+          fit();
+        });
+      }
     }
     document.addEventListener("keydown", e => {
       if (e.key === "Escape" && preview.classList.contains("mg-preview-expanded")) setExpanded(false);
