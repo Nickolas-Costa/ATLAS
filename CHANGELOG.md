@@ -10,6 +10,30 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.9.0] — Ferramentas no chat, checklist beta e cores
+
+### Added
+- **Botão "+" na barra de consulta**: anexar documento, normalizar
+  matrícula e sugerir profissão usando o texto da caixa, e atalho para o
+  checklist. O resultado entra na conversa (com "Copiar" na matrícula).
+- **Checklist de documentos (beta)** na aba Checklists do Mapa: marque o
+  que o cliente já entregou, veja o progresso por programa, informe o
+  nome do cliente e copie as pendências. Fica salvo só neste computador.
+- **Segunda cor e textura do fundo** em Configurações → Aparência: Céu,
+  Verde-petróleo ou Coral; curvas de nível, brilho, pontos ou liso.
+- **WebView2 incluído no instalador**: em PCs sem o componente, ele é
+  instalado junto, sem internet.
+
+### Changed
+- **Indexação mais rápida**: os vetores de busca saem 4,6x mais rápido
+  (PDF de 200 páginas: 5,3 s → 2,4 s), com os mesmos resultados.
+- Avisos, erros e citações sem faixa colorida na lateral.
+
+### Fixed
+- **Atualização indisponível**: a tela agora explica quando a cópia aberta
+  não é a instalada (por exemplo, um atalho apontando para a pasta do
+  build) e pede para abrir o Atlas pelo menu Iniciar.
+
 ## [0.8.5] — Ajuste visual da Home
 
 Reúne tudo de 0.8.0 (e 0.7.1) com o ajuste abaixo; use este instalador.
