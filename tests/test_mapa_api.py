@@ -125,7 +125,7 @@ class MapaApiTests(unittest.TestCase):
         s, d = self.get("/api/mapa/diff?from=1&to=2")
         self.assertEqual(s, 200)
         taxa = [x for x in d["diff"] if x["path"] == "brackets[f1-1].rates.nne.normal_bps"]
-        self.assertEqual(taxa, [{"path": "brackets[f1-1].rates.nne.normal_bps", "old": 400, "new": 410}])
+        self.assertEqual(taxa, [{"path": "brackets[f1-1].rates.nne.normal_bps", "old": 450, "new": 410}])
         self.assertEqual(self.get("/api/mapa/diff?from=1&to=1")[1], {"diff": []})
         self.assertEqual(self.get("/api/mapa/diff?from=1&to=999")[0], 404)
         self.assertEqual(self.get("/api/mapa/diff?from=1")[0], 400)

@@ -305,14 +305,17 @@ normal; cotista = normal − 0,50 p.p. (Faixa 4 sem desconto); a Faixa 4 começa
 em 9.600,01 e a 2ª subfaixa em 11.600,01 por decisão do usuário (o texto
 oficial diz "11,8 mil", registrado em `meta.notes`).
 
+Confirmados pela publicação oficial da CAIXA (aprovada pelo usuário em
+23/12/2026, `seed_version` 4): matriz urbana inteira (D3 e D4 inclusive; D1
+segue inexistente, "—" na publicação) e as taxas de todas as subfaixas. A
+publicação mostra a taxa de **cotista** (já com o desconto de 0,5 p.p.) e,
+até R$ 3.500,00, a do Norte e Nordeste; o seed guarda a taxa normal, então
+normal = publicada + 0,5 p.p. (exceto Faixa 4, sem desconto). Acima de
+R$ 3.500,00 a taxa é a mesma nas duas regiões.
+
 Pendentes (`pending`), por motivo:
-- Taxas F1/F2: sem alteração no texto oficial; valores da tabela auxiliar.
-- F2-2 em "demais regiões": não configurado (a tabela só dá o intervalo 5%–7%).
-- Faixa 3, 2ª subfaixa (7.600,01–9.600,00): 8,16% normal / 7,66% cotista,
-  inferida (o texto só reduziu a 1ª subfaixa; a tabela auxiliar diz 7,50% e
-  não é fonte confirmada).
-- Taxa de "demais regiões" em F3/F4: texto oficial não distingue região.
-- Limites D3 (R$ 240 mil) e D4 (R$ 225 mil): só no gráfico; D1 inexistente.
+- Taxa de "demais regiões" em F1 e F2-1 (até R$ 3.500,00): a publicação só
+  dá o Norte e Nordeste; mantida a diferença anterior de +0,25 p.p.
 - Aplicabilidade do desconto cotista à nova taxa da Faixa 3.
 - Limites fixos F3 (R$ 400 mil), F4 (R$ 600 mil), Pró-Cotista (R$ 500 mil,
   8,66%), SBPE (11,38%, relacionamento Simples/Plus) e subsídio (até

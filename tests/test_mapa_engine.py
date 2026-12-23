@@ -20,7 +20,8 @@ class EngineBracketTests(unittest.TestCase):
     def test_desconto_cotista(self):
         b = engine.find_bracket(self.rs, 300000)              # f1-3
         r = engine.rate_for(self.rs, b, "nne", cotista=True)
-        self.assertEqual((r["normal_bps"], r["cotista_bps"], r["applied_bps"]), (450, 400, 400))
+        # Publicação CAIXA: cotista N/NE 4,50% nesta subfaixa (normal = +0,5 p.p.).
+        self.assertEqual((r["normal_bps"], r["cotista_bps"], r["applied_bps"]), (500, 450, 450))
         r = engine.rate_for(self.rs, engine.find_bracket(self.rs, 600000), "nne", True)  # f3-1
         self.assertEqual((r["normal_bps"], r["applied_bps"], r["status"]), (750, 700, "confirmed"))
         # Desconto cotista do MCMV é pending: a taxa reduzida não pode sair confirmada.
@@ -34,13 +35,15 @@ class EngineBracketTests(unittest.TestCase):
         r = engine.rate_for(self.rs, engine.find_bracket(self.rs, 1000000), "nne", cotista=True)
         self.assertEqual((r["normal_bps"], r["cotista_bps"], r["applied_bps"]), (900, None, 900))
     def test_regiao_nao_configurada(self):
-        r = engine.rate_for(self.rs, engine.find_bracket(self.rs, 380000), "demais", False)  # f2-2
+        b = engine.find_bracket(self.rs, 380000)  # f2-2
+        b["rates"]["demais"] = None
+        r = engine.rate_for(self.rs, b, "demais", False)
         self.assertEqual((r["applied_bps"], r["status"]), (None, "pending"))
     def test_limite_imovel(self):
         f1 = engine.find_bracket(self.rs, 100000)
         self.assertEqual(engine.property_limit(self.rs, f1, "A1")["cents"], 29000000)
         d4 = engine.property_limit(self.rs, f1, "D4")
-        self.assertEqual((d4["cents"], d4["status"]), (22500000, "pending"))
+        self.assertEqual((d4["cents"], d4["status"]), (22500000, "confirmed"))
         self.assertEqual(d4["label"], "D4 · Centros Sub-Regionais · Abaixo de 100 mil hab.")
         self.assertIsNone(engine.property_limit(self.rs, f1, "D1")["cents"])
         f3 = engine.find_bracket(self.rs, 600000)
@@ -96,7 +99,7 @@ class EngineClassifySnapshotTests(unittest.TestCase):
         self.assertIn("legislação municipal", s["tax_exemption"]["message"])
         self.assertEqual(len(s["rows"]), 10)
         self.assertIsNone(s["updated_at"]); self.assertEqual(s["cell"], "D4")
-        self.assertEqual(s["rows"][0]["rate"]["cotista_bps"], 350)
+        self.assertEqual(s["rows"][0]["rate"]["cotista_bps"], 400)  # 4,00%: 1ª linha da publicação
     def test_snapshot_com_municipio(self):
         s = engine.resolve_snapshot(self.rs, "nne", "D4", {"tax_exemption_limit_cents": 123400, "source": "Lei X"})
         self.assertEqual(s["tax_exemption"]["cents"], 123400); self.assertEqual(s["tax_exemption"]["source"], "Lei X")
@@ -111,8 +114,8 @@ class EngineDiffTests(unittest.TestCase):
         self.assertEqual(out["brackets"][1]["meta"]["status"], self.rs["brackets"][1]["meta"]["status"])
     def test_status_manual_preservado(self):
         new = copy.deepcopy(self.rs); new["brackets"][0]["rates"]["nne"]["normal_bps"] = 410
-        new["brackets"][0]["meta"]["status"] = "confirmed"
-        self.assertEqual(engine.mark_user_changes(self.rs, new)["brackets"][0]["meta"]["status"], "confirmed")
+        new["brackets"][0]["meta"]["status"] = "pending"
+        self.assertEqual(engine.mark_user_changes(self.rs, new)["brackets"][0]["meta"]["status"], "pending")
     def test_item_novo_marcado_user(self):
         new = copy.deepcopy(self.rs); b = copy.deepcopy(new["brackets"][0]); b["id"] = "f1-x"
         b["meta"]["status"] = "confirmed"; new["brackets"].append(b)
@@ -138,7 +141,7 @@ class EngineDiffTests(unittest.TestCase):
     def test_diff(self):
         new = copy.deepcopy(self.rs); new["brackets"][0]["rates"]["nne"]["normal_bps"] = 410
         self.assertEqual(engine.diff(self.rs, new),
-                         [{"path": "brackets[f1-1].rates.nne.normal_bps", "old": 400, "new": 410}])
+                         [{"path": "brackets[f1-1].rates.nne.normal_bps", "old": 450, "new": 410}])
 
 
 class EngineSbpeRegimeTests(unittest.TestCase):
@@ -198,9 +201,9 @@ class EngineSbpeRegimeTests(unittest.TestCase):
 class EngineEnquadramentoTests(unittest.TestCase):
     def setUp(self): self.rs = engine.load_seed()
     def progs(self, c): return {a["program"] for a in c["alternatives"]}
-    def test_seed_v3_status(self):
+    def test_seed_status(self):
         el = self.rs["eligibility"]
-        self.assertEqual(self.rs["seed_version"], 3)
+        self.assertEqual(self.rs["seed_version"], 4)
         self.assertEqual(el["owns_nearby_property"]["meta"]["status"], "user")
         self.assertEqual(el["prior_subsidy"]["meta"]["status"], "pending")
         self.assertEqual(el["prior_subsidy"]["cutoff_label"], "maio/2005")

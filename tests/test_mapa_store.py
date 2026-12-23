@@ -30,7 +30,7 @@ class MapaStoreTests(unittest.TestCase):
         self.assertEqual(r["version"], 2)
         self.assertEqual(_bracket(r["payload"], "f1-1")["meta"]["status"], "user")
         v1 = self.store.get_version(1)["payload"]
-        self.assertEqual(_bracket(v1, "f1-1")["rates"]["nne"]["normal_bps"], 400)
+        self.assertEqual(_bracket(v1, "f1-1")["rates"]["nne"]["normal_bps"], 450)
         self.assertEqual(self.store.active()["version"], 2)
         with self.assertRaises(KeyError):
             self.store.get_version(99)
@@ -88,7 +88,7 @@ class MapaStoreTests(unittest.TestCase):
         self.assertNotIn("eligibility", rs)
         engine.classify(rs, 300000, "nne", True, "D4", True, "usado", True)
         up = store.seed_update()
-        self.assertEqual(up["seed_version"], 3)
+        self.assertEqual(up["seed_version"], engine.load_seed()["seed_version"])
         self.assertTrue(any(d["path"] == "eligibility" for d in up["diff"]))
         saved = store.save(copy.deepcopy(rs), "ainda v2")  # salvar sem o bloco continua válido
         self.assertNotIn("eligibility", saved["payload"])

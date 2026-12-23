@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "seed_version": 3,
+  "seed_version": 4,
   "domain": "habitacional",
   "label": "Condições habitacionais 2027",
   "effective_from": null,
@@ -115,10 +115,11 @@
       "income_max_cents": 216000,
       "rates": {
         "nne": {
-          "normal_bps": 400
+          "normal_bps": 450
         },
         "demais": {
-          "normal_bps": 425
+          "normal_bps": 475,
+          "status": "pending"
         }
       },
       "cotista_eligible": true,
@@ -126,11 +127,11 @@
         "kind": "urban_matrix"
       },
       "meta": {
-        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
-        "date": "2026-12-17",
-        "status": "pending",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
+        "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": "Taxa da tabela auxiliar."
+        "notes": "A publicação traz a taxa de cotista do Norte e Nordeste; taxa normal = publicada + 0,5 p.p. Demais regiões: mantida a diferença anterior (+0,25 p.p.), a confirmar."
       }
     },
     {
@@ -142,10 +143,11 @@
       "income_max_cents": 285000,
       "rates": {
         "nne": {
-          "normal_bps": 425
+          "normal_bps": 475
         },
         "demais": {
-          "normal_bps": 450
+          "normal_bps": 500,
+          "status": "pending"
         }
       },
       "cotista_eligible": true,
@@ -153,11 +155,11 @@
         "kind": "urban_matrix"
       },
       "meta": {
-        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
-        "date": "2026-12-17",
-        "status": "pending",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
+        "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": ""
+        "notes": "A publicação traz a taxa de cotista do Norte e Nordeste; taxa normal = publicada + 0,5 p.p. Demais regiões: mantida a diferença anterior (+0,25 p.p.), a confirmar."
       }
     },
     {
@@ -169,10 +171,11 @@
       "income_max_cents": 320000,
       "rates": {
         "nne": {
-          "normal_bps": 450
+          "normal_bps": 500
         },
         "demais": {
-          "normal_bps": 475
+          "normal_bps": 525,
+          "status": "pending"
         }
       },
       "cotista_eligible": true,
@@ -180,11 +183,11 @@
         "kind": "urban_matrix"
       },
       "meta": {
-        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
-        "date": "2026-12-17",
-        "status": "pending",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
+        "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": ""
+        "notes": "A publicação traz a taxa de cotista do Norte e Nordeste; taxa normal = publicada + 0,5 p.p. Demais regiões: mantida a diferença anterior (+0,25 p.p.), a confirmar."
       }
     },
     {
@@ -196,10 +199,11 @@
       "income_max_cents": 350000,
       "rates": {
         "nne": {
-          "normal_bps": 475
+          "normal_bps": 525
         },
         "demais": {
-          "normal_bps": 500
+          "normal_bps": 550,
+          "status": "pending"
         }
       },
       "cotista_eligible": true,
@@ -207,11 +211,11 @@
         "kind": "urban_matrix"
       },
       "meta": {
-        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
-        "date": "2026-12-17",
-        "status": "pending",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
+        "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": "Guia 2026 + tabela auxiliar."
+        "notes": "A publicação traz a taxa de cotista do Norte e Nordeste; taxa normal = publicada + 0,5 p.p. Demais regiões: mantida a diferença anterior (+0,25 p.p.), a confirmar."
       }
     },
     {
@@ -223,20 +227,22 @@
       "income_max_cents": 400000,
       "rates": {
         "nne": {
-          "normal_bps": 550
+          "normal_bps": 600
         },
-        "demais": null
+        "demais": {
+          "normal_bps": 600
+        }
       },
       "cotista_eligible": true,
       "property_limit": {
         "kind": "urban_matrix"
       },
       "meta": {
-        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
-        "date": "2026-12-17",
-        "status": "pending",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
+        "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": "Região 'demais' não configurada."
+        "notes": "Acima de R$ 3.500 a taxa é a mesma em todas as regiões; taxa normal = publicada (cotista) + 0,5 p.p."
       }
     },
     {
@@ -248,7 +254,7 @@
       "income_max_cents": 500000,
       "rates": {
         "nne": {
-          "normal_bps": 650
+          "normal_bps": 700
         },
         "demais": {
           "normal_bps": 700
@@ -259,11 +265,11 @@
         "kind": "urban_matrix"
       },
       "meta": {
-        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
-        "date": "2026-12-17",
-        "status": "pending",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
+        "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": ""
+        "notes": "Acima de R$ 3.500 a taxa é a mesma em todas as regiões; taxa normal = publicada (cotista) + 0,5 p.p."
       }
     },
     {
@@ -278,8 +284,7 @@
           "normal_bps": 750
         },
         "demais": {
-          "normal_bps": 750,
-          "status": "pending"
+          "normal_bps": 750
         }
       },
       "cotista_eligible": true,
@@ -295,11 +300,11 @@
         }
       },
       "meta": {
-        "source": "Texto oficial CCFGTS (reunião extraordinária de 17/12/2026)",
-        "date": "2026-12-17",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
         "status": "confirmed",
         "effective_status": "aguardando_regulamentacao",
-        "notes": "Antes 8,16%. Região 'demais' = N/NE (texto oficial não distingue)."
+        "notes": "Acima de R$ 3.500 a taxa é a mesma em todas as regiões; taxa normal = publicada (cotista) + 0,5 p.p."
       }
     },
     {
@@ -314,8 +319,7 @@
           "normal_bps": 816
         },
         "demais": {
-          "normal_bps": 816,
-          "status": "pending"
+          "normal_bps": 816
         }
       },
       "cotista_eligible": true,
@@ -331,11 +335,11 @@
         }
       },
       "meta": {
-        "source": "Tabela auxiliar / guia 2026 (a confirmar)",
-        "date": "2026-12-17",
-        "status": "pending",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
+        "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": "Inferido: faixa não citada no texto oficial; mantida a taxa anterior de 8,16%."
+        "notes": "Acima de R$ 3.500 a taxa é a mesma em todas as regiões; taxa normal = publicada (cotista) + 0,5 p.p."
       }
     },
     {
@@ -350,8 +354,7 @@
           "normal_bps": 900
         },
         "demais": {
-          "normal_bps": 900,
-          "status": "pending"
+          "normal_bps": 900
         }
       },
       "cotista_eligible": false,
@@ -367,11 +370,11 @@
         }
       },
       "meta": {
-        "source": "Texto oficial CCFGTS (reunião extraordinária de 17/12/2026)",
-        "date": "2026-12-17",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
         "status": "confirmed",
         "effective_status": "aguardando_regulamentacao",
-        "notes": "Antes 10%. Região 'demais' = N/NE (texto oficial não distingue)."
+        "notes": "Faixa 4 não tem desconto de cotista: taxa igual à publicada."
       }
     },
     {
@@ -386,8 +389,7 @@
           "normal_bps": 1000
         },
         "demais": {
-          "normal_bps": 1000,
-          "status": "pending"
+          "normal_bps": 1000
         }
       },
       "cotista_eligible": false,
@@ -403,11 +405,11 @@
         }
       },
       "meta": {
-        "source": "Texto oficial CCFGTS (reunião extraordinária de 17/12/2026)",
-        "date": "2026-12-17",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
         "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": "Texto oficial cita 11,8 mil como início da faixa."
+        "notes": "Faixa 4 não tem desconto de cotista: taxa igual à publicada."
       }
     }
   ],
@@ -419,11 +421,11 @@
       },
       {
         "id": "B",
-        "name": "Metrópoles"
+        "name": "Metrópoles e arranjos"
       },
       {
         "id": "C",
-        "name": "Capitais Regionais"
+        "name": "Capitais Regionais e arranjos"
       },
       {
         "id": "D",
@@ -486,15 +488,15 @@
       "C4": "confirmed",
       "D1": "confirmed",
       "D2": "confirmed",
-      "D3": "pending",
-      "D4": "pending"
+      "D3": "confirmed",
+      "D4": "confirmed"
     },
     "meta": {
-      "source": "Texto oficial CCFGTS (reunião extraordinária de 17/12/2026)",
-      "date": "2026-12-17",
+      "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+      "date": "2026-12-23",
       "status": "confirmed",
       "effective_status": "em_vigor",
-      "notes": "D3 e D4 aparecem só no gráfico (pending); D1 inexistente."
+      "notes": "Valores iguais à publicação oficial. D1 não existe (\"—\" na publicação), como na regra anterior."
     }
   },
   "subsidy": {
