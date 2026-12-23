@@ -50,8 +50,8 @@ class LocalEmbedder:
     def _tokenize(self, text: str) -> List[str]:
         return self._TOKEN_RE.findall(text.lower())
 
-    def _hash_token_to_vector(self, token: str) -> List[float]:
-        """Gera um vetor pseudo-semântico determinístico para subwords e tokens bancários com cache."""
+    def _hash_token_to_vector(self, token: str) -> List[tuple]:
+        """Vetor pseudo-semântico determinístico do token, como pares (posição, valor) não nulos, com cache."""
         cached = self._token_cache.get(token)
         if cached is not None:
             return cached
@@ -72,9 +72,11 @@ class LocalEmbedder:
                 idx = (sub_h[0] + j * 13) % self.dim
                 vec[idx] += 0.5 * ((sub_h[1] % 21) - 10) / 10.0
 
+        # Guarda só as posições não nulas (~45 de 384): somar zeros era a maior parte do custo.
+        sparse = [(d, v) for d, v in enumerate(vec) if v != 0.0]
         if len(self._token_cache) < 50000:
-            self._token_cache[token] = vec
-        return vec
+            self._token_cache[token] = sparse
+        return sparse
 
     def embed_text(self, text: str) -> List[float]:
         """Gera o vetor de embedding normalizado para um texto."""
@@ -94,7 +96,6 @@ class LocalEmbedder:
             return [0.0] * self.dim
 
         accumulated = [0.0] * self.dim
-        dim = self.dim
         glossary = config.ATLAS_GLOSSARY
         prefix_re = self._PREFIX_RE
 
@@ -104,9 +105,8 @@ class LocalEmbedder:
             if token_upper in glossary or prefix_re.match(token):
                 weight = 2.5
 
-            token_vec = self._hash_token_to_vector(token)
-            for d in range(dim):
-                accumulated[d] += token_vec[d] * weight
+            for d, v in self._hash_token_to_vector(token):
+                accumulated[d] += v * weight
 
         # Normalização L2 (Norma Euclidiana unitária para busca por Cosseno)
         norm = math.sqrt(sum(x * x for x in accumulated))
@@ -115,6 +115,17 @@ class LocalEmbedder:
         return accumulated
 
     def embed_batch(self, texts: List[str]) -> List[List[float]]:
+        if self._st_model and texts:
+            # Em lote o modelo usa todos os núcleos; um texto por vez desperdiçava a CPU.
+            vectors = []
+            for start in range(0, len(texts), 64):
+                checkpoint()
+                try:
+                    part = self._st_model.encode(texts[start:start + 64], normalize_embeddings=True, batch_size=32)
+                except Exception as exc:
+                    raise RuntimeError(f"Falha ao gerar embedding com {self.model_id}: {exc}") from exc
+                vectors.extend(row.tolist() for row in part)
+            return vectors
         vectors = []
         for text in texts:
             checkpoint()
