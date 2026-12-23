@@ -1,7 +1,7 @@
 /* ==========================================================================
    ATLAS — Design System (docs/DESIGN.md v1.0)
-   Dark-first + tema claro. Sem glow, sem glassmorphism dominante,
-   sem gradientes na UI (gradiente só na marca). Sem fontes externas.
+   Dark-first + tema claro. Sem glow, sem glassmorphism dominante. Gradiente só na
+   marca e na textura opcional do fundo (DESIGN.md §3.3). Sem fontes externas.
    ========================================================================== */
 
 :root {
@@ -98,6 +98,15 @@ body.theme-light {
   color-scheme: light;
 }
 
+/* Segunda cor (orientação: navegação ativa, abas, etapas) e textura do fundo.
+   Escolhidas em Configurações → Aparência (data-accent2 / data-texture no body). */
+body.theme-dark { --accent2: #38BDF8; --on-accent2: #0B121C; }
+body.theme-dark[data-accent2="teal"] { --accent2: #2BB5A8; }
+body.theme-dark[data-accent2="coral"] { --accent2: #EE8E70; }
+body.theme-light { --accent2: #0369A1; --on-accent2: #FFFFFF; }
+body.theme-light[data-accent2="teal"] { --accent2: #0F7A70; }
+body.theme-light[data-accent2="coral"] { --accent2: #B8492E; }
+
 /* Base */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -160,7 +169,8 @@ input, textarea { caret-color: var(--brand); }
   cursor: pointer; text-align: left; width: 100%;
 }
 .nav-tab:hover { background: var(--surface-hover); color: var(--text-primary); }
-.nav-tab.active { background: var(--surface-3); color: var(--text-primary); }
+.nav-tab.active { background: color-mix(in srgb, var(--accent2) 14%, var(--surface-1)); color: var(--text-primary); }
+.nav-tab.active svg { color: var(--accent2); }
 .nav-tab svg { flex-shrink: 0; }
 .nav-tab.is-disabled { color: var(--text-disabled); cursor: not-allowed; }
 .soon-badge {
@@ -281,7 +291,24 @@ input, textarea { caret-color: var(--brand); }
 .topbar-actions { margin-left: auto; }
 
 /* Views */
-.main-content { flex: 1; overflow: hidden; display: flex; }
+.main-content { flex: 1; overflow: hidden; display: flex; position: relative; isolation: isolate; }
+/* Textura fixa atrás das telas (não rola com o conteúdo); painéis continuam opacos por cima. */
+.main-content::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+body[data-texture="contour"] .main-content::before {
+  background: var(--accent2); opacity: .13;
+  -webkit-mask: url("../assets/contours.svg") right -40px top -60px / 1200px auto no-repeat;
+  mask: url("../assets/contours.svg") right -40px top -60px / 1200px auto no-repeat;
+}
+body.theme-light[data-texture="contour"] .main-content::before { opacity: .18; }
+body[data-texture="glow"] .main-content::before {
+  background:
+    radial-gradient(60% 70% at 100% 0%, color-mix(in srgb, var(--brand) 22%, transparent), transparent 72%),
+    radial-gradient(60% 70% at 0% 100%, color-mix(in srgb, var(--accent2) 20%, transparent), transparent 72%);
+}
+body[data-texture="dots"] .main-content::before {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--accent2) 34%, transparent) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+}
 .view-pane { display: none; flex: 1; padding: var(--space-4) var(--space-6); overflow-y: auto; }
 .view-pane.active { display: flex; flex-direction: column; }
 .view-header { margin-bottom: var(--space-4); }
@@ -555,7 +582,7 @@ input, textarea { caret-color: var(--brand); }
 .segmented-btn {
   border: none; background: transparent; color: var(--text-secondary);
   font: inherit; font-size: 13px; font-weight: 500;
-  padding: 6px 16px; border-radius: 6px; cursor: pointer; min-height: 32px;
+  padding: 6px 14px; border-radius: 6px; white-space: nowrap; cursor: pointer; min-height: 32px;
 }
 .segmented-btn[aria-checked="true"] { background: var(--surface-3); color: var(--text-primary); }
 .segmented-btn:hover { color: var(--text-primary); }
@@ -1136,3 +1163,5 @@ body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
 .checklist-link-row { display: grid; grid-template-columns: 160px minmax(200px, 360px) 1fr auto; gap: var(--space-3); align-items: center; }
 .checklist-link-row label { font-size: 13px; font-weight: 500; }
 @media (max-width: 900px) { .checklist-link-row { grid-template-columns: 1fr; } }
+
+.settings-sub { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: var(--space-2) 0 calc(-1 * var(--space-1)); }

@@ -299,6 +299,31 @@ A interface distribui a cor em três papéis fixos:
 
 Se uma tela tem dois botões âmbar, um deles deve ser secundário.
 
+### Segunda cor: orientação (22/12/2026)
+
+Navy e Atlas Blue têm o mesmo matiz; sozinhos deixavam a interface monocromática.
+A **segunda cor** (`--accent2`) marca **onde a pessoa está**: item ativo da navegação
+(fundo levemente tingido + ícone), aba selecionada do Mapa e etapa atual da Consulta.
+O Atlas Blue continua com ação, link e foco; o âmbar continua com a ação principal.
+
+| Opção | Escuro | Claro |
+|---|---|---|
+| Céu (padrão) | `#38BDF8` | `#0369A1` |
+| Verde-petróleo | `#2BB5A8` | `#0F7A70` |
+| Coral | `#EE8E70` | `#B8492E` |
+
+Escolhida em Configurações → Aparência (`data-accent2` no `body`), em teste.
+Não usar a segunda cor em texto corrido, bordas de card nem faixas laterais.
+
+### Textura do fundo
+
+O canvas atrás das telas (`.main-content::before`) pode ter uma textura fixa, que não
+rola com o conteúdo; painéis continuam opacos por cima. Opções em Configurações:
+**Curvas de nível** (padrão; `ui/assets/contours.svg` usado como máscara na segunda cor,
+13% no escuro e 18% no claro), **Brilho** (dois gradientes radiais, azul e segunda cor),
+**Pontos** (malha de 22 px) e **Liso**. É a única exceção à regra de "sem gradiente em
+backgrounds" do §3.2.
+
 ---
 
 # 4. Tema escuro

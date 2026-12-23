@@ -11,7 +11,7 @@
   margin-bottom: -1px;
 }
 .mapa-tab:hover { color: var(--text-primary); }
-.mapa-tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--brand); font-weight: 600; }
+.mapa-tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent2); font-weight: 600; }
 
 .mapa-panel { display: flex; flex-direction: column; gap: var(--space-4); outline-offset: 4px; min-width: 0; position: relative; }
 .mapa-panel[hidden] { display: none; }
@@ -30,7 +30,7 @@
   display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none;
   border-radius: 50%; border: 1px solid var(--border-default); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.mapa-step-btn[aria-current="step"] .mapa-step-num { background: var(--brand); border-color: var(--brand); color: #fff; }
+.mapa-step-btn[aria-current="step"] .mapa-step-num { background: var(--accent2); border-color: var(--accent2); color: var(--on-accent2); }
 .mapa-step-btn.is-done .mapa-step-num { font-size: 0; border-color: var(--success); color: var(--success); }
 .mapa-step-btn.is-done .mapa-step-num::before { content: "\2713"; font-size: 12px; }
 .mapa-consulta-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-4); align-items: start; }

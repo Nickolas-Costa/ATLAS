@@ -209,7 +209,23 @@ function setTheme(theme) {
   if (toLight) toLight.setAttribute("aria-checked", light ? "true" : "false");
 }
 
+// Segunda cor e textura do fundo (data-accent2 / data-texture no body; CSS em styles.css).
+const LOOK_DEFAULTS = { accent2: "ceu", texture: "contour" };
+function setLook(key, value) {
+  document.body.dataset[key] = value;
+  try { localStorage.setItem("atlas-" + key, value); } catch (e) { /* ignore */ }
+  document.querySelectorAll('[data-look="' + key + '"]').forEach(b =>
+    b.setAttribute("aria-checked", b.dataset.value === value ? "true" : "false"));
+}
+
 function initTheme() {
+  Object.entries(LOOK_DEFAULTS).forEach(([key, def]) => {
+    let value = def;
+    try { value = localStorage.getItem("atlas-" + key) || def; } catch (e) { /* ignore */ }
+    setLook(key, value);
+  });
+  document.querySelectorAll("[data-look]").forEach(b =>
+    b.addEventListener("click", () => setLook(b.dataset.look, b.dataset.value)));
   let saved = "dark";
   try { saved = localStorage.getItem("atlas-theme") || "dark"; } catch (e) { /* ignore */ }
   setTheme(saved);

@@ -722,10 +722,23 @@
           <div class="tools-grid settings-grid">
             <div class="panel">
               <h3>Aparência</h3>
-              <p class="panel-desc">Tema escuro (padrão) ou claro. Ambos seguem os mesmos tokens.</p>
+              <p class="panel-desc">Tema, segunda cor e fundo. Tudo muda na hora e fica salvo.</p>
               <div class="segmented" role="radiogroup" aria-label="Tema da interface">
                 <button class="segmented-btn" id="btn-theme-dark" type="button" role="radio" aria-checked="true">Escuro</button>
                 <button class="segmented-btn" id="btn-theme-light" type="button" role="radio" aria-checked="false">Claro</button>
+              </div>
+              <p class="settings-sub" id="lbl-accent2">Segunda cor (navegação, abas e etapas)</p>
+              <div class="segmented" role="radiogroup" aria-labelledby="lbl-accent2">
+                <button class="segmented-btn" type="button" role="radio" aria-checked="true" data-look="accent2" data-value="ceu">Céu</button>
+                <button class="segmented-btn" type="button" role="radio" aria-checked="false" data-look="accent2" data-value="teal">Verde-petróleo</button>
+                <button class="segmented-btn" type="button" role="radio" aria-checked="false" data-look="accent2" data-value="coral">Coral</button>
+              </div>
+              <p class="settings-sub" id="lbl-texture">Fundo</p>
+              <div class="segmented" role="radiogroup" aria-labelledby="lbl-texture">
+                <button class="segmented-btn" type="button" role="radio" aria-checked="true" data-look="texture" data-value="contour">Curvas de nível</button>
+                <button class="segmented-btn" type="button" role="radio" aria-checked="false" data-look="texture" data-value="glow">Brilho</button>
+                <button class="segmented-btn" type="button" role="radio" aria-checked="false" data-look="texture" data-value="dots">Pontos</button>
+                <button class="segmented-btn" type="button" role="radio" aria-checked="false" data-look="texture" data-value="none">Liso</button>
               </div>
             </div>
             <div class="panel">
