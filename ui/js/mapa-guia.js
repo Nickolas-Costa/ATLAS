@@ -301,7 +301,8 @@
           '<div class="mg-toolbar"><p class="mapa-hint">Prévia em escala — a impressão sai em uma página A4 paisagem.</p>' +
             '<button type="button" class="btn btn-primary btn-sm" data-mg="print">Imprimir / Salvar PDF</button></div>' +
           '<div data-mg-notices></div>' +
-          '<div class="mg-stage" data-mg-stage></div>' +
+          '<div class="mg-stage-wrap"><button type="button" class="icon-btn mg-expand" data-mg="expand" aria-pressed="false" aria-label="Expandir prévia" title="Expandir prévia">' +
+            '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5h3.5V6M6 13.5H2.5V10M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></button><div class="mg-stage" data-mg-stage></div></div>' +
         "</section>" +
       "</div>";
 
@@ -402,13 +403,32 @@
       injectFonts(st.brand.fonts);
     }
 
+    const preview = $(".mg-preview");
+    const stageWrap = $(".mg-stage-wrap");
     function fit() {
       const sheet = stage.querySelector(".mapa-sheet");
-      if (!sheet) { stage.style.height = ""; return; }
-      const scale = Math.min(1, stage.clientWidth / sheet.offsetWidth);
+      if (!sheet) { stage.style.height = ""; stage.style.width = ""; return; }
+      const expanded = preview.classList.contains("mg-preview-expanded");
+      // Expandida: cabe na largura e na altura da área (até 2x); normal: só reduz para caber na coluna.
+      const scale = expanded
+        ? Math.min(2, stageWrap.clientWidth / sheet.offsetWidth, stageWrap.clientHeight / sheet.offsetHeight)
+        : Math.min(1, stageWrap.clientWidth / sheet.offsetWidth);
       sheet.style.transform = "scale(" + scale + ")";
+      stage.style.width = expanded ? sheet.offsetWidth * scale + "px" : "";
       stage.style.height = sheet.offsetHeight * scale + "px";
     }
+
+    function setExpanded(on) {
+      preview.classList.toggle("mg-preview-expanded", on);
+      const b = $('[data-mg="expand"]');
+      b.setAttribute("aria-pressed", String(on));
+      b.setAttribute("aria-label", on ? "Reduzir prévia" : "Expandir prévia");
+      b.title = on ? "Reduzir prévia (Esc)" : "Expandir prévia";
+      fit();
+    }
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && preview.classList.contains("mg-preview-expanded")) setExpanded(false);
+    });
 
     function render() {
       if (!st.snapshot) { stage.innerHTML = ""; fit(); renderNotices(); return; }
@@ -530,6 +550,7 @@
     const ACTIONS = {
       "delete": remove,
       "print": printSheet,
+      "expand": () => setExpanded(!preview.classList.contains("mg-preview-expanded")),
       "retry": refreshSnapshot,
       "recheck": () => refreshBrand().then(render),
       "open-folder": () => call("/api/mapa/brand/open-folder", {})
@@ -560,7 +581,7 @@
       refreshSnapshot();
     };
     [f.muni, f.region, f.hierarchy, f.band].forEach(el => el.addEventListener("change", onLocation));
-    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stageWrap);
 
     // Chamado a cada abertura da aba: regras, municípios e marca podem ter mudado.
     async function onShow() {

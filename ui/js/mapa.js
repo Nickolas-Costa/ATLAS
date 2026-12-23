@@ -801,6 +801,7 @@
     // Checklist interativo (beta): marcações por programa ficam no localStorage deste computador.
     const CK_KEY = "atlas-checklist";
     let ckData = [];
+    let ckDocs = [];
     function ckState() {
       try { return Object.assign({ client: "", checked: {} }, JSON.parse(localStorage.getItem(CK_KEY) || "{}")); }
       catch (e) { return { client: "", checked: {} }; }
@@ -832,12 +833,21 @@
             '<p class="mapa-sub">Fonte: ' + esc(p.doc.friendly_name) + " [" + esc(p.doc.code) + "]" +
               (p.doc.version_label ? " · " + esc(p.doc.version_label) : "") + "</p>"
           : '<p class="mapa-empty">' + (p.category ? "O documento vinculado não tem itens de checklist reconhecíveis." :
-              "Sem checklist vinculado. Vincule em Biblioteca → Checklists do Mapa.") + "</p>";
+              "Sem checklist vinculado.") + "</p>";
+        const linkRow = ckDocs.length
+          ? '<div class="ck-link"><label class="visually-hidden" for="ck-link-' + esc(p.program) + '">Checklist de ' + esc(p.label) + "</label>" +
+            '<select id="ck-link-' + esc(p.program) + '" data-ck-link-select="' + esc(p.program) + '"><option value="">Escolha um documento da biblioteca…</option>' +
+            optionsHtml(ckDocs.map(d => [d.friendly_name, d.friendly_name + " [" + d.code + "]"]), p.category || "") + "</select>" +
+            '<button type="button" class="btn btn-secondary btn-sm" data-ck-action="link" data-program="' + esc(p.program) + '">' +
+            (p.category ? "Trocar checklist" : "Vincular checklist") + "</button>" +
+            (p.category ? '<button type="button" class="btn btn-ghost btn-sm" data-ck-action="unlink" data-program="' + esc(p.program) + '">Desvincular</button>' : "") +
+            "</div>"
+          : '<p class="mapa-sub">Envie o checklist para a Biblioteca para poder vinculá-lo aqui.</p>';
         const count = p.total ? marked + " de " + p.total + " entregues" : "sem itens";
         return '<details class="mapa-checklist"' + (on ? " open" : "") + ' data-ck-details="' + esc(p.program) + '"><summary>' + esc(p.label) +
           ' <span class="mapa-sub" data-ck-count>' + count + (on ? " · se aplica" : "") + "</span>" +
           (p.total ? '<progress max="' + p.total + '" value="' + marked + '" aria-label="Entregues de ' + esc(p.label) + '"></progress>' : "") +
-          "</summary>" + body + "</details>";
+          "</summary>" + body + linkRow + "</details>";
       }).join("");
     }
 
@@ -867,6 +877,29 @@
         box.addEventListener("click", async e => {
           const btn = e.target.closest("[data-ck-action]");
           if (!btn) return;
+          if (btn.dataset.ckAction === "link" || btn.dataset.ckAction === "unlink") {
+            const program = btn.dataset.program;
+            const select = box.querySelector('[data-ck-link-select="' + CSS.escape(program) + '"]');
+            const category = btn.dataset.ckAction === "link" ? select.value : "";
+            if (btn.dataset.ckAction === "link" && !category) { select.focus(); return deps.toast("Escolha o documento do checklist.", "toast-error"); }
+            btn.disabled = true;
+            try {
+              const data = await requestJson(deps, "/api/checklists/link", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ program, category }),
+              });
+              ckData = data.programs || [];
+              const p = ckData.find(x => x.program === program);
+              renderChecklists();
+              const details = box.querySelector('[data-ck-details="' + CSS.escape(program) + '"]');
+              if (details) details.open = true;
+              deps.toast(!p.category ? p.label + " ficou sem checklist." : p.total ? "Checklist vinculado: " + p.total + " itens." :
+                "Vinculado, mas nenhum item foi reconhecido nesse documento.", p.category && !p.total ? "toast-error" : "toast-success");
+            } catch (err) {
+              btn.disabled = false;
+              deps.toast("Não foi possível vincular: " + err.message, "toast-error");
+            }
+            return;
+          }
           const state = ckState();
           if (btn.dataset.ckAction === "clear") {
             if (!(await deps.confirmDialog("Desmarcar todos os documentos e apagar o nome do cliente?", "Limpar"))) return;
@@ -886,8 +919,9 @@
             () => deps.toast("Não foi possível copiar.", "toast-error"));
         });
       }
-      requestJson(deps, "/api/checklists").then(data => {
+      Promise.all([requestJson(deps, "/api/checklists"), requestJson(deps, "/api/catalog?all=false").catch(() => ({}))]).then(([data, cat]) => {
         ckData = data.programs || [];
+        ckDocs = cat.catalog || [];
         renderChecklists();
       }).catch(err => {
         box.innerHTML = '<p class="mapa-empty" role="alert">Não foi possível carregar os checklists: ' + esc(err.message) + "</p>";
@@ -1136,6 +1170,9 @@
     });
     let fieldSeq = 0;
     let validateTimer = null;
+    // Seções e "Fonte e status" só ganham campos quando abertas: a lista inteira travava a tela.
+    rs.openSections = new Set(["brackets"]);
+    let sectionBodies = {};
 
     const isDirty = () => !!rs.active && !sameValue(rs.active.payload, rs.draft);
     const errorCount = () => Object.keys(rs.parseErrors).length + rs.issues.filter(i => i.level === "error").length;
@@ -1166,6 +1203,10 @@
           (kind === "money" || kind === "rate" ? ' inputmode="decimal" autocomplete="off" spellcheck="false"' : "") +
           (kind === "int" ? ' inputmode="numeric" autocomplete="off"' : "") +
           (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : "") + ">";
+      }
+      if (opts.chip) {
+        return '<label class="mapa-field mapa-chip">' + control + "<span>" + esc(opts.chip) + "</span>" +
+          '<span class="mapa-field-note" id="' + id + '-note"></span></label>';
       }
       return '<div class="form-group mapa-field' + (opts.inline ? " mapa-field-inline" : "") + (kind === "bool" ? " mapa-field-bool" : "") + '">' +
         (opts.inline ? "" : '<label for="' + id + '">' + esc(label) + "</label>") + control +
@@ -1210,19 +1251,41 @@
 
     function metaHtml(path, title) {
       const meta = getPath(rs.draft, path) || {};
-      return '<details class="mapa-meta-edit"><summary>' + esc(title) + ' <span data-meta-badge="' + esc(path) + '">' + statusBadge(meta) + "</span></summary>" +
-        '<div class="mapa-meta-grid">' +
+      return '<details class="mapa-meta-edit" data-meta-path="' + esc(path) + '"><summary>' + esc(title) +
+        ' <span data-meta-badge="' + esc(path) + '">' + statusBadge(meta) + "</span></summary></details>";
+    }
+
+    function metaBodyHtml(path) {
+      return '<div class="mapa-meta-grid">' +
           fieldHtml("text", path + ".source", "Fonte", { placeholder: "Ex.: texto oficial, circular, URL" }) +
           fieldHtml("date", path + ".date", "Data") +
           fieldHtml("status", path + ".status", "Status") +
           fieldHtml("effective", path + ".effective_status", "Vigência") +
           '<div class="mapa-meta-wide">' + fieldHtml("longtext", path + ".notes", "Notas") + "</div>" +
-        "</div></details>";
+        "</div>";
     }
 
-    function sectionHtml(title, desc, body) {
-      return '<section class="mapa-block mapa-rules-section"><div class="mapa-block-head"><h3>' + esc(title) + "</h3>" +
-        (desc ? "<p>" + esc(desc) + "</p>" : "") + "</div>" + body + "</section>";
+    function sectionHtml(key, title, desc, bodyFn) {
+      sectionBodies[key] = bodyFn;
+      const open = rs.openSections.has(key);
+      return '<details class="mapa-block mapa-rules-section" data-section="' + key + '"' + (open ? " open" : "") + ">" +
+        '<summary class="mapa-block-head"><h3>' + esc(title) + "</h3>" + (desc ? "<p>" + esc(desc) + "</p>" : "") + "</summary>" +
+        '<div class="mapa-section-body">' + (open ? bodyFn() : "") + "</div></details>";
+    }
+
+    // Preenche uma seção ou um "Fonte e status" na primeira vez que é aberto.
+    function onToggle(d) {
+      if (d.dataset.section) {
+        if (!d.open) { rs.openSections.delete(d.dataset.section); return; }
+        rs.openSections.add(d.dataset.section);
+        const body = d.querySelector(":scope > .mapa-section-body");
+        if (body.childElementCount || !sectionBodies[d.dataset.section]) return;
+        body.innerHTML = sectionBodies[d.dataset.section]();
+        body.querySelectorAll("[data-path]").forEach(updateNote);
+      } else if (d.dataset.metaPath && d.open && !d.querySelector(".mapa-meta-grid")) {
+        d.insertAdjacentHTML("beforeend", metaBodyHtml(d.dataset.metaPath));
+        d.querySelectorAll("[data-path]").forEach(updateNote);
+      }
     }
 
     // --- Editor ---
@@ -1237,10 +1300,9 @@
         "<td>" + fieldHtml("money", p + ".income_max_cents", "Renda máxima — " + name, { inline: true }) + "</td>" +
         regions.map(r => "<td>" + fieldHtml("rate", p + ".rates." + r.id + ".normal_bps", "Taxa normal " + r.name + " — " + name,
           { inline: true, nullable: true }) + "</td>").join("") +
-        "<td>" + fieldHtml("bool", p + ".cotista_eligible", "Elegível a cotista — " + name, { inline: true }) + "</td>" +
         "<td>" + (fixed ? fieldHtml("money", p + ".property_limit.cents", "Limite do imóvel — " + name, { inline: true })
           : '<span class="mapa-sub">Matriz urbana</span>') + "</td>" +
-        '<td><button type="button" class="btn btn-ghost btn-xs" data-action="remove-sub" data-id="' + esc(b.id) + '"' +
+        '<td class="mapa-td-act"><button type="button" class="btn btn-ghost btn-xs" data-action="remove-sub" data-id="' + esc(b.id) + '"' +
           (siblings < 2 ? " disabled" : "") + ' aria-label="Remover ' + esc(name) + '">Remover</button></td></tr>' +
         '<tr class="mapa-meta-row"><td colspan="' + cols + '">' + metaHtml(p + ".meta", "Fonte e status de " + name) +
           (fixed ? metaHtml(p + ".property_limit.meta", "Fonte e status do limite do imóvel") : "") + "</td></tr>";
@@ -1248,34 +1310,46 @@
 
     function renderEditor() {
       fieldSeq = 0;
+      sectionBodies = {};
       rs.parseErrors = {}; // campos são redesenhados com o valor do rascunho: erro de digitação antigo não vale mais
       const d = rs.draft;
       const regions = d.regions;
-      const cols = 6 + regions.length;
+      const cols = 5 + regions.length;
       const groups = [];
       d.brackets.forEach(b => {
         let g = groups.find(x => x.name === b.group);
         if (!g) groups.push(g = { name: b.group, items: [] });
         g.items.push(b);
       });
-      const bracketTable =
-        '<div class="table-wrap"><table class="data-table mapa-rules-table"><thead><tr><th scope="col">Subfaixa</th>' +
-        '<th scope="col">Renda mínima (R$)</th><th scope="col">Renda máxima (R$)</th>' +
-        regions.map(r => '<th scope="col">Taxa normal · ' + esc(r.name) + " (%)</th>").join("") +
-        '<th scope="col">Cotista</th><th scope="col">Limite do imóvel (R$)</th><th scope="col"><span class="visually-hidden">Ações</span></th></tr></thead>' +
+      const bracketTable = () =>
+        '<div class="table-wrap"><table class="data-table mapa-rules-table"><colgroup><col class="c-sub"><col class="c-money"><col class="c-money">' +
+        regions.map(() => '<col class="c-rate">').join("") + '<col class="c-limit"><col class="c-act"></colgroup>' +
+        '<thead><tr><th scope="col" rowspan="2">Subfaixa</th><th scope="colgroup" colspan="2" class="mapa-th-group">Renda familiar (R$)</th>' +
+        '<th scope="colgroup" colspan="' + regions.length + '" class="mapa-th-group">Taxa normal (% a.a.)</th>' +
+        '<th scope="col" rowspan="2" class="mapa-num">Limite do imóvel (R$)</th><th scope="col" rowspan="2"><span class="visually-hidden">Ações</span></th></tr>' +
+        '<tr><th scope="col" class="mapa-num">Mínima</th><th scope="col" class="mapa-num">Máxima</th>' +
+        regions.map(r => '<th scope="col" class="mapa-num">' + esc(r.name) + "</th>").join("") + "</tr></thead>" +
         groups.map(g => '<tbody><tr class="mapa-group-row"><th scope="rowgroup" colspan="' + (cols - 1) + '">' + esc(g.name) + "</th>" +
-          '<td><button type="button" class="btn btn-secondary btn-xs" data-action="add-sub" data-group="' + esc(g.name) + '">Adicionar subfaixa</button></td></tr>' +
+          '<td class="mapa-td-act"><button type="button" class="btn btn-secondary btn-xs" data-action="add-sub" data-group="' + esc(g.name) + '">Adicionar subfaixa</button></td></tr>' +
           g.items.map(b => bracketRows(b, g.items.length, regions, cols)).join("") + "</tbody>").join("") +
         "</table></div>";
 
-      const discount = d.programs.filter(p => "cotista_discount_bps" in p).map(p => {
-        const base = "programs[" + p.id + "]";
-        return '<div class="mapa-rules-grid">' + fieldHtml("rate", base + ".cotista_discount_bps", "Desconto na taxa (p.p.)") + "</div>" +
-          metaHtml(base + ".meta", "Fonte e status do desconto");
-      }).join("");
+      // Desconto de cotista: valor e em quais subfaixas vale, numa faixa acima da tabela.
+      const cotistaBar = () => {
+        const discount = d.programs.filter(p => "cotista_discount_bps" in p).map(p => {
+          const base = "programs[" + p.id + "]";
+          return fieldHtml("rate", base + ".cotista_discount_bps", "Desconto de cotista (p.p.)") + metaHtml(base + ".meta", "Fonte e status do desconto");
+        }).join("");
+        return '<div class="mapa-cotista-bar"><div class="mapa-cotista-rate">' + discount + "</div>" +
+          '<fieldset class="mapa-cotista-subs"><legend>Desconto vale para</legend>' +
+          groups.map(g => '<div class="mapa-chip-group"><span class="mapa-chip-label">' + esc(g.name) + "</span>" +
+            g.items.map(b => fieldHtml("bool", "brackets[" + b.id + "].cotista_eligible",
+              "Desconto de cotista — " + b.group + " · " + b.sub, { chip: b.sub })).join("") + "</div>").join("") +
+          "</fieldset></div>";
+      };
 
       const m = d.urban_matrix;
-      const matrix = '<div class="table-wrap"><table class="data-table mapa-rules-matrix"><thead><tr><th scope="col">Hierarquia / Porte</th>' +
+      const matrix = () => '<div class="table-wrap"><table class="data-table mapa-rules-matrix"><thead><tr><th scope="col">Hierarquia / Porte</th>' +
         m.population_bands.map(b => '<th scope="col">' + esc(b.id + " · " + b.name) + "</th>").join("") + "</tr></thead><tbody>" +
         m.hierarchies.map(h => '<tr><th scope="row">' + esc(h.id + " · " + h.name) + "</th>" + m.population_bands.map(b => {
           const id = h.id + b.id;
@@ -1287,12 +1361,12 @@
         '<p class="mapa-hint">Vale para ' + esc((m.applies_to || []).join(" e ")) + '. Campo vazio = "Não definido". Células alteradas passam a "Do usuário" ao salvar.</p>' +
         metaHtml("urban_matrix.meta", "Fonte e status da matriz");
 
-      const subsidy = '<div class="mapa-rules-grid">' +
+      const subsidy = () => '<div class="mapa-rules-grid">' +
         fieldHtml("money", "subsidy.income_limit_cents", "Renda familiar limite (R$)") +
         fieldHtml("money", "subsidy.single_person_limit_cents", "Limite para família unipessoal (R$)") + "</div>" +
         '<p class="mapa-hint">' + esc(SUBSIDY_COPY) + "</p>" + metaHtml("subsidy.meta", "Fonte e status do subsídio");
 
-      const programs = d.programs.filter(p => "rate_bps" in p).map(p => {
+      const programs = () => d.programs.filter(p => "rate_bps" in p).map(p => {
         const base = "programs[" + p.id + "]";
         const lists = (Array.isArray(p.requirements) ? [["requirements", "Requisitos (um por linha)"]] : [])
           .concat(Object.keys(p.relationship || {}).map(k => ["relationship." + k, (REL_LABELS[k] || k) + " (um por linha)"]));
@@ -1321,7 +1395,7 @@
           fieldHtml("longtext", base + ".reason", "Motivo mostrado no resultado") +
           metaHtml(base + ".meta", "Fonte e status: " + title) + "</div>";
       };
-      const eligibility = !el
+      const eligibility = () => !el
         ? '<p class="mapa-hint">Estas regras ainda não têm perguntas e quadros. Aplique as novas regras padrão (aviso no topo do Mapa) para recebê-los.</p>'
         : (el.owns_nearby_property ? question("owns_nearby_property", "Imóvel na região (tira do MCMV e do Pró-Cotista)", "") : "") +
           (el.prior_subsidy ? question("prior_subsidy", "Subsídio já recebido (só tira o subsídio)",
@@ -1347,14 +1421,14 @@
         '<p class="mapa-hint">Nada muda na Consulta até salvar. Ao salvar, cada item alterado passa a "Do usuário", ' +
           "a menos que você mesmo mude o status dele em \"Fonte e status\" (por exemplo, para Confirmada, informando a fonte).</p>" +
         '<div class="mapa-issues" data-rules-issues aria-live="polite" hidden></div>' +
-        sectionHtml("Faixas e taxas", "Taxas normais (não cotista), em % ao ano. Taxa vazia = não configurada.", bracketTable) +
-        sectionHtml("Desconto cotista", "Reduz a taxa normal nas subfaixas elegíveis. Não se aplica à Faixa 4.", discount) +
-        sectionHtml("Matriz urbana", "Limite do imóvel por hierarquia urbana e porte populacional.", matrix) +
-        sectionHtml("Subsídio", "", subsidy) +
-        sectionHtml("Modalidades", "Alternativas mostradas na Consulta.", programs) +
-        sectionHtml("Enquadramento", "Perguntas e quadros de destaque da Consulta.", eligibility) +
-        sectionHtml("Notas", "Exibidas no rodapé da Consulta.",
-          '<div class="mapa-rules-notes">' + fieldHtml("lines", "notes", "Notas gerais (uma por linha)") + "</div>");
+        sectionHtml("brackets", "Faixas e taxas", "Taxas normais (não cotista), em % ao ano. Taxa vazia = não configurada.",
+          () => cotistaBar() + bracketTable()) +
+        sectionHtml("matrix", "Matriz urbana", "Limite do imóvel por hierarquia urbana e porte populacional.", matrix) +
+        sectionHtml("subsidy", "Subsídio", "Renda limite e família unipessoal.", subsidy) +
+        sectionHtml("programs", "Modalidades", "Alternativas mostradas na Consulta.", programs) +
+        sectionHtml("eligibility", "Enquadramento", "Perguntas e quadros de destaque da Consulta.", eligibility) +
+        sectionHtml("notes", "Notas", "Exibidas no rodapé da Consulta.",
+          () => '<div class="mapa-rules-notes">' + fieldHtml("lines", "notes", "Notas gerais (uma por linha)") + "</div>");
       refreshNotes();
     }
 
@@ -1532,10 +1606,15 @@
       ).join("") : '<tr><td colspan="6" class="text-center">Nenhum município cadastrado.</td></tr>';
       const choose = [["", "Selecione…"]];
       box.innerHTML =
-        '<div class="mapa-block-head"><h3>Municípios</h3><p>Salvos na hora; não entram nas versões de regras nem são apagados ao restaurar.</p></div>' +
+        '<details class="mapa-block mapa-rules-section" data-munis-details' + (rs.munisOpen || editing ? " open" : "") + ">" +
+        '<summary class="mapa-block-head"><h3>Municípios <span class="mapa-count">' + list.length + "</span></h3>" +
+        "<p>Salvos na hora; não entram nas versões de regras nem são apagados ao restaurar.</p></summary>" +
+        '<div class="mapa-section-body">' +
         '<div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Município</th><th scope="col">Região</th>' +
         '<th scope="col">Célula</th><th scope="col">Limite de isenção</th><th scope="col">Fonte</th><th scope="col"><span class="visually-hidden">Ações</span></th></tr></thead>' +
         "<tbody>" + rows + "</tbody></table></div>" +
+        '<details class="mapa-muni-new"' + (editing || rs.muniFormOpen ? " open" : "") + ' data-muni-form-details>' +
+        '<summary class="btn btn-secondary btn-sm">' + (editing ? "Editando " + esc(editing.name) : "Novo município") + "</summary>" +
         '<form class="panel mapa-muni-form" data-muni-form>' +
           "<h4>" + (editing ? "Editar " + esc(editing.name) : "Novo município") + "</h4>" +
           '<div class="mapa-rules-grid">' +
@@ -1559,7 +1638,7 @@
             (editing ? '<button type="button" class="btn btn-ghost btn-sm" data-action="muni-cancel">Cancelar edição</button>' : "") +
             '<button type="submit" class="btn btn-secondary btn-sm">' + (editing ? "Salvar município" : "Adicionar município") + "</button>" +
           "</div>" +
-        "</form>";
+        "</form></details></div></details>";
     }
 
     async function refreshMunis() {
@@ -1585,6 +1664,7 @@
         await post("/api/mapa/municipalities/save", body);
         deps.toast("Município salvo.", "toast-success");
         rs.editingMuni = null;
+        rs.muniFormOpen = false;
         await refreshMunis();
       } catch (err) {
         deps.toast("Mapa: " + err.message, "toast-error");
@@ -1740,6 +1820,14 @@
       root.addEventListener("change", e => {
         if (e.target.matches("[data-rules-editor] [data-path]")) onFieldChange(e.target);
       });
+      // "toggle" não borbulha: escuta na captura.
+      root.addEventListener("toggle", e => {
+        const d = e.target;
+        if (!d.matches) return;
+        if (d.matches("[data-rules-editor] details")) onToggle(d);
+        else if (d.matches("[data-munis-details]")) rs.munisOpen = d.open;
+        else if (d.matches("[data-muni-form-details]")) rs.muniFormOpen = d.open;
+      }, true);
       root.addEventListener("submit", e => {
         if (e.target.matches("[data-muni-form]")) {
           e.preventDefault();
