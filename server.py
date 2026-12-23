@@ -4,6 +4,7 @@ import json
 import mimetypes
 import os
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -23,6 +24,14 @@ JOBS_LOCK = threading.Lock()
 # Uma ingestão por vez: duas em paralelo disputariam o índice vetorial e a CPU.
 INGEST_LOCK = threading.Lock()
 FINISHED_JOB_TTL_SECONDS = 600
+
+
+def _updates_unsupported_message() -> str:
+    """Diz por que não há atualizador: cópia fora da instalação (ex.: dist/ do build) ou modo dev."""
+    if getattr(sys, "frozen", False):
+        return ("Esta cópia do Atlas não é a instalada (" + str(Path(sys.executable).parent) + "). "
+                "Para receber atualizações, abra o Atlas pelo menu Iniciar.")
+    return "Atualizações não se aplicam ao modo de desenvolvimento."
 
 
 class IngestBusyError(Exception):
@@ -241,7 +250,7 @@ class AtlasRequestHandler(BaseHTTPRequestHandler):
             else:
                 self._json({
                     "state": "unsupported",
-                    "message": "Atualizações automáticas estão disponíveis apenas na instalação oficial do Atlas.",
+                    "message": _updates_unsupported_message(),
                     "supported": False,
                     "busy": False,
                     "pending": False,
