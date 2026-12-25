@@ -134,9 +134,9 @@ O script gera `dist\Atlas\` e, com Inno Setup 6 instalado,
 
 A versao e lida de `VERSION` e aplicada ao executavel e ao instalador. O ICO
 oficial (`packaging/atlas.ico`) e embutido automaticamente no `.exe`, nos
-atalhos e no instalador. Após o build, `build_exe.bat` cria `Atlas.lnk` no
-Desktop apontando para `dist\Atlas\Atlas.exe`; o instalador também cria o
-atalho no Desktop (marcado por padrão).
+atalhos e no instalador. O instalador cria o atalho no Desktop (marcado por
+padrão). O build não cria atalho: um atalho para `dist\Atlas\Atlas.exe` abriria
+a cópia de teste, que não tem o atualizador.
 
 ## WebView2
 

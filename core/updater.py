@@ -26,6 +26,7 @@ CHECK_DELAY_SECONDS = 15
 MAX_RELEASE_METADATA_BYTES = 2 * 1024 * 1024
 MAX_INSTALLER_BYTES = 500 * 1024 * 1024
 CHUNK_SIZE = 64 * 1024
+TRANSACTION_ID = re.compile(r"[0-9a-f]{32}")
 VERSION_PATTERN = re.compile(r"^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 SHA256_PATTERN = re.compile(r"^sha256:([a-fA-F0-9]{64})$")
 ALLOWED_REDIRECT_HOSTS = {
@@ -166,14 +167,27 @@ class UpdateManager:
             "pending": False,
         }
         self._load_previous_result()
-        self._purge_stale_helpers()
+        self._purge_stale_update_files()
 
-    def _purge_stale_helpers(self) -> None:
+    def _purge_stale_update_files(self) -> None:
+        # Restos de tentativas anteriores (o instalador baixado tem ~330 MB). Um helper ainda em
+        # execução mantém o próprio exe bloqueado: a pasta e os sinais dele ficam para a próxima abertura.
+        busy = set()
         for stale in self.update_dir.glob("helper-*.exe"):
             try:
                 stale.unlink()
             except OSError:
-                pass  # ainda em execução ou bloqueado; tenta na próxima abertura
+                busy.add(stale.stem.removeprefix("helper-"))
+        for folder in self.update_dir.glob("*"):
+            if folder.is_dir() and TRANSACTION_ID.fullmatch(folder.name) and folder.name not in busy:
+                shutil.rmtree(folder, ignore_errors=True)
+        for flag in [*self.data_dir.glob("update-cancel-*"), *self.data_dir.glob("update-relaunch-*")]:
+            transaction_id = flag.name.rsplit("-", 1)[-1]
+            if TRANSACTION_ID.fullmatch(transaction_id) and transaction_id not in busy:
+                try:
+                    flag.unlink()
+                except OSError:
+                    pass
 
     def _load_previous_result(self) -> None:
         result_path = self.data_dir / "update-result.json"
@@ -588,7 +602,7 @@ class UpdateManager:
         if not self.helper_path.is_file():
             raise UpdateError("O helper de instalação não está presente nesta instalação.")
         # O helper roda de uma cópia fora da pasta do app: o instalador precisa
-        # sobrescrever Atlas-Update-Helper.exe, e um exe em execução fica bloqueado (código 5).
+        # sobrescrever Atlas-Updater.exe, e um exe em execução fica bloqueado (código 5).
         helper_copy = self.update_dir / f"helper-{installer_path.parent.name}.exe"
         shutil.copy2(self.helper_path, helper_copy)
         args = [
@@ -618,7 +632,9 @@ def create_installed_update_manager() -> Optional[UpdateManager]:
         return None
     install_dir = Path(sys.executable).resolve().parent
     expected_dir = (config.LOCAL_APP_DATA / "Programs" / "Atlas").resolve()
-    helper_path = install_dir / "Atlas-Update-Helper.exe"
+    # Nome novo na 0.9.5: a 0.9.0 roda o helper antigo (Atlas-Update-Helper.exe) de dentro desta
+    # pasta durante a atualização; com outro nome, o instalador não precisa substituir o exe bloqueado.
+    helper_path = install_dir / "Atlas-Updater.exe"
     if install_dir != expected_dir or not helper_path.is_file():
         return None
     return UpdateManager(

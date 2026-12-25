@@ -95,7 +95,7 @@ class UpdaterTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            helper = root / "Atlas-Update-Helper.exe"
+            helper = root / "Atlas-Updater.exe"
             helper.write_bytes(b"helper")
 
             def opener(request, timeout=10):
@@ -158,7 +158,7 @@ class UpdaterTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            helper = root / "Atlas-Update-Helper.exe"
+            helper = root / "Atlas-Updater.exe"
             helper.write_bytes(b"helper")
 
             def opener(request, timeout=10):
@@ -331,6 +331,47 @@ class UpdaterTests(unittest.TestCase):
                 self.assertEqual(atlas_update_helper.apply_update(args), 0)
             run_installer.assert_not_called()
             self.assertFalse(installer.exists())
+
+    def test_startup_purges_leftovers_but_keeps_files_of_running_helper(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "AtlasData"
+            updates = data / "updates"
+            stale, busy = "a" * 32, "b" * 32
+            for txid in (stale, busy):
+                (updates / txid).mkdir(parents=True)
+                (updates / txid / "Atlas-Setup-0.9.5-x64.exe").write_bytes(b"installer")
+                (data / f"update-cancel-{txid}").write_text("x")
+                (data / f"update-relaunch-{txid}").write_text("x")
+            (updates / f"helper-{stale}.exe").write_bytes(b"helper")
+            (updates / f"helper-{busy}.exe").write_bytes(b"helper")
+            (data / "update-state.json").write_text("{}")
+            (data / "update-result.json").write_text("{}")
+
+            real_unlink = Path.unlink
+
+            def unlink(path, *args, **kwargs):
+                if path.name == f"helper-{busy}.exe":
+                    raise PermissionError("helper em execução")
+                return real_unlink(path, *args, **kwargs)
+
+            with mock.patch.object(Path, "unlink", unlink):
+                UpdateManager(
+                    current_version="0.9.5",
+                    install_dir=root / "Programs" / "Atlas",
+                    data_dir=data,
+                    helper_path=root / "Atlas-Updater.exe",
+                )
+
+            self.assertFalse((updates / stale).exists())
+            self.assertFalse((updates / f"helper-{stale}.exe").exists())
+            self.assertFalse((data / f"update-cancel-{stale}").exists())
+            self.assertFalse((data / f"update-relaunch-{stale}").exists())
+            self.assertTrue((updates / busy / "Atlas-Setup-0.9.5-x64.exe").exists())
+            self.assertTrue((data / f"update-relaunch-{busy}").exists())
+            self.assertTrue((data / f"update-cancel-{busy}").exists())
+            self.assertTrue((data / "update-state.json").exists())
+            self.assertTrue((data / "update-result.json").exists())
 
 
 if __name__ == "__main__":

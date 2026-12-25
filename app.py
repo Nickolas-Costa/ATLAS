@@ -148,6 +148,9 @@ def main(argv=None):
             print(f"Atlas em {url}")
             server_thread.join()
         elif args.browser or not open_app_window(url, update_manager):
+            if update_manager:
+                # A janela pode ter falhado depois de apontar o callback para window.destroy.
+                update_manager.quit_callback = server.shutdown
             webbrowser.open(url)
             server_thread.join()
         return 0

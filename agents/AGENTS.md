@@ -55,7 +55,7 @@ ui/               HTML/CSS/JS vanilla; EntityList (pai) → Glossary/Occupations
                   boot isolado por init em try/catch
 tests/            unittest isolados; test_ui_syntax (trava SyntaxError fatal)
 packaging/        Atlas.spec (onedir/windowed), installer/Atlas.iss (por usuário),
-                  tools/{create_shortcut,import_professions}.py
+                  tools/{atlas_update_helper,import_professions}.py
 seed_data/        professions.json (seed idempotente, nunca sobrescreve edição);
                   mapa/habitacional.json (regras padrão; mudou → subir seed_version)
 ```
