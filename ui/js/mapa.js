@@ -834,7 +834,9 @@
               (p.doc.version_label ? " · " + esc(p.doc.version_label) : "") + "</p>"
           : '<p class="mapa-empty">' + (p.category ? "O documento vinculado não tem itens de checklist reconhecíveis." :
               "Sem checklist vinculado.") + "</p>";
-        const linkRow = ckDocs.length
+        const linkRow = ckDocs === null
+          ? '<p class="mapa-sub">Não foi possível carregar a biblioteca. Abra a aba de novo para tentar outra vez.</p>'
+          : ckDocs.length
           ? '<div class="ck-link"><label class="visually-hidden" for="ck-link-' + esc(p.program) + '">Checklist de ' + esc(p.label) + "</label>" +
             '<select id="ck-link-' + esc(p.program) + '" data-ck-link-select="' + esc(p.program) + '"><option value="">Escolha um documento da biblioteca…</option>' +
             optionsHtml(ckDocs.map(d => [d.friendly_name, d.friendly_name + " [" + d.code + "]"]), p.category || "") + "</select>" +
@@ -919,9 +921,9 @@
             () => deps.toast("Não foi possível copiar.", "toast-error"));
         });
       }
-      Promise.all([requestJson(deps, "/api/checklists"), requestJson(deps, "/api/catalog?all=false").catch(() => ({}))]).then(([data, cat]) => {
+      Promise.all([requestJson(deps, "/api/checklists"), requestJson(deps, "/api/catalog?all=false").catch(() => null)]).then(([data, cat]) => {
         ckData = data.programs || [];
-        ckDocs = cat.catalog || [];
+        ckDocs = cat ? cat.catalog || [] : null;
         renderChecklists();
       }).catch(err => {
         box.innerHTML = '<p class="mapa-empty" role="alert">Não foi possível carregar os checklists: ' + esc(err.message) + "</p>";
@@ -1343,8 +1345,11 @@
         return '<div class="mapa-cotista-bar"><div class="mapa-cotista-rate">' + rate + "</div>" +
           '<fieldset class="mapa-cotista-subs"><legend>Desconto vale para</legend>' +
           groups.map(g => '<div class="mapa-chip-group"><span class="mapa-chip-label">' + esc(g.name) + "</span>" +
-            g.items.map(b => fieldHtml("bool", "brackets[" + b.id + "].cotista_eligible",
-              "Desconto de cotista — " + b.group + " · " + b.sub, { chip: b.sub })).join("") + "</div>").join("") +
+            // Mesma regra do validate() em mapa/engine.py; marcada num rascunho antigo, o chip aparece para desmarcar.
+            (g.name === "Faixa 4" && !g.items.some(b => b.cotista_eligible)
+              ? '<span class="mapa-sub">Sem desconto de cotista nesta faixa.</span>'
+              : g.items.map(b => fieldHtml("bool", "brackets[" + b.id + "].cotista_eligible",
+                "Desconto de cotista — " + b.group + " · " + b.sub, { chip: b.sub })).join("")) + "</div>").join("") +
           '</fieldset><div class="mapa-cotista-meta">' + meta + "</div></div>";
       };
 

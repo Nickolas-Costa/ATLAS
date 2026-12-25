@@ -995,7 +995,8 @@ body.theme-light .doc-chunk mark { background: var(--atlas-blue-100); }
    Única animação de layout do app: curta e só no clique. */
 details { interpolate-size: allow-keywords; }
 details::details-content {
-  block-size: 0; min-block-size: 0; overflow-y: clip; opacity: 0;
+  block-size: 0; min-block-size: 0; opacity: 0;
+  overflow: clip; overflow-clip-margin: 4px; /* o anel de foco (2px + 2px de afastamento) não é cortado; o Chromium só respeita a margem com os dois eixos em clip */
   transition: block-size var(--motion-ui) var(--ease-in), opacity var(--motion-ui) var(--ease-in),
     content-visibility var(--motion-ui) allow-discrete;
 }
@@ -1006,7 +1007,8 @@ details[open]::details-content {
 /* Seta única (Lucide chevron-right) que gira ao abrir; o botão "Novo município" é um summary sem seta. */
 details:not(.mapa-muni-new) > summary { list-style: none; cursor: pointer; transition: margin var(--motion-ui) var(--ease-standard); }
 details:not(.mapa-muni-new) > summary::-webkit-details-marker { display: none; }
-details:not(.mapa-muni-new) > summary::before {
+/* :where zera a especificidade da classe: as seções que alinham a seta sozinhas (margin-right: 0) vencem. */
+details:where(:not(.mapa-muni-new)) > summary::before {
   content: ""; display: inline-block; flex: none; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px;
   background-color: var(--text-muted);
   -webkit-mask: url("../assets/chevron-right.svg") center / 16px 16px no-repeat;

@@ -418,6 +418,22 @@
       stage.style.height = sheet.offsetHeight * scale + "px";
     }
 
+    // Expandida, a prévia é modal: o resto da tela fica inerte (sem foco, clique nem leitor de tela).
+    // Avisos e diálogos do app ficam de fora para continuar visíveis e utilizáveis.
+    let inerted = [];
+    function setBackgroundInert(on) {
+      inerted.forEach(el => { el.inert = false; });
+      inerted = [];
+      if (!on) return;
+      for (let el = preview; el !== document.body; el = el.parentElement) {
+        for (const sib of el.parentElement.children) {
+          if (sib === el || sib.inert || sib.matches("script, .toast-stack, .modal-overlay, .drop-overlay")) continue;
+          sib.inert = true;
+          inerted.push(sib);
+        }
+      }
+    }
+
     function setExpanded(on) {
       const b = $('[data-mg="expand"]');
       const label = () => {
@@ -428,10 +444,13 @@
       const anim = deps.motion || (() => Promise.resolve());
       if (on) {
         preview.classList.add("mg-preview-expanded");
+        setBackgroundInert(true);
         label();
         fit();
+        b.focus();
         anim(preview, [{ opacity: 0, transform: "scale(0.97)" }, { opacity: 1, transform: "none" }], 240);
       } else {
+        setBackgroundInert(false);
         anim(preview, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }], 160,
           "cubic-bezier(0.4, 0, 1, 1)").then(() => {
           preview.classList.remove("mg-preview-expanded");
@@ -441,7 +460,21 @@
       }
     }
     document.addEventListener("keydown", e => {
-      if (e.key === "Escape" && preview.classList.contains("mg-preview-expanded")) setExpanded(false);
+      if (!preview.classList.contains("mg-preview-expanded")) return;
+      if (e.key === "Escape") return setExpanded(false);
+      if (e.key !== "Tab") return;
+      // O Tab circula só pelos botões da prévia (sem isso, ia para o corpo da página atrás do fundo escuro).
+      const items = Array.from(preview.querySelectorAll("button:not(:disabled)")).filter(x => x.offsetParent);
+      const edge = e.shiftKey ? items[0] : items[items.length - 1];
+      if (!items.includes(document.activeElement) || document.activeElement === edge) {
+        e.preventDefault();
+        (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+      }
+    });
+    // Clique no fundo escurecido (fora da prévia) também reduz.
+    document.addEventListener("click", e => {
+      if (preview.classList.contains("mg-preview-expanded") && !preview.contains(e.target) &&
+        !e.target.closest(".toast-stack, .modal-overlay")) setExpanded(false);
     });
 
     function render() {

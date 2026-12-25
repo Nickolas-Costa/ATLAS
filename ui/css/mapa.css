@@ -262,6 +262,10 @@
 .mapa-chip:has(input:focus-visible) { outline: 2px solid var(--atlas-blue-400); outline-offset: 2px; }
 .mapa-chip.mapa-field-changed { border-style: dashed; border-color: var(--info); }
 .mapa-chip .mapa-field-note { display: none; }
+/* Erro no chip: borda vermelha e a mensagem ao lado do rótulo (a diferença já aparece na borda tracejada). */
+.mapa-chip:has(input[aria-invalid="true"]) { border-color: var(--danger); }
+.mapa-chip:has(input[aria-invalid="true"]) .mapa-field-note { display: inline; }
+.mapa-chip .mapa-note-diff { display: none; }
 
 /* Tabela de faixas: colunas fixas, números alinhados à direita. */
 .mapa-rules-table { table-layout: fixed; min-width: 720px; }
@@ -285,7 +289,7 @@
 .mapa-rules-table .mapa-group-row th, .mapa-rules-table .mapa-group-row td { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
 .mapa-rules-table .mapa-meta-row td { padding-top: 0; }
 .mapa-rules-matrix td .mapa-badge { margin-top: 4px; }
-.mapa-meta-edit { font-size: 12.5px; }
+.mapa-meta-edit { font-size: 12.5px; container-type: inline-size; }
 .mapa-meta-edit + .mapa-meta-edit { margin-top: var(--space-1); }
 .mapa-meta-edit summary { cursor: pointer; color: var(--text-secondary); padding: 2px 0; }
 .mapa-meta-edit[open] summary { margin-bottom: var(--space-2); }
@@ -294,6 +298,8 @@
   max-width: 900px; padding: var(--space-2) 0;
 }
 .mapa-meta-wide { grid-column: 1 / -1; }
+/* Estreito (ex.: célula recuada da tabela de faixas): 4 colunas não cabem e a seção cortaria o que sobra. */
+@container (max-width: 660px) { .mapa-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .mapa-muni-form { gap: var(--space-3); }
 .mapa-muni-form [aria-invalid="true"] { border-color: var(--danger); }
