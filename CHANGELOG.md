@@ -10,6 +10,36 @@ Todos os lançamentos seguem [Semantic Versioning](https://semver.org):
 Releases são marcados com tags anotadas `vX.Y.Z` na branch `master`.
 Trabalho em andamento vive em branches `redesign/...`, `feat/...` ou `fix/...`.
 
+## [0.9.5] — Instalar agora, valores oficiais da CAIXA e Mapa mais leve
+
+### Added
+- **Instalar agora** em Configurações → Atualizações: fecha o Atlas,
+  instala a versão nova e abre de novo.
+- **Vincular checklist direto no programa** (Mapa → Checklists): escolha
+  o documento da biblioteca e vincule, troque ou desvincule ali mesmo.
+- **Expandir a pré-visualização dos Materiais** pelo botão no canto
+  (Esc fecha).
+
+### Changed
+- **Regras com os valores da publicação oficial da CAIXA**: tetos da
+  matriz inteira e taxas de todas as subfaixas. Ao abrir o Mapa, aparece
+  "Novas regras padrão disponíveis" com a lista do que muda.
+- **Regras e municípios recolhidos**: cada bloco só é montado quando você
+  o abre, e a tela não trava mais com a lista longa.
+- **Tabela de faixas e taxas** alinhada, com cabeçalho em dois níveis; o
+  desconto de cotista virou a opção "Desconto vale para", acima da tabela.
+- **Movimento**: seções abrem e fecham com animação, campos mostram o
+  foco, e avisos e janelas entram e saem com suavidade. Com "reduzir
+  movimento" ligado no Windows, só esmaecem.
+
+### Fixed
+- **Atualização automática falhava** (códigos 1 e 5): o instalador agora
+  roda fora da pasta do Atlas e espera todas as janelas do Atlas
+  fecharem.
+- **WebView2 no instalador do GitHub**: o instalador publicado era gerado
+  sem o WebView2 offline; agora ele vem incluído (o arquivo passa de
+  cerca de 35 MB para cerca de 330 MB).
+
 ## [0.9.0] — Ferramentas no chat, checklist beta e cores
 
 ### Added
