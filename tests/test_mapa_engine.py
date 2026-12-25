@@ -24,10 +24,15 @@ class EngineBracketTests(unittest.TestCase):
         self.assertEqual((r["normal_bps"], r["cotista_bps"], r["applied_bps"]), (500, 450, 450))
         r = engine.rate_for(self.rs, engine.find_bracket(self.rs, 600000), "nne", True)  # f3-1
         self.assertEqual((r["normal_bps"], r["applied_bps"], r["status"]), (750, 700, "confirmed"))
-        # Desconto cotista do MCMV é pending: a taxa reduzida não pode sair confirmada.
-        self.assertEqual((r["cotista_status"], r["applied_status"]), ("pending", "pending"))
+        # A publicação mostra as taxas de cotista, então o desconto do MCMV vem confirmado.
+        self.assertEqual((r["cotista_status"], r["applied_status"]), ("confirmed", "confirmed"))
         r = engine.rate_for(self.rs, engine.find_bracket(self.rs, 600000), "nne", False)
-        self.assertEqual((r["status"], r["cotista_status"], r["applied_status"]), ("confirmed", "pending", "confirmed"))
+        self.assertEqual((r["status"], r["cotista_status"], r["applied_status"]), ("confirmed", "confirmed", "confirmed"))
+        # Com o desconto pending, a taxa reduzida não pode sair confirmada.
+        rs = copy.deepcopy(self.rs)
+        next(p for p in rs["programs"] if p["id"] == "mcmv")["meta"]["status"] = "pending"
+        r = engine.rate_for(rs, engine.find_bracket(rs, 600000), "nne", True)
+        self.assertEqual((r["cotista_status"], r["applied_status"]), ("pending", "pending"))
         r = engine.rate_for(self.rs, engine.find_bracket(self.rs, 1000000), "nne", True)  # f4-1
         self.assertEqual((r["cotista_status"], r["applied_status"]), (None, "confirmed"))
         self.assertEqual(r["effective_status"], "aguardando_regulamentacao")

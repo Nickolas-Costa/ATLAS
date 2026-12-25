@@ -20,11 +20,11 @@
       "name": "Minha Casa, Minha Vida",
       "cotista_discount_bps": 50,
       "meta": {
-        "source": "Guia de financiamento 2026 (material anterior)",
-        "date": "2026-12-17",
-        "status": "pending",
+        "source": "Publicação oficial CAIXA: novos tetos e taxas (aprovada pelo usuário em 23/12/2026)",
+        "date": "2026-12-23",
+        "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": "Redução de 0,5 p.p. para quem comprova 3 anos ou mais de trabalho sob o regime do FGTS, somados em uma ou mais empresas. Não se aplica à Faixa 4."
+        "notes": "A publicação mostra as taxas de cotista já com a redução de 0,5 p.p., que não se aplica à Faixa 4. Direito: 3 anos ou mais de trabalho sob o regime do FGTS, somados em uma ou mais empresas (guia de 2026)."
       }
     },
     {
@@ -409,7 +409,7 @@
         "date": "2026-12-23",
         "status": "confirmed",
         "effective_status": "em_vigor",
-        "notes": "Faixa 4 não tem desconto de cotista: taxa igual à publicada."
+        "notes": "Faixa 4 não tem desconto de cotista: taxa igual à publicada. Texto oficial cita 11,8 mil como início da faixa; o início em 11.600,01 é decisão do usuário."
       }
     }
   ],

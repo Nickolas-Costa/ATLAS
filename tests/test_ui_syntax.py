@@ -256,7 +256,9 @@ class UiSyntaxTests(unittest.TestCase):
         f31 = next(r for r in rows if "5.000,01 a" in r)
         reduced = re.search(r'gs-rate-reduced">(.*?)</td>', f31).group(1)
         self.assertIn("7,00%", reduced)
-        self.assertIn('class="gs-mark"', reduced)  # desconto cotista pending → nunca confirmado
+        # Desconto cotista confirmado (seed v4): a taxa reduzida herda só o "aguardando" da taxa normal.
+        self.assertNotIn('class="gs-mark"', reduced)
+        self.assertIn('class="gs-wait"', reduced)
         sbpe = next(r for r in rows if ">SBPE<" in r)
         limite = re.sub(r"<[^>]+>", "", re.search(r'gs-limit">(.*?)</td>', sbpe).group(1))
         self.assertIn("SFH até R$ 2,25 mi", limite)

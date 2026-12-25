@@ -311,12 +311,13 @@ segue inexistente, "—" na publicação) e as taxas de todas as subfaixas. A
 publicação mostra a taxa de **cotista** (já com o desconto de 0,5 p.p.) e,
 até R$ 3.500,00, a do Norte e Nordeste; o seed guarda a taxa normal, então
 normal = publicada + 0,5 p.p. (exceto Faixa 4, sem desconto). Acima de
-R$ 3.500,00 a taxa é a mesma nas duas regiões.
+R$ 3.500,00 a taxa é a mesma nas duas regiões. Pelo mesmo motivo, o próprio
+desconto cotista do MCMV (0,5 p.p., inclusive na Faixa 3, e nenhum na Faixa 4)
+fica `confirmed`: as taxas publicadas já são as de cotista.
 
 Pendentes (`pending`), por motivo:
 - Taxa de "demais regiões" em F1 e F2-1 (até R$ 3.500,00): a publicação só
   dá o Norte e Nordeste; mantida a diferença anterior de +0,25 p.p.
-- Aplicabilidade do desconto cotista à nova taxa da Faixa 3.
 - Limites fixos F3 (R$ 400 mil), F4 (R$ 600 mil), Pró-Cotista (R$ 500 mil,
   8,66%), SBPE (11,38%, relacionamento Simples/Plus) e subsídio (até
   R$ 4.000,00; R$ 3.050,00 unipessoal): guia de 2026.
