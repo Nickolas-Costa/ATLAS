@@ -64,12 +64,27 @@ jobs:
           [IO.File]::WriteAllBytes($certificate, [Convert]::FromBase64String($env:CERTIFICATE_BASE64))
           & $env:SIGNTOOL sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $certificate /p $env:CERTIFICATE_PASSWORD dist\Atlas\Atlas.exe
 
+      # The redist is git-ignored, so without this step the installer silently ships without WebView2.
+      - name: Fetch WebView2 runtime (offline installer)
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $redist = 'packaging\redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe'
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/?linkid=2124701' -OutFile $redist
+          $sig = Get-AuthenticodeSignature $redist
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw "WebView2 redist signature check failed: $($sig.Status) $($sig.SignerCertificate.Subject)"
+          }
+
       - name: Build installer
         shell: pwsh
         run: |
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
           & $iscc /Qp "/DAppVersion=$env:ATLAS_VERSION" packaging\installer\Atlas.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = Get-Item "dist\Atlas-Setup-$env:ATLAS_VERSION-x64.exe"
+          $redist = Get-Item 'packaging\redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe'
+          if ($setup.Length -le $redist.Length) { throw "Installer is $([math]::Round($setup.Length / 1MB)) MB: WebView2 was not bundled" }
 
       - name: Sign installer
         if: env.CERTIFICATE_BASE64 != '' && env.CERTIFICATE_PASSWORD != ''

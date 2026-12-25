@@ -15,3 +15,7 @@ Salve-o exatamente como:
 Quando o arquivo existe, o Inno Setup o inclui e so o executa silenciosamente
 se nao detectar um WebView2 Runtime instalado. O executavel e ignorado pelo Git
 e deve ter origem e integridade verificadas antes de cada release.
+
+Na release, a Action `release-windows.yml` baixa esse mesmo arquivo do link
+oficial (https://go.microsoft.com/fwlink/?linkid=2124701), confere a
+assinatura da Microsoft e falha se o instalador sair sem o runtime.
